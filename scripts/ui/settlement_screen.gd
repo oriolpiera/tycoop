@@ -18,6 +18,9 @@ const COLOR_DISABLED_BG := Color(0.81, 0.77, 0.71, 1.0)
 const COLOR_WHITE := Color(1.0, 1.0, 1.0, 1.0)
 
 var save_path: String = SAVE_PATH
+var settings_path: String = SettingsStore.DEFAULT_PATH
+var _settings: SettingsStore
+var _audio_player: AudioStreamPlayer
 var _session: GameSession
 var _resource_stock_labels: Dictionary = {}
 var _resource_rate_labels: Dictionary = {}
@@ -41,10 +44,19 @@ var _nav_settlement_button: Button
 var _nav_assembly_button: Button
 var _nav_research_button: Button
 var _nav_federation_button: Button
+var _nav_settings_button: Button
 var _settlement_view: VBoxContainer
 var _assembly_view: VBoxContainer
 var _research_view: VBoxContainer
 var _federation_view: VBoxContainer
+var _settings_view: VBoxContainer
+var _tutorial_panel: PanelContainer
+var _tutorial_title_label: Label
+var _tutorial_step_labels: Array[Label] = []
+var _ui_scale_button: Button
+var _sound_button: Button
+var _haptics_button: Button
+var _tutorial_button: Button
 var _federation_community_ui: Dictionary = {}
 var _federation_project_ui: Dictionary = {}
 var _active_view := "settlement"
@@ -74,6 +86,10 @@ var _save_failure_reported := false
 
 
 func _ready() -> void:
+	_settings = SettingsStore.new()
+	_settings.load_from_file(settings_path)
+	if is_inside_tree() and get_window() != null:
+		get_window().content_scale_factor = _settings.ui_scale
 	_load_session()
 	_build_ui()
 	if not _pending_message.is_empty():
@@ -209,31 +225,15 @@ func _build_ui() -> void:
 	_nav_federation_button = _make_nav_button("Federation")
 	_nav_federation_button.pressed.connect(_show_view.bind("federation"))
 	nav.add_child(_nav_federation_button)
+	_nav_settings_button = _make_nav_button("Settings")
+	_nav_settings_button.pressed.connect(_show_view.bind("settings"))
+	nav.add_child(_nav_settings_button)
+	_build_audio_feedback()
 
 	_settlement_view = VBoxContainer.new()
 	_settlement_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_settlement_view.add_theme_constant_override("separation", 14)
+	_settlement_view.add_child(_build_scrollable_settlement_content())
 	layout.add_child(_settlement_view)
-
-	_settlement_view.add_child(_build_people_panel())
-	_settlement_view.add_child(_build_wellbeing_panel())
-	_settlement_view.add_child(_build_services_panel())
-	_settlement_view.add_child(_build_ecology_panel())
-	_settlement_view.add_child(_build_resources_panel())
-	_settlement_view.add_child(_make_label("Buildings", 30, COLOR_TEXT))
-
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_settlement_view.add_child(scroll)
-
-	var buildings_list := VBoxContainer.new()
-	buildings_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	buildings_list.add_theme_constant_override("separation", 16)
-	scroll.add_child(buildings_list)
-
-	for building_id in _session.data.building_ids:
-		buildings_list.add_child(_build_building_card(building_id))
 
 	_assembly_view = VBoxContainer.new()
 	_assembly_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -252,6 +252,12 @@ func _build_ui() -> void:
 	_federation_view.visible = false
 	layout.add_child(_federation_view)
 	_build_federation_view()
+
+	_settings_view = VBoxContainer.new()
+	_settings_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_settings_view.visible = false
+	layout.add_child(_settings_view)
+	_build_settings_view()
 	_show_view("settlement")
 
 
@@ -265,6 +271,8 @@ func _show_view(view_name: String) -> void:
 		_research_view.visible = view_name == "research"
 	if _federation_view != null:
 		_federation_view.visible = view_name == "federation"
+	if _settings_view != null:
+		_settings_view.visible = view_name == "settings"
 	if _nav_settlement_button != null:
 		_nav_settlement_button.disabled = view_name == "settlement"
 	if _nav_assembly_button != null:
@@ -273,6 +281,8 @@ func _show_view(view_name: String) -> void:
 		_nav_research_button.disabled = view_name == "research"
 	if _nav_federation_button != null:
 		_nav_federation_button.disabled = view_name == "federation"
+	if _nav_settings_button != null:
+		_nav_settings_button.disabled = view_name == "settings"
 
 
 func _make_nav_button(text: String) -> Button:
@@ -1335,6 +1345,214 @@ func _refresh_federation_ui() -> void:
 				button.disabled = true
 
 
+func _build_scrollable_settlement_content() -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 14)
+	scroll.add_child(content)
+	_tutorial_panel = _build_tutorial_panel()
+	content.add_child(_tutorial_panel)
+	content.add_child(_build_people_panel())
+	content.add_child(_build_wellbeing_panel())
+	content.add_child(_build_services_panel())
+	content.add_child(_build_ecology_panel())
+	content.add_child(_build_resources_panel())
+	content.add_child(_make_label("Buildings", 30, COLOR_TEXT))
+	var buildings_list := VBoxContainer.new()
+	buildings_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	buildings_list.add_theme_constant_override("separation", 16)
+	content.add_child(buildings_list)
+	for building_id in _session.data.building_ids:
+		buildings_list.add_child(_build_building_card(building_id))
+	return scroll
+
+
+func _build_tutorial_panel() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override(
+		"panel",
+		_make_style(COLOR_CARD, 20, 14, COLOR_ACCENT, 1)
+	)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 4)
+	panel.add_child(content)
+	_tutorial_title_label = _make_label("Getting started", 26, COLOR_ACCENT_DARK)
+	content.add_child(_tutorial_title_label)
+	var step_texts := [
+		"Build Forestry or Quarry",
+		"Build a Workshop",
+		"Build a Learning centre and research a technology",
+		"Build an Assembly hall",
+		"Complete the Federation council project",
+	]
+	for step_text in step_texts:
+		var label := _make_label("[ ] %s" % step_text, 22, COLOR_TEXT)
+		content.add_child(label)
+		_tutorial_step_labels.append(label)
+	return panel
+
+
+func _refresh_tutorial_ui() -> void:
+	if _tutorial_panel == null or _session == null:
+		return
+	_tutorial_panel.visible = _settings.tutorial_enabled
+	if not _tutorial_panel.visible:
+		return
+	var completed := [
+		_session.get_level("forestry") > 0 or _session.get_level("quarry") > 0,
+		_session.get_level("workshop") > 0,
+		_session.get_level("learning_centre") > 0 \
+			and not _session.state.researched.is_empty(),
+		_session.get_level("assembly_hall") > 0,
+		_session.is_federation_project_completed("federation_council"),
+	]
+	var all_done := true
+	for index in range(_tutorial_step_labels.size()):
+		var done := bool(completed[index])
+		if not done:
+			all_done = false
+		var text := _tutorial_step_labels[index].text
+		var step_name := text.substr(4)
+		_tutorial_step_labels[index].text = "%s %s" % ["[x]" if done else "[ ]", step_name]
+		_tutorial_step_labels[index].add_theme_color_override(
+			"font_color",
+			COLOR_ACCENT if done else COLOR_TEXT
+		)
+	_tutorial_title_label.text = "Getting started — all complete!" if all_done else "Getting started"
+
+
+func _build_settings_view() -> void:
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_settings_view.add_child(scroll)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 14)
+	scroll.add_child(content)
+	content.add_child(_make_label("Settings", 38, COLOR_TEXT))
+	content.add_child(_make_label("Accessibility, feedback and onboarding preferences.", 22, COLOR_MUTED))
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override(
+		"panel",
+		_make_style(COLOR_PANEL, 20, 16, COLOR_BORDER, 1)
+	)
+	content.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	panel.add_child(box)
+	_ui_scale_button = _add_setting_row(box, "Text size", _on_ui_scale_pressed)
+	_sound_button = _add_setting_row(box, "Sound effects", _on_sound_pressed)
+	_haptics_button = _add_setting_row(box, "Haptics", _on_haptics_pressed)
+	_tutorial_button = _add_setting_row(box, "Getting started checklist", _on_tutorial_pressed)
+	var privacy := _make_label(
+		"Privacy: LA COMUNA stores saves and settings locally on this device. No accounts, analytics, ads or network access are used.",
+		22,
+		COLOR_MUTED
+	)
+	privacy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(privacy)
+
+
+func _add_setting_row(box: VBoxContainer, label_text: String, callback: Callable) -> Button:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	box.add_child(row)
+	var label := _make_label(label_text, 24, COLOR_TEXT)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	var button := _make_choice_button("On")
+	button.pressed.connect(callback)
+	row.add_child(button)
+	return button
+
+
+func _refresh_settings_ui() -> void:
+	if _ui_scale_button == null or _settings == null:
+		return
+	_ui_scale_button.text = "%.2fx" % _settings.ui_scale if _settings.ui_scale > 1.05 else "1.0x"
+	_sound_button.text = "On" if _settings.sound_enabled else "Off"
+	_haptics_button.text = "On" if _settings.haptics_enabled else "Off"
+	_tutorial_button.text = "Show" if _settings.tutorial_enabled else "Hidden"
+
+
+func _save_settings() -> bool:
+	if _settings == null:
+		return false
+	var saved := _settings.save_to_file(settings_path)
+	if not saved:
+		_show_message("Could not save settings. Recent changes may be lost.", COLOR_WARNING)
+	return saved
+
+
+func _on_ui_scale_pressed() -> void:
+	if _settings == null:
+		return
+	_settings.ui_scale = 1.0 if _settings.ui_scale > 1.05 else 1.25
+	if is_inside_tree() and get_window() != null:
+		get_window().content_scale_factor = _settings.ui_scale
+	_save_settings()
+	_refresh_settings_ui()
+
+
+func _on_sound_pressed() -> void:
+	if _settings == null:
+		return
+	_settings.sound_enabled = not _settings.sound_enabled
+	_save_settings()
+	_refresh_settings_ui()
+
+
+func _on_haptics_pressed() -> void:
+	if _settings == null:
+		return
+	_settings.haptics_enabled = not _settings.haptics_enabled
+	_save_settings()
+	_refresh_settings_ui()
+
+
+func _on_tutorial_pressed() -> void:
+	if _settings == null:
+		return
+	_settings.tutorial_enabled = not _settings.tutorial_enabled
+	_save_settings()
+	_refresh_settings_ui()
+	_refresh_tutorial_ui()
+
+
+func _build_audio_feedback() -> void:
+	if _audio_player != null:
+		return
+	_audio_player = AudioStreamPlayer.new()
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = 22050
+	var samples := 1100
+	var data := PackedByteArray()
+	data.resize(samples * 2)
+	for index in range(samples):
+		var envelope := 1.0 - float(index) / float(samples)
+		var sample := sin(TAU * 660.0 * float(index) / 22050.0) * envelope * 0.25
+		data.encode_s16(index * 2, int(clampf(sample, -1.0, 1.0) * 32767.0))
+	wav.data = data
+	_audio_player.stream = wav
+	add_child(_audio_player)
+
+
+func _play_feedback() -> void:
+	if _settings == null:
+		return
+	if _settings.sound_enabled and _audio_player != null:
+		_audio_player.play()
+	if _settings.haptics_enabled and OS.has_feature("mobile"):
+		Input.vibrate_handheld(20)
+
+
 func _build_people_panel() -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override(
@@ -1870,6 +2088,8 @@ func _refresh_ui() -> void:
 	_refresh_assembly_ui()
 	_refresh_research_ui()
 	_refresh_federation_ui()
+	_refresh_tutorial_ui()
+	_refresh_settings_ui()
 
 
 func _describe_effect(definition: BuildingDefinition) -> String:
@@ -2194,6 +2414,7 @@ func _on_unassign_pressed(building_id: String) -> void:
 func _handle_action_result(result: Dictionary) -> void:
 	if bool(result.get("ok", false)):
 		_show_message(str(result.get("message", "")), COLOR_ACCENT)
+		_play_feedback()
 		_save_game(false)
 	else:
 		_show_message(str(result.get("message", "Action failed.")), COLOR_WARNING)

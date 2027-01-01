@@ -2,6 +2,24 @@
 
 Record consequential decisions here. Newest entries go first.
 
+## D-053 — Onboarding checklist derived from game state
+**Status:** Accepted  
+**Decision:** Add Settlement getting-started checklist with five steps (Forestry/Quarry, Workshop, Learning centre+research, Assembly hall, Federation council project) derived from state and refreshed with UI; checklist visibility persisted in SettingsStore; completion title when all done.  
+**Context:** M13 requires core loop understandable/onboarding without long tutorial text.  
+**Consequences:** Players see next goals automatically; no extra save schema fields.
+
+## D-052 — Local accessibility/feedback settings
+**Status:** Accepted  
+**Decision:** Add SettingsStore persisted to `user://settings.cfg` with ui_scale (1.0/1.25), sound_enabled, haptics_enabled, tutorial_enabled; Settings tab exposes toggles; ui scale applies Window content_scale_factor in tree; successful actions play generated WAV chime when sound enabled; mobile haptics guarded.  
+**Context:** M13 requires sound/accessibility options and local-only privacy.  
+**Consequences:** Options persist locally without backend; headless tests verify round trip/toggles.
+
+## D-051 — Release/privacy/balance preparation
+**Status:** Accepted  
+**Decision:** Document privacy summary (no network permission, no accounts/analytics/ads, local saves/settings only), store listing draft, release checklist, known limitations and M13 balance review; keep numeric balance stable in M13 to preserve save/strategy behavior.  
+**Context:** M13 requires store/privacy review and balance pass before release.  
+**Consequences:** Release documentation is explicit about remaining art/CI/device tasks and honest limitations.
+
 ## D-050 — Save schema v9 for federation state
 **Status:** Accepted  
 **Decision:** Save schema v9 stores federation community stocks and completed project bool map; v1–v8 migrate with default partner stocks; v9 requires all known communities/resources numeric within community capacity, rejects invalid values and ignores unknown project IDs.  

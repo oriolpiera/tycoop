@@ -251,6 +251,8 @@ Acceptance:
 - Android build is tested on real hardware.
 - All included content has appropriate licences.
 
+**Implementation note (M13 code delivered):** onboarding checklist, Settings tab (text scale/sound/haptics/checklist), local SettingsStore, privacy/release docs and balance review delivered with 108 tests. Remaining post-M13 release tasks: ComfyUI art integration, GitHub Actions tests/Android release adapted from playtycoon, first release and real-device Android verification. See D-051 to D-053 and `docs/PLAN_M13.md`, `docs/RELEASE.md`.
+
 ## Prioritization rule
 If time is limited, prioritize:
 1. Correct simulation.

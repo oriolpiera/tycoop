@@ -45,3 +45,9 @@ Offline progress should be helpful but should not make active decisions irreleva
 
 ## 8. Tuning process
 Record each balance change and its reason. Prefer changing data values over changing simulation code. Do not balance solely by intuition; use repeatable scenarios.
+
+## 9. M13 balance review (code delivery)
+- Verified existing automated scenarios covering production/consumption, worker allocation, storage caps, policies/approaches/research/services/ecology/federation continue to pass (108 tests).
+- Starting loop remains playable: garden produces food from the start; Forestry/Quarry/Learning centre affordable within the first minutes; first research (Crop rotation, 25 knowledge) reachable from the initial economy via real build/staff/simulate actions (tested).
+- Trade-off systems intentionally non-dominant: work-time options trade production against time autonomy/service capacity/participation; organizational approaches non-dominant pairwise with 5% coordination overhead per extra approach; ecological damage can be offset by recycling/solar/transport; federation transfers explicit and capped.
+- No changes to numeric balance were made in M13 so existing save/strategy assumptions remain stable; final device/store balance pass can tune data values without code changes.
