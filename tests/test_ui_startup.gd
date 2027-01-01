@@ -253,14 +253,34 @@ func test_services_ui_and_effect_text() -> void:
 	var effect := str(screen.call("_describe_effect", data.buildings["clinic"]))
 	assert_true(effect.contains("healthcare coverage for 6 people per level"),
 		"clinic effect describes coverage")
-	var contribution := str(screen.call(
+	var session = screen.get("_session")
+	session.state.set_level("clinic", 2)
+	var unstaffed := str(screen.call(
 		"_describe_contribution",
 		data.buildings["clinic"],
 		2,
 		{}
 	))
-	assert_true(contribution.contains("healthcare coverage: 12 people"),
-		"clinic contribution scales with level")
+	assert_true(unstaffed.contains("healthcare coverage: 0 people"),
+		"unstaffed clinic contributes no coverage")
+	session.state.set_assigned("clinic", 1)
+	var half_staffed := str(screen.call(
+		"_describe_contribution",
+		data.buildings["clinic"],
+		2,
+		{}
+	))
+	assert_true(half_staffed.contains("healthcare coverage: 6 people"),
+		"one worker on two slots gives half coverage")
+	session.state.set_assigned("clinic", 2)
+	var fully_staffed := str(screen.call(
+		"_describe_contribution",
+		data.buildings["clinic"],
+		2,
+		{}
+	))
+	assert_true(fully_staffed.contains("healthcare coverage: 12 people"),
+		"fully staffed clinic scales coverage with level")
 	screen.free()
 	_cleanup()
 

@@ -1520,7 +1520,7 @@ func _describe_effect(definition: BuildingDefinition) -> String:
 		if service_data != null:
 			var service := service_data.get_service(definition.service_type)
 			service_name = str(service.get("display_name", definition.service_type)).to_lower()
-		var service_text := "%s coverage for %s people per level" % [
+		var service_text := "%s coverage for %s people per level when fully staffed" % [
 			service_name,
 			_format_number(definition.service_capacity_per_level),
 		]
@@ -1592,9 +1592,19 @@ func _describe_contribution(
 				definition.service_type
 			)
 			service_name = str(service.get("display_name", definition.service_type)).to_lower()
+		var staffing := 1.0
+		var worker_slots := _session.get_worker_capacity(definition.id)
+		if worker_slots > 0:
+			staffing = clampf(
+				float(_session.get_assigned(definition.id)) / float(worker_slots),
+				0.0,
+				1.0
+			)
+		var coverage_people := definition.service_capacity_per_level \
+			* float(_level) * staffing
 		parts.append("%s coverage: %s people" % [
 			service_name,
-			_format_number(definition.service_capacity_per_level * float(_level)),
+			_format_number(coverage_people),
 		])
 	var governance := _session.data.governance
 	if governance != null and definition.id == governance.assembly_building_id:
