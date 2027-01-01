@@ -82,9 +82,16 @@ func test_world_layout_and_placement_rules() -> void:
 		return
 	session.ensure_world_layout()
 	assert_eq(session.get_building_tile("housing"), Vector2i(2, 2))
-	assert_eq(session.get_building_tile("garden"), Vector2i(3, 3))
+	assert_eq(session.get_building_tile("garden"), Vector2i(4, 3))
+	var housing_tile := session.get_building_tile("housing")
+	var garden_tile := session.get_building_tile("garden")
+	assert_true(
+		absi(housing_tile.x - garden_tile.x) + absi(housing_tile.y - garden_tile.y) >= 3,
+		"starting buildings are spaced apart"
+	)
 	assert_eq(session.get_building_at_tile(2, 2), "housing")
-	assert_eq(session.get_building_at_tile(3, 3), "garden")
+	assert_eq(session.get_building_at_tile(4, 3), "garden")
+	assert_eq(session.get_building_at_tile(3, 3), "", "central plaza stays open")
 	var occupied: Dictionary = {}
 	for building_id in session.data.building_ids:
 		var tile := session.get_building_tile(building_id)

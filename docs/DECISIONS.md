@@ -2,6 +2,12 @@
 
 Record consequential decisions here. Newest entries go first.
 
+## D-059 — Isometric sprite footprint calibration and spaced starting layout
+**Status:** Accepted  
+**Decision:** Draw building sprites at `TILE_W × 1.22` with the sprite's ground-diamond center anchored at 68% of image height (and a 5% scale growth per level), so single-tile buildings sit inside/just over their own tile instead of floating above it or covering neighbours. Move default starting garden from `(3,3)` to `(4,3)` (housing stays `(2,2)`, center plaza stays open) and redistribute default preferred tiles so no two building types share a default plot. In placement mode, taps on an empty unlocked ground tile take priority over overlapping tall sprites so building behind a foreground structure remains possible; normal taps still prioritize visible buildings/bubbles.  
+**Context:** New-game screenshot showed housing and garden heavily overlapping and looking misplaced. The generated sprites included a wide ground slab (~96% of image width) but were drawn at 1.55 tiles wide anchored at 82% height, shifting them upward and making the slab ~1.4 tiles wide; initial defaults also placed housing and garden on adjacent diagonal tiles.  
+**Consequences:** Starting village reads clearly with visible plaza and separated buildings; placement highlight/pointer accuracy improved; remaining illustration sprites can be added without changing layout rules.
+
 ## D-058 — Confirmed in-app new settlement reset
 **Status:** Accepted  
 **Decision:** Add Settings → New settlement with an explicit two-step confirmation (`Start a new settlement` then `Erase and restart` / `Cancel`). Confirming deletes `savegame.json`, `.bak` and `.tmp` via `SaveManager.delete_save_files`, replaces the session with a fresh `GameSession`, resets world/camera/UI state, saves the fresh initial settlement immediately and reports success or removal failure. Player settings are preserved.  

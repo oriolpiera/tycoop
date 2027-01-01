@@ -640,9 +640,9 @@ func _preferred_tile(building_id: String) -> Vector2i:
 		"housing":
 			return Vector2i(2, 2)
 		"garden":
-			return Vector2i(3, 3)
+			return Vector2i(4, 3)
 		"forestry":
-			return Vector2i(4, 2)
+			return Vector2i(4, 1)
 		"quarry":
 			return Vector2i(4, 4)
 		"workshop":
@@ -652,25 +652,25 @@ func _preferred_tile(building_id: String) -> Vector2i:
 		"energy":
 			return Vector2i(5, 3)
 		"assembly_hall":
-			return Vector2i(3, 2)
+			return Vector2i(3, 1)
 		"learning_centre":
 			return Vector2i(2, 3)
 		"library":
-			return Vector2i(4, 3)
+			return Vector2i(5, 4)
 		"greenhouse":
-			return Vector2i(2, 5)
+			return Vector2i(5, 5)
 		"clinic":
 			return Vector2i(5, 2)
 		"community_centre":
-			return Vector2i(5, 4)
+			return Vector2i(1, 3)
 		"community_transport":
-			return Vector2i(4, 5)
+			return Vector2i(3, 5)
 		"automated_workshop":
 			return Vector2i(1, 4)
 		"recycling_centre":
 			return Vector2i(1, 2)
 		"solar_array":
-			return Vector2i(1, 3)
+			return Vector2i(1, 1)
 	return Vector2i(-1, -1)
 
 

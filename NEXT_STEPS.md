@@ -6,7 +6,13 @@
 - Current implementation status: Runnable Godot 4.8 with an isometric Settlement world (7x7 plots, pan/zoom, build bar, contextual building/tile actions, land unlock, residents, construction/harvest feedback), Community (quick actions, onboarding, people, wellbeing, services, ecology, resources, detailed building cards), Assembly, Research, Federation and Settings; 8 guided goals; save schema v13; ComfyUI UI art + first 4 world building sprites with procedural fallbacks.
 - Remaining: real-device Android testing/store review (see `docs/RELEASE.md`), and player feedback on whether the guided loop feels more Township-like.
 
-## Latest delivery — in-app new settlement reset for Android
+## Latest delivery — world layout/sprite footprint fix
+- Calibrated building sprite footprint to ~1.22 tiles wide anchored at ground-diamond centre (68% height, +5% scale per level), removing floating/overlapping look from tall sprites.
+- New-game default layout keeps center plaza open: housing (2,2), garden (4,3); all default preferred tiles made unique.
+- Placement mode now prioritizes empty unlocked ground tiles over overlapping foreground sprites.
+- Tests updated/added for spaced layout and placement priority; 134 tests pass.
+
+## Previous delivery — in-app new settlement reset for Android
 - Settings → New settlement removes `savegame.json`, `.bak` and `.tmp` after a two-step confirmation, creates a fresh session, resets world/camera/UI and writes the fresh save immediately; settings are kept.
 - Explains that clearing Android cache does not erase app data; addresses old settlement reappearing on Android after clearing cache.
 - Tests: `tests/test_reset.gd` covers save/backup/temp deletion, confirmation/cancel safety and fresh-save persistence.
