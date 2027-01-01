@@ -27,9 +27,10 @@
   - Storm damages the garden (requires hall 1, food ≥ 50): repair together (costs 15 wood), accept loss (food -10), ask neighbours (participation +5%, coordination -5%).
 
 ## Verification
-- `godot --headless --path . -s res://tests/run_tests.gd` → 65 tests, 0 failures (8 new M6 governance/UI tests plus all M1–M5 tests).
+- `godot --headless --path . -s res://tests/run_tests.gd` → 67 tests, 0 failures (governance/UI tests including stock preservation on policy change and policy-adjusted food demand plus all M1–M5 tests).
 - `godot --headless --path . --quit-after 2` → exits 0.
 - Headless UI check: Assembly nav toggles views; indicators/policy/proposal/event labels render; building Assembly hall unlocks choices; pressing a choice updates active effects.
+- Policy switches that lower storage capacity preserve existing stock above the new cap (no hidden discard); food security/wellbeing use policy-adjusted consumption rates.
 - 8h offline benchmark ~1.1s headless with governance lookups cached per plan step.
 
 ## Known limitations

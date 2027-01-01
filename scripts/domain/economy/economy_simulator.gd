@@ -331,7 +331,7 @@ static func get_wellbeing_report(data: GameData, state: GameState) -> Dictionary
 	var food_security := compute_food_security(data, state)
 	var housing_access := compute_housing_access(data, state)
 
-	var consumption := float(state.population) * data.food_consumption_per_person
+	var consumption := float(compute_consumption_rates(data, state).get("food", 0.0))
 	var production := float(compute_production_rates(data, state).get("food", 0.0))
 	var net_food := production - consumption
 	var food_stock := state.get_stock("food")
