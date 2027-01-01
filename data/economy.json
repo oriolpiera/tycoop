@@ -1,5 +1,5 @@
 {
-  "version": 8,
+  "version": 9,
   "offline_progression": {
     "cap_seconds": 28800.0
   },
@@ -299,6 +299,27 @@
       "worker_capacity_per_level": 1,
       "service_type": "mobility",
       "service_capacity_per_level": 8
+    },
+    {
+      "id": "automated_workshop",
+      "display_name": "Automated workshop",
+      "description": "Automated machinery that turns energy into tools and construction materials without assigned workers.",
+      "base_cost": {
+        "wood": 80,
+        "stone": 50,
+        "tools": 10,
+        "construction_materials": 16
+      },
+      "cost_growth": 1.6,
+      "worker_capacity_per_level": 0,
+      "required_technology": "automation",
+      "inputs": {
+        "energy": 0.08
+      },
+      "outputs": {
+        "tools": 0.04,
+        "construction_materials": 0.05
+      }
     }
   ]
 }

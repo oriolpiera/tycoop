@@ -46,7 +46,7 @@ func test_governance_data_is_loaded() -> void:
 	assert_true(governance != null, "governance data present")
 	if governance == null:
 		return
-	assert_eq(governance.policy_ids, ["work_organization", "food_policy"])
+	assert_eq(governance.policy_ids, ["work_organization", "food_policy", "work_time"])
 	assert_eq(
 		governance.approach_ids,
 		[

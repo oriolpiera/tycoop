@@ -60,6 +60,8 @@ Research should unlock capabilities and choices, not only percentage bonuses.
 
 **M9 implementation note:** public services extend quality of life beyond basic needs with healthcare, education, culture and shared mobility coverage dimensions; service buildings cost materials and staffed worker time. See D-039 to D-041 and `docs/PLAN_M9.md`.
 
+**M10 implementation note:** Automation and work research adds Advanced machinery (+4% production) and Automation (Automated workshop without workers, consuming energy); Work-time allocation policy lets players convert productivity into leisure, care, culture or more production with explicit trade-offs; quality-of-life includes Time autonomy. See D-042 to D-044 and `docs/PLAN_M10.md`.
+
 ## 5. Milestones
 Examples:
 - Food security achieved.

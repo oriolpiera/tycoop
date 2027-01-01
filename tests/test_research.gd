@@ -43,7 +43,7 @@ func test_research_data_loads_and_building_locks() -> void:
 		return
 	assert_eq(
 		data.research.category_ids,
-		["food_systems", "education", "organization"],
+		["food_systems", "education", "organization", "automation"],
 		"research categories"
 	)
 	assert_eq(
@@ -54,12 +54,15 @@ func test_research_data_loads_and_building_locks() -> void:
 			"public_education",
 			"shared_learning",
 			"participatory_planning",
+			"advanced_machinery",
+			"automation",
 		],
 		"research technologies"
 	)
 	assert_eq(data.buildings["learning_centre"].required_technology, "")
 	assert_eq(data.buildings["library"].required_technology, "public_education")
 	assert_eq(data.buildings["greenhouse"].required_technology, "season_extension")
+	assert_eq(data.buildings["automated_workshop"].required_technology, "automation")
 
 	var session := _make_session()
 	if session == null:

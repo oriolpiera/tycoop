@@ -5,8 +5,10 @@ const DEFAULT_MODIFIERS := {
 	"production_multiplier": 1.0,
 	"food_consumption_multiplier": 1.0,
 	"storage_multiplier": 1.0,
+	"service_capacity_multiplier": 1.0,
 	"participation_bonus": 0.0,
 	"coordination_bonus": 0.0,
+	"leisure_bonus": 0.0,
 }
 
 

@@ -19,6 +19,8 @@ static func _staffing_factor(
 static func compute_report(data: GameData, state: GameState) -> Dictionary:
 	if data.services == null:
 		return {"services": [], "coverage_by_id": {}}
+	var modifiers := GovernanceSimulator.get_active_modifiers(data, state)
+	var service_multiplier := float(modifiers.get("service_capacity_multiplier", 1.0))
 	var services: Array[Dictionary] = []
 	var coverage_by_id: Dictionary = {}
 	for service_id in data.services.service_ids:
@@ -33,6 +35,7 @@ static func compute_report(data: GameData, state: GameState) -> Dictionary:
 				continue
 			var staffing := _staffing_factor(definition, state, building_id)
 			total_capacity += definition.service_capacity_per_level * float(level) * staffing
+		total_capacity *= service_multiplier
 		var coverage := 1.0
 		if state.population > 0:
 			coverage = clampf(total_capacity / float(state.population), 0.0, 1.0)

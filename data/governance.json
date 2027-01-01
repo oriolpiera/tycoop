@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "indicators": {
     "assembly_building_id": "assembly_hall",
     "participation_base": 0.10,
@@ -8,7 +8,8 @@
     "coordination_per_hall_level": 0.35,
     "coordination_population_free": 10.0,
     "coordination_population_penalty_per_person": 0.01,
-    "approach_overhead_per_extra": 0.05
+    "approach_overhead_per_extra": 0.05,
+    "time_autonomy_base": 0.25
   },
   "policies": [
     {
@@ -78,6 +79,67 @@
           "effects_summary": "Storage +10%, Participation -5%",
           "modifiers": {
             "storage_multiplier": 1.10,
+            "participation_bonus": -0.05
+          }
+        }
+      ]
+    },
+    {
+      "id": "work_time",
+      "display_name": "Work-time allocation",
+      "description": "Choose how productivity and saved working time are used by the community.",
+      "required_hall_level": 1,
+      "default_option": "standard_workday",
+      "options": [
+        {
+          "id": "standard_workday",
+          "display_name": "Standard workday",
+          "description": "Keep the current mix of work and free time.",
+          "effects_summary": "No modifiers.",
+          "modifiers": {}
+        },
+        {
+          "id": "more_leisure",
+          "display_name": "More leisure time",
+          "description": "Convert productivity gains into shorter working time.",
+          "effects_summary": "Production -10%, Time autonomy +30%, Participation +5%",
+          "modifiers": {
+            "production_multiplier": 0.90,
+            "leisure_bonus": 0.30,
+            "participation_bonus": 0.05
+          }
+        },
+        {
+          "id": "care_and_community",
+          "display_name": "Care and community time",
+          "description": "Use saved time for care work and community services.",
+          "effects_summary": "Production -7%, Service capacity +20%, Participation +5%",
+          "modifiers": {
+            "production_multiplier": 0.93,
+            "service_capacity_multiplier": 1.20,
+            "participation_bonus": 0.05
+          }
+        },
+        {
+          "id": "culture_and_learning",
+          "display_name": "Culture and learning time",
+          "description": "Use saved time for learning, culture and shared study.",
+          "effects_summary": "Production -5%, Service capacity +10%, Time autonomy +15%, Participation +10%",
+          "modifiers": {
+            "production_multiplier": 0.95,
+            "service_capacity_multiplier": 1.10,
+            "leisure_bonus": 0.15,
+            "participation_bonus": 0.10
+          }
+        },
+        {
+          "id": "more_production",
+          "display_name": "More production",
+          "description": "Direct productivity gains back into producing more goods.",
+          "effects_summary": "Production +10%, Time autonomy -10%, Participation -5%",
+          "modifiers": {
+            "production_multiplier": 1.10,
+            "leisure_bonus": -0.10,
             "participation_bonus": -0.05
           }
         }

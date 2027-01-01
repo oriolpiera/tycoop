@@ -1,7 +1,7 @@
 class_name GameData
 extends RefCounted
 
-const SUPPORTED_DATA_VERSION := 8
+const SUPPORTED_DATA_VERSION := 9
 
 var data_version: int = 0
 var resource_ids: Array[String] = []

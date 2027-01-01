@@ -277,11 +277,27 @@ func get_quality_of_life_report() -> Dictionary:
 			"percent": int(service.get("percent", 0)),
 			"status": str(service.get("status", "")),
 		})
+	var modifiers := GovernanceSimulator.get_active_modifiers(data, state)
+	var time_base := 0.25
+	if data.governance != null:
+		time_base = data.governance.time_autonomy_base
+	var time_autonomy := clampf(
+		time_base + float(modifiers.get("leisure_bonus", 0.0)),
+		0.0,
+		1.0
+	)
+	dimensions.append({
+		"id": "time_autonomy",
+		"label": "Time autonomy",
+		"percent": int(round(time_autonomy * 100.0)),
+		"status": "positive" if time_autonomy >= 0.6 else "partial",
+	})
 	return {
 		"wellbeing_score": int(wellbeing.get("score", 0)),
 		"wellbeing_level": str(wellbeing.get("level", "")),
 		"dimensions": dimensions,
 		"services": service_report.get("services", []),
+		"time_autonomy": time_autonomy,
 	}
 
 

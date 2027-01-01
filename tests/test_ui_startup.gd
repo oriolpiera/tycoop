@@ -209,15 +209,18 @@ func test_research_view_elements_exist() -> void:
 	var joined := "\n".join(labels.map(func(label: Node) -> String: return (label as Label).text))
 	for needle in [
 		"Research",
-		"Completed research: 0 / 5",
+		"Completed research: 0 / 7",
 		"Food systems",
 		"Education and knowledge",
 		"Organization and coordination",
+		"Automation and work",
 		"Crop rotation",
 		"Public education",
 		"Season extension",
 		"Shared learning",
 		"Participatory planning",
+		"Advanced machinery",
+		"Automation",
 		"Learning centre",
 		"Community library",
 		"Greenhouse",
@@ -248,6 +251,7 @@ func test_services_ui_and_effect_text() -> void:
 		"Education: 0% (Unmet)",
 		"Culture: 0% (Unmet)",
 		"Shared mobility: 0% (Unmet)",
+		"Time autonomy: 25%",
 	]:
 		assert_true(joined.contains(needle), "services UI contains: %s" % needle)
 	var effect := str(screen.call("_describe_effect", data.buildings["clinic"]))
@@ -281,6 +285,38 @@ func test_services_ui_and_effect_text() -> void:
 	))
 	assert_true(fully_staffed.contains("healthcare coverage: 12 people"),
 		"fully staffed clinic scales coverage with level")
+	screen.free()
+	_cleanup()
+
+
+func test_service_card_applies_service_capacity_multiplier() -> void:
+	_cleanup()
+	var data := _make_data()
+	if data == null:
+		return
+	var scene: PackedScene = load("res://scenes/settlement/settlement_screen.tscn")
+	var screen: Control = scene.instantiate()
+	screen.set("save_path", TEST_SAVE_PATH)
+	screen.call("_ready")
+	var session = screen.get("_session")
+	session.state.policies["work_time"] = "care_and_community"
+	session.state.set_level("clinic", 1)
+	session.state.set_assigned("clinic", 1)
+	session.state.population = 8
+	var contribution := str(screen.call(
+		"_describe_contribution",
+		data.buildings["clinic"],
+		1,
+		{}
+	))
+	assert_true(contribution.contains("healthcare coverage: 7.2 people"),
+		"building contribution includes service capacity multiplier: %s" % contribution)
+	var healthcare := {}
+	for service in session.get_service_report().get("services", []):
+		if str(service.get("id", "")) == "healthcare":
+			healthcare = service
+	assert_eq(int(healthcare.get("percent", -1)), 90,
+		"service coverage report also uses multiplier")
 	screen.free()
 	_cleanup()
 

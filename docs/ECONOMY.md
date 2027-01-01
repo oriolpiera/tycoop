@@ -182,3 +182,5 @@ Create unit tests for:
 **M8 implementation note:** Knowledge resource is produced by Learning centre and unlocked Community library; data-driven research technologies cost stored resources, require prerequisites, unlock buildings (Community library, Greenhouse) and/or apply efficiency/capability modifiers through the shared modifier pipeline. Research modifiers combine with governance effects in production, food use, storage and indicators. See D-035 to D-038 and `docs/PLAN_M8.md`.
 
 **M9 implementation note:** service buildings define `service_type`/`service_capacity_per_level`; coverage = level × capacity/level × staffing / population (clamped). Services are healthcare, education, culture and shared mobility; cost is build materials plus assigned worker time. See D-039 to D-041 and `docs/PLAN_M9.md`.
+
+**M10 implementation note:** Automated workshop consumes energy to produce tools/construction materials with 0 worker slots; Work-time allocation policy modifies production, service capacity, participation and time autonomy via shared modifiers; quality-of-life report adds time autonomy dimension. See D-042 to D-044 and `docs/PLAN_M10.md`.
