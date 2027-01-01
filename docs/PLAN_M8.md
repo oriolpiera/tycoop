@@ -18,9 +18,10 @@
 - Docs updated: README, NEXT_STEPS, DECISIONS D-035–D-038, DEVELOPMENT, ROADMAP, GAME_DESIGN, ECONOMY, PROGRESSION.
 
 ## Verification
-- `godot --headless --path . -s res://tests/run_tests.gd` → 80 tests, 0 failures (7 new M8 tests plus all M1–M7 tests).
+- `godot --headless --path . -s res://tests/run_tests.gd` → 81 tests, 0 failures (8 new M8 tests including initial-economy first-research reachability and knowledge-less v6 migration fixture, plus all M1–M7 tests).
 - `godot --headless --path . --quit-after 2` → exits 0.
 - Headless UI check: Research nav works; categories/tech/building-lock labels render; research action updates completion to 1/5 and card state.
+- Reachability from initial economy verified via real build/staff/simulate actions (no injected resources); v6 migration fixture omits knowledge stock and verifies zero default/preserved legacy stocks.
 
 ## Known limitations
 - Research completes instantly on payment; no timed progress/queue/education levels yet.
