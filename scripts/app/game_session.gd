@@ -701,27 +701,37 @@ func claim_goal(goal_id: String) -> Dictionary:
 	var goal: Dictionary = data.goals.goals[goal_id]
 	var reward: Dictionary = goal.get("reward", {})
 	var reward_parts: Array[String] = []
+	var lost_parts: Array[String] = []
 	for resource_id in reward:
 		var amount := float(reward[resource_id])
 		if amount <= 0.0:
 			continue
-		var capacity := EconomySimulator.get_storage_capacity(data, state, str(resource_id))
-		state.stocks[str(resource_id)] = minf(
-			capacity,
-			state.get_stock(str(resource_id)) + amount
-		)
-		var resource: ResourceDefinition = data.resources[str(resource_id)]
-		reward_parts.append("+%s %s" % [
-			_format_quantity(amount),
-			resource.display_name.to_lower(),
-		])
+		var resource_id_string := str(resource_id)
+		var capacity := EconomySimulator.get_storage_capacity(data, state, resource_id_string)
+		var current := state.get_stock(resource_id_string)
+		var added := minf(amount, maxf(0.0, capacity - current))
+		var lost := amount - added
+		state.stocks[resource_id_string] = current + added
+		var resource: ResourceDefinition = data.resources[resource_id_string]
+		if added > 0.0:
+			reward_parts.append("+%s %s" % [
+				_format_quantity(added),
+				resource.display_name.to_lower(),
+			])
+		if lost > 0.0:
+			lost_parts.append("%s %s" % [
+				_format_quantity(lost),
+				resource.display_name.to_lower(),
+			])
 	state.claimed_goals[goal_id] = true
+	var message := "Goal claimed: %s!" % str(goal.get("title", goal_id))
+	if not reward_parts.is_empty():
+		message += " Rewards: %s." % ", ".join(reward_parts)
+	if not lost_parts.is_empty():
+		message += " Storage full, lost: %s." % ", ".join(lost_parts)
 	return {
 		"ok": true,
-		"message": "Goal claimed: %s! Rewards: %s." % [
-			str(goal.get("title", goal_id)),
-			", ".join(reward_parts),
-		],
+		"message": message,
 		"missing": {},
 	}
 

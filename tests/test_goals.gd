@@ -127,3 +127,84 @@ func test_goal_and_hud_ui_in_settlement_view() -> void:
 	if FileAccess.file_exists(settings_path):
 		DirAccess.remove_absolute(settings_path)
 	_cleanup()
+
+func test_all_goals_advance_to_completion() -> void:
+	var session := _make_session()
+	if session == null:
+		return
+	var expected_ids: Array[String] = [
+		"build_forestry",
+		"build_quarry",
+		"staff_sources",
+		"build_workshop",
+		"upgrade_garden",
+		"first_research",
+		"build_assembly",
+		"federation_council",
+	]
+	for index in range(expected_ids.size()):
+		var goal_id := expected_ids[index]
+		var active := session.get_active_goal()
+		assert_eq(str(active.get("id", "")), goal_id)
+		assert_eq(int(active.get("index", 0)), index + 1)
+		assert_true(not bool(active.get("complete", true)),
+			"goal starts incomplete: %s" % goal_id)
+		match goal_id:
+			"build_forestry":
+				session.state.set_level("forestry", 1)
+			"build_quarry":
+				session.state.set_level("quarry", 1)
+			"staff_sources":
+				session.state.set_assigned("forestry", 1)
+				assert_true(not session.is_goal_complete(goal_id),
+					"staff_sources needs both buildings")
+				session.state.set_assigned("quarry", 1)
+			"build_workshop":
+				session.state.set_level("workshop", 1)
+			"upgrade_garden":
+				session.state.set_level("garden", 1)
+				assert_true(not session.is_goal_complete(goal_id),
+					"garden level 1 is not enough")
+				session.state.set_level("garden", 2)
+			"first_research":
+				session.state.set_level("learning_centre", 1)
+				assert_true(not session.is_goal_complete(goal_id),
+					"research goal requires technology")
+				session.state.researched["crop_rotation"] = true
+			"build_assembly":
+				session.state.set_level("assembly_hall", 1)
+			"federation_council":
+				FederationSimulator.ensure_state(session.data, session.state)
+				assert_true(not session.is_goal_complete(goal_id),
+					"federation goal requires project")
+				session.state.federation["projects"]["federation_council"] = true
+		assert_true(session.is_goal_complete(goal_id),
+			"goal complete after condition: %s" % goal_id)
+		var claimed := session.claim_goal(goal_id)
+		assert_true(bool(claimed.get("ok", false)),
+			"goal claimed: %s" % goal_id)
+		assert_true(session.state.claimed_goals.has(goal_id))
+	var done := session.get_active_goal()
+	assert_true(bool(done.get("all_complete", false)),
+		"all goals complete after final claim")
+	assert_eq(str(done.get("id", "x")), "")
+
+
+func test_goal_reward_preserves_excess_stock_and_reports_loss() -> void:
+	var session := _make_session()
+	if session == null:
+		return
+	session.state.set_level("forestry", 1)
+	var wood_capacity := session.get_storage_capacity("wood")
+	var food_capacity := session.get_storage_capacity("food")
+	session.state.stocks["wood"] = wood_capacity + 5.0
+	session.state.stocks["food"] = food_capacity - 4.0
+	var result := session.claim_goal("build_forestry")
+	assert_true(bool(result.get("ok", false)))
+	assert_almost_eq(session.state.get_stock("wood"), wood_capacity + 5.0, 0.0001)
+	assert_almost_eq(session.state.get_stock("food"), food_capacity, 0.0001)
+	var message := str(result.get("message", ""))
+	assert_true(message.contains("Storage full, lost"),
+		"claim message reports lost overflow reward")
+	assert_true(message.contains("+4 food"), "claim message reports actual gains")
+	assert_true(message.contains("20 wood"), "claim message reports lost reward")
