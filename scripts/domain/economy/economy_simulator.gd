@@ -227,7 +227,7 @@ static func get_wellbeing_report(data: GameData, state: GameState) -> Dictionary
 					_format_per_minute(consumption),
 					_format_per_minute(production),
 				],
-				"hint": "Assign workers to food production or upgrade Community garden.",
+				"hint": "Assign workers to food production; if none are free, move one or upgrade Community garden then assign another worker.",
 			})
 		elif food_stock <= 0.0:
 			warnings.append({
@@ -246,7 +246,7 @@ static func get_wellbeing_report(data: GameData, state: GameState) -> Dictionary
 					_format_per_minute(consumption),
 					_format_per_minute(production),
 				],
-				"hint": "Assign workers to food production or upgrade Community garden.",
+				"hint": "Assign workers to food production; if none are free, move one or upgrade Community garden then assign another worker.",
 			})
 		elif food_security < 0.99:
 			var cover_seconds := int(floor(food_stock / consumption))
