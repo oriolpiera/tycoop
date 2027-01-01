@@ -1,13 +1,15 @@
 class_name GovernanceData
 extends RefCounted
 
-const SUPPORTED_VERSION := 2
+const SUPPORTED_VERSION := 3
 const MODIFIER_KEYS := [
 	"production_multiplier",
 	"food_consumption_multiplier",
 	"storage_multiplier",
+	"service_capacity_multiplier",
 	"participation_bonus",
 	"coordination_bonus",
+	"leisure_bonus",
 ]
 
 var version: int = 0
@@ -19,6 +21,7 @@ var coordination_per_hall_level: float = 0.0
 var coordination_population_free: float = 0.0
 var coordination_population_penalty_per_person: float = 0.0
 var approach_overhead_per_extra: float = 0.0
+var time_autonomy_base: float = 0.25
 var policy_ids: Array[String] = []
 var policies: Dictionary = {}
 var approach_ids: Array[String] = []
@@ -73,6 +76,7 @@ static func from_dict(raw: Variant) -> GovernanceData:
 		"coordination_population_free": "coordination_population_free",
 		"coordination_population_penalty_per_person": "coordination_population_penalty_per_person",
 		"approach_overhead_per_extra": "approach_overhead_per_extra",
+		"time_autonomy_base": "time_autonomy_base",
 	}
 	for key in numeric_fields:
 		var value: Variant = indicators.get(key)

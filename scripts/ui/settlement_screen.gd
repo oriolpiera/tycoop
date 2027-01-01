@@ -58,6 +58,7 @@ var _research_summary_label: Label
 var _research_effects_label: Label
 var _service_labels: Dictionary = {}
 var _services_summary_label: Label
+var _time_autonomy_label: Label
 var _refresh_elapsed := 0.0
 var _autosave_elapsed := 0.0
 var _message_time := 0.0
@@ -662,6 +663,16 @@ func _refresh_assembly_ui() -> void:
 		modifier_parts.append("Storage %s" % _format_signed_percent(
 			(storage_mult - 1.0) * 100.0
 		))
+	var service_mult := float(modifiers.get("service_capacity_multiplier", 1.0))
+	if absf(service_mult - 1.0) > 0.0001:
+		modifier_parts.append("Service capacity %s" % _format_signed_percent(
+			(service_mult - 1.0) * 100.0
+		))
+	var leisure_bonus := float(modifiers.get("leisure_bonus", 0.0))
+	if absf(leisure_bonus) > 0.0001:
+		modifier_parts.append("Time autonomy %s" % _format_signed_percent(
+			leisure_bonus * 100.0
+		))
 	var participation_bonus := float(modifiers.get("participation_bonus", 0.0))
 	if absf(participation_bonus) > 0.0001:
 		modifier_parts.append("Participation %s" % _format_signed_percent(
@@ -1095,6 +1106,8 @@ func _build_services_panel() -> PanelContainer:
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(label)
 		_service_labels[service_id] = label
+	_time_autonomy_label = _make_label("Time autonomy: 25%", 22, COLOR_TEXT)
+	content.add_child(_time_autonomy_label)
 	return panel
 
 
@@ -1294,9 +1307,9 @@ func _refresh_ui() -> void:
 			COLOR_MUTED if reason == "Housing full" else COLOR_WARNING
 		)
 
-	var service_report := _session.get_service_report()
+	var quality_report := _session.get_quality_of_life_report()
 	var covered_services := 0
-	for service in service_report.get("services", []):
+	for service in quality_report.get("services", []):
 		var service_id := str(service.get("id", ""))
 		if not _service_labels.has(service_id):
 			continue
@@ -1321,6 +1334,10 @@ func _refresh_ui() -> void:
 			covered_services,
 			_service_labels.size(),
 		]
+	if _time_autonomy_label != null:
+		_time_autonomy_label.text = "Time autonomy: %d%%" % int(round(
+			float(quality_report.get("time_autonomy", 0.25)) * 100.0
+		))
 
 	var report := _session.get_wellbeing_report()
 	var score := int(report.get("score", 0))

@@ -197,6 +197,8 @@ Acceptance:
 - Player can choose how saved time is used.
 - Increased production is not always the best choice.
 
+**Implementation note (M10 delivered):** research category Automation and work (Advanced machinery +4% production; Automation unlocks Automated workshop with 0 workers, energy input, tools/materials output); work_time policy with standard/more leisure/care/community/culture/learning/more production trade-offs; service capacity multiplier and time-autonomy dimension; UI services/time-autonomy and active-effects updates. Economy data v9, governance v3, research v2; save schema unchanged v7. See D-042 to D-044 and `docs/PLAN_M10.md`.
+
 ## M11 — Ecological systems
 **Goal:** make environmental limits part of the economy.
 

@@ -91,7 +91,14 @@ The test approach is a lightweight project-native GDScript harness stored in `te
 
 ## Economy data
 
-All resource and building definitions, storage capacities, costs, growth factors, inputs, outputs, starting stocks, starting buildings, population rules, wellbeing configuration and offline cap live in `data/economy.json` (`version: 8`). Governance content lives in `data/governance.json` (`version: 2`). Research content lives in `data/research.json` (`version: 1`). Public service definitions live in `data/services.json` (`version: 1`). The loader validates IDs, references and numeric ranges across all files. Do not scatter balance values into UI scripts. The Android export preset includes `data/*.json` explicitly.
+All resource and building definitions, storage capacities, costs, growth factors, inputs, outputs, starting stocks, starting buildings, population rules, wellbeing configuration and offline cap live in `data/economy.json` (`version: 9`). Governance content lives in `data/governance.json` (`version: 3`). Research content lives in `data/research.json` (`version: 2`). Public service definitions live in `data/services.json` (`version: 1`). The loader validates IDs, references and numeric ranges across all files. Do not scatter balance values into UI scripts. The Android export preset includes `data/*.json` explicitly.
+
+## Automation and working time (M10)
+
+- Research category `automation` has Advanced machinery (production ×1.04) and Automation (unlocks Automated workshop).
+- Automated workshop has 0 worker slots; it consumes 0.08 energy/s and outputs tools/construction materials (scaled by level and input availability).
+- `work_time` policy in governance data selects how saved time is used: standard, more leisure (production down/time autonomy up), care/community (service capacity up), culture/learning (service/time mix), more production (production up/time autonomy and participation down).
+- Modifiers `service_capacity_multiplier` and `leisure_bonus` flow through the shared pipeline; ServiceSimulator applies service capacity multiplier; quality-of-life dimensions include Time autonomy (base 0.25 + leisure_bonus clamped).
 
 ## Public services (M9)
 

@@ -2,6 +2,24 @@
 
 Record consequential decisions here. Newest entries go first.
 
+## D-044 — Work-time allocation policy and time-autonomy dimension
+**Status:** Accepted  
+**Decision:** Governance data v3 adds `work_time` policy with five options (standard, more leisure, care and community, culture and learning, more production) and indicator `time_autonomy_base` (0.25). Modifiers introduce `service_capacity_multiplier` (multiplies service coverage capacity) and `leisure_bonus` (adds to time autonomy). Quality-of-life report gains a seventh dimension `time_autonomy`; UI shows Time autonomy and Assembly active-effects includes Service capacity/Time autonomy.  
+**Context:** M10 requires player choice over how saved time is used, leisure/care/cultural development and that more production is not always best.  
+**Consequences:** More production boosts output but lowers time autonomy/participation; leisure/care/culture options lower production but improve time autonomy/services/participation; clear transparent trade-offs.
+
+## D-043 — Research category Automation and work; automated workshop
+**Status:** Accepted  
+**Decision:** Research data v2 adds category `automation` with Advanced machinery (Production +4%, requires Public education) and Automation (requires Advanced machinery; unlocks Automated workshop). Automated workshop has 0 worker slots, consumes 0.08 energy/s and outputs 0.04 tools/s + 0.05 construction materials/s (scaled by level/input availability); it can be built only after Automation research.  
+**Context:** M10 requires advanced machinery, automation and reduced labour requirements.  
+**Consequences:** Operations can shift from staffed Workshop (1 worker) to automated production using energy, freeing workers while preserving output; clean testable reduction in necessary labour.
+
+## D-042 — Modifier pipeline extension and data/save versions
+**Status:** Accepted  
+**Decision:** Extend governance/research modifier keys with `service_capacity_multiplier` and `leisure_bonus` (defaults 1.0/0.0) through existing additive/multiplicative merge; ServiceSimulator applies service capacity multiplier. Economy data bumps to v9, governance to v3, research to v2; save schema remains v7 because work-time selection persists in `policies`, automation research in `researched`, and automated workshop level in `buildings`.  
+**Context:** M10 adds choices/effects without new persisted state shape.  
+**Consequences:** Existing v7 saves load unchanged with default work-time policy and no research; new effects are transparent in active effects and tests.
+
 ## D-041 — Service coverage report and quality-of-life dimensions
 **Status:** Accepted  
 **Decision:** ServiceSimulator computes coverage per service (capacity × staffing / population, clamped), percent and status; GameSession exposes service report and quality-of-life report with six dimensions (food, housing, healthcare, education, culture, mobility). Wellbeing report gains `service_needs`; existing wellbeing score formula remains compatibility-preserved. UI adds Public services panel and service coverage text on buildings.  

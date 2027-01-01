@@ -209,15 +209,18 @@ func test_research_view_elements_exist() -> void:
 	var joined := "\n".join(labels.map(func(label: Node) -> String: return (label as Label).text))
 	for needle in [
 		"Research",
-		"Completed research: 0 / 5",
+		"Completed research: 0 / 7",
 		"Food systems",
 		"Education and knowledge",
 		"Organization and coordination",
+		"Automation and work",
 		"Crop rotation",
 		"Public education",
 		"Season extension",
 		"Shared learning",
 		"Participatory planning",
+		"Advanced machinery",
+		"Automation",
 		"Learning centre",
 		"Community library",
 		"Greenhouse",
@@ -248,6 +251,7 @@ func test_services_ui_and_effect_text() -> void:
 		"Education: 0% (Unmet)",
 		"Culture: 0% (Unmet)",
 		"Shared mobility: 0% (Unmet)",
+		"Time autonomy: 25%",
 	]:
 		assert_true(joined.contains(needle), "services UI contains: %s" % needle)
 	var effect := str(screen.call("_describe_effect", data.buildings["clinic"]))

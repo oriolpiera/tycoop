@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "categories": [
     {
       "id": "food_systems",
@@ -15,6 +15,11 @@
       "id": "organization",
       "display_name": "Organization and coordination",
       "description": "How work and decisions are coordinated across the community."
+    },
+    {
+      "id": "automation",
+      "display_name": "Automation and work",
+      "description": "Machinery and automation that reduce necessary labour."
     }
   ],
   "technologies": [
@@ -105,6 +110,44 @@
         "coordination_bonus": 0.05
       },
       "effects_summary": "Production +3%, Coordination +5%."
+    },
+    {
+      "id": "advanced_machinery",
+      "display_name": "Advanced machinery",
+      "description": "Better tools and machinery make shared production more productive.",
+      "category": "automation",
+      "cost": {
+        "knowledge": 80,
+        "tools": 6,
+        "construction_materials": 10
+      },
+      "prerequisites": [
+        "public_education"
+      ],
+      "unlock_buildings": [],
+      "modifiers": {
+        "production_multiplier": 1.04
+      },
+      "effects_summary": "Production +4%."
+    },
+    {
+      "id": "automation",
+      "display_name": "Automation",
+      "description": "Automated machinery can run production without assigned workers, using energy instead.",
+      "category": "automation",
+      "cost": {
+        "knowledge": 120,
+        "tools": 10,
+        "construction_materials": 16
+      },
+      "prerequisites": [
+        "advanced_machinery"
+      ],
+      "unlock_buildings": [
+        "automated_workshop"
+      ],
+      "modifiers": {},
+      "effects_summary": "Unlocks Automated workshop (runs without workers; uses energy)."
     }
   ]
 }

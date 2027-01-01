@@ -42,6 +42,8 @@ Current proposals, decisions, policy settings and community priorities.
 
 **M9 implementation note:** public services (healthcare, education, culture, shared mobility) are building-based and worker-staffed; coverage = capacity/population; quality-of-life report includes food, housing and four service dimensions; Public services UI shows coverage/status and explains build/labour costs. See D-039 to D-041 and `docs/PLAN_M9.md`.
 
+**M10 implementation note:** Advanced machinery and Automation research unlock an Automated workshop that runs with zero workers using energy; Work-time allocation policy trades production against time autonomy, service capacity and participation; quality-of-life gains Time autonomy dimension. See D-042 to D-044 and `docs/PLAN_M10.md`.
+
 The first vertical slice may combine these into fewer screens, but navigation should not prevent later separation.
 
 ## 4. Initial MVP content
