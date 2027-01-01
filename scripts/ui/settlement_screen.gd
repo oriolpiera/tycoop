@@ -647,10 +647,16 @@ func _refresh_assembly_ui() -> void:
 			participation_bonus * 100.0
 		))
 	var coordination_bonus := float(modifiers.get("coordination_bonus", 0.0))
-	if absf(coordination_bonus) > 0.0001:
-		modifier_parts.append("Coordination %s" % _format_signed_percent(
-			coordination_bonus * 100.0
-		))
+	var approach_overhead := float(report.get("approach_overhead", 0.0))
+	var net_coordination := coordination_bonus - approach_overhead
+	if absf(net_coordination) > 0.0001:
+		var coordination_text := "Coordination %s" % _format_signed_percent(
+			net_coordination * 100.0
+		)
+		if approach_overhead > 0.0001:
+			coordination_text += " (including %d%% combination overhead)" \
+				% int(round(approach_overhead * 100.0))
+		modifier_parts.append(coordination_text)
 	if modifier_parts.is_empty():
 		_modifiers_label.text = "Active effects: none"
 	else:
