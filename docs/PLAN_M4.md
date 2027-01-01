@@ -10,6 +10,7 @@
 - Pause/close saving; resume applies offline progress from last save; active frame delta clamped to 0.5s to prevent double-counting.
 - Save backup/recovery: temp file replace, validated rotation to `.bak`, recover `.bak` when main missing/invalid, preserve good backup when main is corrupt.
 - Welcome-back UI panel for offline progress >=1s or clock rollback with Continue dismiss.
+- Startup checks for `.bak` when main save is missing; save failures exposed via `GameSession.last_save_failed` and a persistent UI warning.
 - Migration: v1 and v2 saves remain loadable; no timestamp means no bogus offline; next save writes v3 with timestamp.
 - `TimeService` abstraction for Unix time; tests inject explicit timestamps.
 
