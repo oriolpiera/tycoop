@@ -61,6 +61,8 @@ Acceptance:
 - Food demand scales with population.
 - Housing capacity constrains growth.
 
+**Implementation note (M2 delivered):** workforce equals population (`workforce_ratio: 1.0`), production buildings have 1 worker slot per level, food consumption is 0.01/person/second, growth is 1 inhabitant per 20s when housing is available and food is secure (food stock > 0 and net food rate >= 0), with no starvation deaths yet. Uses fixed 0.1s simulation steps and save schema v2 with v1 migration. See D-013 to D-016 and `docs/PLAN_M2.md`.
+
 ## M3 — Needs and wellbeing
 **Goal:** connect economic output to quality of life.
 

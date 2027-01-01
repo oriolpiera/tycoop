@@ -15,11 +15,53 @@ func advance(delta_seconds: float) -> void:
 
 
 func get_rates() -> Dictionary:
-	return EconomySimulator.compute_rates(data, state)
+	return EconomySimulator.compute_net_rates(data, state)
+
+
+func get_production_rates() -> Dictionary:
+	return EconomySimulator.compute_production_rates(data, state)
+
+
+func get_consumption_rates() -> Dictionary:
+	return EconomySimulator.compute_consumption_rates(data, state)
 
 
 func get_housing_capacity() -> int:
 	return EconomySimulator.get_housing_capacity(data, state)
+
+
+func get_population() -> int:
+	return state.population
+
+
+func get_workforce() -> int:
+	return EconomySimulator.get_workforce(data, state)
+
+
+func get_assigned_workers() -> int:
+	return EconomySimulator.get_assigned_workers(data, state)
+
+
+func get_unassigned_workers() -> int:
+	return EconomySimulator.get_unassigned_workers(data, state)
+
+
+func get_assigned(building_id: String) -> int:
+	return state.get_assigned(building_id)
+
+
+func get_worker_capacity(building_id: String) -> int:
+	return EconomySimulator.get_worker_capacity(data, state, building_id)
+
+
+func get_growth_status() -> Dictionary:
+	var reason := EconomySimulator.get_growth_block_reason(data, state)
+	return {
+		"can_grow": reason.is_empty(),
+		"reason": reason,
+		"progress": state.growth_progress,
+		"interval": data.growth_interval_seconds,
+	}
 
 
 func get_level(building_id: String) -> int:
@@ -62,6 +104,44 @@ func upgrade(building_id: String) -> Dictionary:
 		level + 1,
 		"%s upgraded to level %d." % [definition.display_name, level + 1]
 	)
+
+
+func assign_worker(building_id: String) -> Dictionary:
+	if not data.buildings.has(building_id):
+		return _failure("Unknown building.")
+	var definition: BuildingDefinition = data.buildings[building_id]
+	var level := state.get_level(building_id)
+	if level <= 0:
+		return _failure("Build %s first." % definition.display_name)
+	var capacity := EconomySimulator.get_worker_capacity(data, state, building_id)
+	if capacity <= 0:
+		return _failure("%s does not need workers." % definition.display_name)
+	var assigned := state.get_assigned(building_id)
+	if assigned >= capacity:
+		return _failure("%s already has all its worker slots filled." % definition.display_name)
+	if get_unassigned_workers() <= 0:
+		return _failure("No unassigned workers available.")
+	state.set_assigned(building_id, assigned + 1)
+	return {
+		"ok": true,
+		"message": "Assigned a worker to %s." % definition.display_name,
+		"missing": {},
+	}
+
+
+func unassign_worker(building_id: String) -> Dictionary:
+	if not data.buildings.has(building_id):
+		return _failure("Unknown building.")
+	var definition: BuildingDefinition = data.buildings[building_id]
+	var assigned := state.get_assigned(building_id)
+	if assigned <= 0:
+		return _failure("No workers assigned to %s." % definition.display_name)
+	state.set_assigned(building_id, assigned - 1)
+	return {
+		"ok": true,
+		"message": "Unassigned a worker from %s." % definition.display_name,
+		"missing": {},
+	}
 
 
 func save_to_file(path: String = SaveManager.DEFAULT_PATH) -> bool:

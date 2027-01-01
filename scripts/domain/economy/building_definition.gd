@@ -6,6 +6,7 @@ var display_name: String = ""
 var description: String = ""
 var base_cost: Dictionary = {}
 var cost_growth: float = 1.0
+var worker_capacity_per_level: int = 0
 var outputs: Dictionary = {}
 var housing_capacity_per_level: int = 0
 
@@ -47,6 +48,14 @@ static func from_dict(raw: Variant) -> BuildingDefinition:
 	if float(growth_value) <= 0.0 or not is_finite(float(growth_value)):
 		return null
 	definition.cost_growth = float(growth_value)
+
+	var worker_capacity_value: Variant = data.get("worker_capacity_per_level", 0)
+	if not (worker_capacity_value is int or worker_capacity_value is float):
+		return null
+	var worker_capacity_number := float(worker_capacity_value)
+	if worker_capacity_number < 0.0 or worker_capacity_number != floorf(worker_capacity_number):
+		return null
+	definition.worker_capacity_per_level = int(worker_capacity_number)
 
 	var outputs_value: Variant = data.get("outputs", {})
 	if not outputs_value is Dictionary:

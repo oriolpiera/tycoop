@@ -57,7 +57,15 @@ Headless smoke check (loads the main scene and quits):
 godot --headless --path . --quit-after 2
 ```
 
-Saves are written to `user://savegame.json` (on Linux typically under `~/.local/share/godot/app_userdata/LA COMUNA/`).
+Saves are written to `user://savegame.json` (on Linux typically under `~/.local/share/godot/app_userdata/LA COMUNA/`). The current save schema is version 2; version 1 saves are migrated on load.
+
+## Simulation rules (M2)
+
+- Simulation advances in fixed 0.1-second steps using an accumulator in `GameState`, so results are independent of render FPS and call step size.
+- Workforce is derived from population using `workforce_ratio` in `data/economy.json` (currently 1.0).
+- Production buildings have `worker_capacity_per_level` worker slots per level and produce proportionally to assigned workers divided by total slots; unstaffed buildings produce nothing.
+- Food consumption is `population * food_consumption_per_person` per second and clamps food stock at zero.
+- Population grows by one every `growth_interval_seconds` when population is below housing capacity, food stock is positive and net food rate is non-negative; progress resets when growth is blocked.
 
 ## Run tests
 

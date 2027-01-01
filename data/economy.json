@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "starting_stocks": {
     "food": 40.0,
     "wood": 35.0,
@@ -7,7 +7,17 @@
     "energy": 0.0
   },
   "starting_buildings": {
+    "garden": 1,
+    "housing": 1
+  },
+  "starting_assignments": {
     "garden": 1
+  },
+  "population": {
+    "starting_population": 4,
+    "workforce_ratio": 1.0,
+    "food_consumption_per_person": 0.01,
+    "growth_interval_seconds": 20.0
   },
   "resources": [
     {
@@ -41,6 +51,7 @@
         "stone": 5
       },
       "cost_growth": 1.6,
+      "worker_capacity_per_level": 1,
       "outputs": {
         "food": 0.20
       }
@@ -54,6 +65,7 @@
         "stone": 5
       },
       "cost_growth": 1.6,
+      "worker_capacity_per_level": 1,
       "outputs": {
         "wood": 0.20
       }
@@ -67,6 +79,7 @@
         "wood": 20
       },
       "cost_growth": 1.6,
+      "worker_capacity_per_level": 1,
       "outputs": {
         "stone": 0.12
       }
@@ -80,6 +93,7 @@
         "stone": 15
       },
       "cost_growth": 1.6,
+      "worker_capacity_per_level": 1,
       "outputs": {
         "energy": 0.15
       }
@@ -93,6 +107,7 @@
         "stone": 10
       },
       "cost_growth": 1.6,
+      "worker_capacity_per_level": 0,
       "housing_capacity_per_level": 4
     }
   ]

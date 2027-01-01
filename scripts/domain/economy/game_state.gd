@@ -3,6 +3,10 @@ extends RefCounted
 
 var stocks: Dictionary = {}
 var buildings: Dictionary = {}
+var population: int = 0
+var assignments: Dictionary = {}
+var growth_progress: float = 0.0
+var simulation_remainder: float = 0.0
 
 
 static func create_initial(data: GameData) -> GameState:
@@ -13,6 +17,11 @@ static func create_initial(data: GameData) -> GameState:
 		var level := int(data.starting_buildings.get(building_id, 0))
 		if level > 0:
 			state.buildings[building_id] = level
+	state.population = data.starting_population
+	for building_id in data.starting_assignments:
+		var assigned := int(data.starting_assignments[building_id])
+		if assigned > 0 and state.get_level(building_id) > 0:
+			state.assignments[building_id] = assigned
 	return state
 
 
@@ -29,3 +38,14 @@ func set_level(building_id: String, level: int) -> void:
 		buildings.erase(building_id)
 	else:
 		buildings[building_id] = level
+
+
+func get_assigned(building_id: String) -> int:
+	return int(assignments.get(building_id, 0))
+
+
+func set_assigned(building_id: String, count: int) -> void:
+	if count <= 0:
+		assignments.erase(building_id)
+	else:
+		assignments[building_id] = count

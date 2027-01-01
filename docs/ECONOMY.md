@@ -88,6 +88,8 @@ Later, split time into:
 
 The player should be able to turn productivity improvements into reduced working time rather than always increasing output.
 
+**M2 implementation note:** workforce is derived from population (`workforce_ratio: 1.0` in `data/economy.json`); production buildings have `worker_capacity_per_level: 1`; effective output scales linearly with assigned workers divided by capacity; unassigned workers are tracked and visible; food consumption is `population * food_consumption_per_person` per second. Basic population growth uses a fixed 20s interval with housing and food-security conditions (D-013 to D-015).
+
 ## 7. Distribution
 Policies may include:
 - Needs-based allocation.

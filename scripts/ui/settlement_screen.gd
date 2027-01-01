@@ -22,6 +22,10 @@ var _resource_stock_labels: Dictionary = {}
 var _resource_rate_labels: Dictionary = {}
 var _building_ui: Dictionary = {}
 var _housing_label: Label
+var _population_label: Label
+var _workforce_label: Label
+var _food_demand_label: Label
+var _growth_label: Label
 var _notification_label: Label
 var _save_button: Button
 var _refresh_elapsed := 0.0
@@ -97,7 +101,7 @@ func _build_ui() -> void:
 	add_child(margin)
 
 	var layout := VBoxContainer.new()
-	layout.add_theme_constant_override("separation", 16)
+	layout.add_theme_constant_override("separation", 14)
 	margin.add_child(layout)
 
 	var header := HBoxContainer.new()
@@ -119,13 +123,14 @@ func _build_ui() -> void:
 	header.add_child(_save_button)
 
 	_notification_label = _make_label("", 24, COLOR_ACCENT)
-	_notification_label.custom_minimum_size = Vector2(0, 32)
+	_notification_label.custom_minimum_size = Vector2(0, 30)
 	layout.add_child(_notification_label)
 
 	if _session == null:
 		layout.add_child(_make_label("Game data could not be loaded.", 28, COLOR_WARNING))
 		return
 
+	layout.add_child(_build_people_panel())
 	layout.add_child(_build_resources_panel())
 
 	layout.add_child(_make_label("Buildings", 30, COLOR_TEXT))
@@ -144,11 +149,40 @@ func _build_ui() -> void:
 		buildings_list.add_child(_build_building_card(building_id))
 
 
+func _build_people_panel() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override(
+		"panel",
+		_make_style(COLOR_PANEL, 20, 18, COLOR_BORDER, 1)
+	)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 6)
+	panel.add_child(content)
+
+	var heading_row := HBoxContainer.new()
+	heading_row.add_theme_constant_override("separation", 12)
+	content.add_child(heading_row)
+	heading_row.add_child(_make_label("People", 30, COLOR_TEXT))
+	_growth_label = _make_label("", 24, COLOR_MUTED)
+	_growth_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_growth_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_growth_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	heading_row.add_child(_growth_label)
+
+	_population_label = _make_label("", 24, COLOR_TEXT)
+	content.add_child(_population_label)
+	_workforce_label = _make_label("", 24, COLOR_TEXT)
+	content.add_child(_workforce_label)
+	_food_demand_label = _make_label("", 24, COLOR_TEXT)
+	content.add_child(_food_demand_label)
+	return panel
+
+
 func _build_resources_panel() -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override(
 		"panel",
-		_make_style(COLOR_PANEL, 20, 20, COLOR_BORDER, 1)
+		_make_style(COLOR_PANEL, 20, 18, COLOR_BORDER, 1)
 	)
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 12)
@@ -226,6 +260,31 @@ func _build_building_card(building_id: String) -> PanelContainer:
 	effect_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(effect_label)
 
+	var workers_label: Label = null
+	var assign_minus_button: Button = null
+	var assign_plus_button: Button = null
+	if definition.worker_capacity_per_level > 0:
+		var worker_row := HBoxContainer.new()
+		worker_row.add_theme_constant_override("separation", 12)
+		content.add_child(worker_row)
+
+		workers_label = _make_label("Workers: 0 / 0", 24, COLOR_TEXT)
+		workers_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		workers_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		worker_row.add_child(workers_label)
+
+		assign_minus_button = _make_button("-")
+		assign_minus_button.custom_minimum_size = Vector2(72, 64)
+		assign_minus_button.add_theme_font_size_override("font_size", 34)
+		assign_minus_button.pressed.connect(_on_unassign_pressed.bind(building_id))
+		worker_row.add_child(assign_minus_button)
+
+		assign_plus_button = _make_button("+")
+		assign_plus_button.custom_minimum_size = Vector2(72, 64)
+		assign_plus_button.add_theme_font_size_override("font_size", 34)
+		assign_plus_button.pressed.connect(_on_assign_pressed.bind(building_id))
+		worker_row.add_child(assign_plus_button)
+
 	var cost_label := _make_label("", 24, COLOR_TEXT)
 	cost_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(cost_label)
@@ -241,6 +300,9 @@ func _build_building_card(building_id: String) -> PanelContainer:
 
 	_building_ui[building_id] = {
 		"level_label": level_label,
+		"workers_label": workers_label,
+		"assign_minus_button": assign_minus_button,
+		"assign_plus_button": assign_plus_button,
 		"cost_label": cost_label,
 		"missing_label": missing_label,
 		"action_button": action_button,
@@ -252,25 +314,57 @@ func _refresh_ui() -> void:
 	if _session == null:
 		return
 
-	var rates := _session.get_rates()
+	var net_rates := _session.get_rates()
 	for resource_id in _session.data.resource_ids:
 		var stock_label: Label = _resource_stock_labels[resource_id]
 		var rate_label: Label = _resource_rate_labels[resource_id]
 		var stock := _session.state.get_stock(resource_id)
-		var rate_per_minute := float(rates.get(resource_id, 0.0)) * 60.0
+		var rate_per_minute := float(net_rates.get(resource_id, 0.0)) * 60.0
 		stock_label.text = _format_stock(stock)
-		rate_label.text = "+%s/min" % _format_number(rate_per_minute)
-		rate_label.add_theme_color_override(
-			"font_color",
-			COLOR_ACCENT if rate_per_minute > 0.0001 else COLOR_MUTED
-		)
+		rate_label.text = _format_rate(rate_per_minute)
+		if rate_per_minute > 0.05:
+			rate_label.add_theme_color_override("font_color", COLOR_ACCENT)
+		elif rate_per_minute < -0.05:
+			rate_label.add_theme_color_override("font_color", COLOR_WARNING)
+		else:
+			rate_label.add_theme_color_override("font_color", COLOR_MUTED)
 
-	_housing_label.text = "Housing capacity: %d" % _session.get_housing_capacity()
+	var population := _session.get_population()
+	var housing := _session.get_housing_capacity()
+	var workforce := _session.get_workforce()
+	var assigned_total := _session.get_assigned_workers()
+	var unassigned := _session.get_unassigned_workers()
+	_housing_label.text = "Housing capacity: %d" % housing
+	_population_label.text = "Population: %d / %d housing" % [population, housing]
+	_workforce_label.text = "Workforce: %d · Assigned: %d · Unassigned: %d" % [
+		workforce,
+		assigned_total,
+		unassigned,
+	]
+	var food_demand := float(_session.get_consumption_rates().get("food", 0.0)) * 60.0
+	_food_demand_label.text = "Food demand: %s/min" % _format_number(food_demand)
+
+	var growth := _session.get_growth_status()
+	if bool(growth.get("can_grow", false)):
+		var remaining := maxf(
+			0.0,
+			float(growth.get("interval", 0.0)) - float(growth.get("progress", 0.0))
+		)
+		_growth_label.text = "Next inhabitant in %ds" % int(ceilf(remaining))
+		_growth_label.add_theme_color_override("font_color", COLOR_ACCENT)
+	else:
+		var reason := str(growth.get("reason", ""))
+		_growth_label.text = "Growth paused: %s" % reason
+		_growth_label.add_theme_color_override(
+			"font_color",
+			COLOR_MUTED if reason == "Housing full" else COLOR_WARNING
+		)
 
 	for building_id in _session.data.building_ids:
 		var definition: BuildingDefinition = _session.data.buildings[building_id]
 		var ui: Dictionary = _building_ui[building_id]
 		var level := _session.get_level(building_id)
+		var assigned := _session.get_assigned(building_id)
 		var level_label: Label = ui.level_label
 		var cost_label: Label = ui.cost_label
 		var missing_label: Label = ui.missing_label
@@ -281,7 +375,10 @@ func _refresh_ui() -> void:
 			cost_label.text = "Build cost: %s" % _format_cost(_session.get_next_cost(building_id))
 			action_button.text = "Build"
 		else:
-			level_label.text = "Level %d · %s" % [level, _describe_contribution(definition, level)]
+			level_label.text = "Level %d · %s" % [
+				level,
+				_describe_contribution(definition, level, assigned),
+			]
 			cost_label.text = "Upgrade to level %d: %s" % [
 				level + 1,
 				_format_cost(_session.get_next_cost(building_id)),
@@ -299,6 +396,18 @@ func _refresh_ui() -> void:
 			missing_label.text = "Missing: %s" % _format_missing(missing)
 			cost_label.add_theme_color_override("font_color", COLOR_WARNING)
 
+		if definition.worker_capacity_per_level > 0:
+			var workers_label: Label = ui.workers_label
+			var minus_button: Button = ui.assign_minus_button
+			var plus_button: Button = ui.assign_plus_button
+			var capacity := _session.get_worker_capacity(building_id)
+			if level <= 0:
+				workers_label.text = "Workers: 0 / 0 (build first)"
+			else:
+				workers_label.text = "Workers: %d / %d" % [assigned, capacity]
+			minus_button.disabled = assigned <= 0
+			plus_button.disabled = level <= 0 or assigned >= capacity or unassigned <= 0
+
 
 func _describe_effect(definition: BuildingDefinition) -> String:
 	var parts: Array[String] = []
@@ -313,21 +422,39 @@ func _describe_effect(definition: BuildingDefinition) -> String:
 		parts.append("+%d housing capacity" % definition.housing_capacity_per_level)
 	if parts.is_empty():
 		return "No effect yet."
-	return "Each level: %s" % ", ".join(parts)
+	var result := "Each level: %s" % ", ".join(parts)
+	if definition.worker_capacity_per_level > 0:
+		result += " (%d worker%s)" % [
+			definition.worker_capacity_per_level,
+			"" if definition.worker_capacity_per_level == 1 else "s",
+		]
+	return result
 
 
-func _describe_contribution(definition: BuildingDefinition, level: int) -> String:
+func _describe_contribution(
+	definition: BuildingDefinition,
+	level: int,
+	assigned: int
+) -> String:
+	var capacity := definition.worker_capacity_per_level * level
+	var staffing := 1.0
+	if capacity > 0:
+		staffing = clampf(float(assigned) / float(capacity), 0.0, 1.0)
 	var parts: Array[String] = []
 	for resource_id in definition.outputs:
-		var amount := float(definition.outputs[resource_id]) * 60.0 * float(level)
-		var resource: ResourceDefinition = _session.data.resources[resource_id]
-		parts.append("+%s %s/min" % [
-			_format_number(amount),
-			resource.display_name.to_lower(),
-		])
+		var amount := float(definition.outputs[resource_id]) * 60.0 \
+			* float(level) * staffing
+		if amount > 0.05:
+			var resource: ResourceDefinition = _session.data.resources[resource_id]
+			parts.append("+%s %s/min" % [
+				_format_number(amount),
+				resource.display_name.to_lower(),
+			])
 	if definition.housing_capacity_per_level > 0:
 		parts.append("+%d housing" % (definition.housing_capacity_per_level * level))
 	if parts.is_empty():
+		if not definition.outputs.is_empty():
+			return "unstaffed"
 		return "no effect"
 	return ", ".join(parts)
 
@@ -370,6 +497,13 @@ func _format_number(value: float) -> String:
 	return "%.1f" % value
 
 
+func _format_rate(rate_per_minute: float) -> String:
+	if absf(rate_per_minute) < 0.05:
+		return "0/min"
+	var sign := "+" if rate_per_minute > 0.0 else ""
+	return "%s%s/min" % [sign, _format_number(rate_per_minute)]
+
+
 func _on_building_action(building_id: String) -> void:
 	if _session == null:
 		return
@@ -379,6 +513,22 @@ func _on_building_action(building_id: String) -> void:
 		result = _session.build(building_id)
 	else:
 		result = _session.upgrade(building_id)
+	_handle_action_result(result)
+
+
+func _on_assign_pressed(building_id: String) -> void:
+	if _session == null:
+		return
+	_handle_action_result(_session.assign_worker(building_id))
+
+
+func _on_unassign_pressed(building_id: String) -> void:
+	if _session == null:
+		return
+	_handle_action_result(_session.unassign_worker(building_id))
+
+
+func _handle_action_result(result: Dictionary) -> void:
 	if bool(result.get("ok", false)):
 		_show_message(str(result.get("message", "")), COLOR_ACCENT)
 		_save_game(false)

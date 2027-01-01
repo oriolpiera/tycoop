@@ -86,6 +86,8 @@ Track:
 
 Later, population may gain skill categories, education, age structure and more detailed needs. Do not implement individual agents or pathfinding in the MVP.
 
+**M2 implementation note:** population starts at 4, workforce is derived from population (`workforce_ratio: 1.0`), production buildings provide 1 worker slot per level, production scales with staffing, food demand is 0.01/person/second, and basic growth occurs every 20 seconds when housing capacity is available and food is secure. See D-013 to D-016 and `docs/PLAN_M2.md`.
+
 ## 7. Events and decisions
 Events introduce dilemmas and variety:
 - A neighbouring settlement requests help.

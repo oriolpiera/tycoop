@@ -2,6 +2,30 @@
 
 Record consequential decisions here. Newest entries go first.
 
+## D-016 — Save schema version 2 with v1 migration
+**Status:** Accepted  
+**Decision:** Bump local save schema to 2, adding population, assignments, growth progress and simulation remainder with validation; migrate version 1 saves by preserving stocks/buildings and adding M2 starting population, housing and assignment defaults.  
+**Context:** M2 adds state that did not exist in M1 saves.  
+**Consequences:** Unsupported versions and invalid assignments/stocks/population are rejected. Offline progression and broader migration tooling remain M4 work.
+
+## D-015 — Fixed 0.1 second simulation step
+**Status:** Accepted  
+**Decision:** Advance the economy in fixed 0.1-second steps driven by an accumulator in `GameState`; cap a single advance call at 36000 steps.  
+**Context:** M2 adds threshold events (population growth) where raw variable-delta updates would make timing depend on frame rate.  
+**Consequences:** Production and growth are deterministic for the same total elapsed time regardless of call step size. Offline catch-up policy remains M4 work.
+
+## D-014 — Basic population growth rules
+**Status:** Accepted  
+**Decision:** Grow population by one every 20 seconds when population is below housing capacity, food stock is positive and net food rate is non-negative; reset growth progress when blocked. No starvation deaths occur in M2.  
+**Context:** M2 requires basic growth conditions while M3 owns needs and wellbeing.  
+**Consequences:** Growth is explainable (`Housing full`, `Food shortage`, `No food`) and recoverable; shortages pause growth and drain food to zero without irreversible failure.
+
+## D-013 — M2 workforce and staffing model
+**Status:** Accepted  
+**Decision:** Derived workforce equals `floor(population * workforce_ratio)` with `workforce_ratio: 1.0`; each production building has 1 worker slot per level; production scales linearly with staffed fraction; Housing needs no workers. Start state has population 4, Housing level 1, Garden level 1 with 1 assigned worker.  
+**Context:** M2 needs visible workforce and worker assignment without introducing skill categories yet.  
+**Consequences:** Assignments cannot exceed building capacity or total workforce; unstaffed production buildings produce nothing. Assignment to unbuilt buildings and Housing is rejected. Later milestones can refine workforce composition in data/state.
+
 ## D-012 — M1 save schema version 1 with validation
 **Status:** Accepted  
 **Decision:** Save local state as versioned JSON (`schema_version: 1`) with resource stocks and building levels, written to a temp file and validated defensively on load; invalid saves are rejected without mutating current state.  

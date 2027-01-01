@@ -1,7 +1,7 @@
 class_name GameData
 extends RefCounted
 
-const SUPPORTED_DATA_VERSION := 1
+const SUPPORTED_DATA_VERSION := 2
 
 var data_version: int = 0
 var resource_ids: Array[String] = []
@@ -10,6 +10,11 @@ var building_ids: Array[String] = []
 var buildings: Dictionary = {}
 var starting_stocks: Dictionary = {}
 var starting_buildings: Dictionary = {}
+var starting_assignments: Dictionary = {}
+var starting_population: int = 0
+var workforce_ratio: float = 1.0
+var food_consumption_per_person: float = 0.0
+var growth_interval_seconds: float = 1.0
 
 
 static func load_from_file(path: String) -> GameData:
@@ -100,5 +105,71 @@ static func from_dict(raw: Variant) -> GameData:
 		if level_number < 1.0 or level_number != floorf(level_number):
 			return null
 		data.starting_buildings[building_id] = int(level_number)
+
+	var population_value: Variant = payload.get("population")
+	if not population_value is Dictionary:
+		return null
+	var population_raw: Dictionary = population_value
+
+	var starting_population_value: Variant = population_raw.get("starting_population")
+	if not (starting_population_value is int or starting_population_value is float):
+		return null
+	var starting_population_number := float(starting_population_value)
+	if starting_population_number < 0.0 \
+			or starting_population_number != floorf(starting_population_number):
+		return null
+	data.starting_population = int(starting_population_number)
+
+	var ratio_value: Variant = population_raw.get("workforce_ratio")
+	if not (ratio_value is int or ratio_value is float):
+		return null
+	var ratio_number := float(ratio_value)
+	if ratio_number < 0.0 or ratio_number > 1.0 or not is_finite(ratio_number):
+		return null
+	data.workforce_ratio = ratio_number
+
+	var food_value: Variant = population_raw.get("food_consumption_per_person")
+	if not (food_value is int or food_value is float):
+		return null
+	var food_number := float(food_value)
+	if food_number < 0.0 or not is_finite(food_number):
+		return null
+	data.food_consumption_per_person = food_number
+
+	var growth_value: Variant = population_raw.get("growth_interval_seconds")
+	if not (growth_value is int or growth_value is float):
+		return null
+	var growth_number := float(growth_value)
+	if growth_number <= 0.0 or not is_finite(growth_number):
+		return null
+	data.growth_interval_seconds = growth_number
+
+	var assignments_value: Variant = payload.get("starting_assignments", {})
+	if not assignments_value is Dictionary:
+		return null
+	var assigned_total := 0
+	for building_id in assignments_value:
+		if not building_id is String or not data.buildings.has(building_id):
+			return null
+		var assigned_value: Variant = assignments_value[building_id]
+		if not (assigned_value is int or assigned_value is float):
+			return null
+		var assigned_number := float(assigned_value)
+		if assigned_number < 1.0 or assigned_number != floorf(assigned_number):
+			return null
+		var assigned_int := int(assigned_number)
+		var building_level := int(data.starting_buildings.get(building_id, 0))
+		if building_level <= 0:
+			return null
+		var definition: BuildingDefinition = data.buildings[building_id]
+		var capacity := definition.worker_capacity_per_level * building_level
+		if assigned_int > capacity:
+			return null
+		data.starting_assignments[building_id] = assigned_int
+		assigned_total += assigned_int
+
+	var workforce := int(floor(float(data.starting_population) * data.workforce_ratio + 0.000001))
+	if assigned_total > workforce:
+		return null
 
 	return data

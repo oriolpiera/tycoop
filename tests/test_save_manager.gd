@@ -26,6 +26,18 @@ func _write_text(path: String, text: String) -> void:
 	file.close()
 
 
+func _valid_payload() -> Dictionary:
+	return {
+		"schema_version": 2,
+		"stocks": {"food": 10.0, "wood": 20.0, "stone": 30.0, "energy": 40.0},
+		"buildings": {"garden": 2, "forestry": 1},
+		"population": 4,
+		"assignments": {"garden": 2, "forestry": 1},
+		"growth_progress": 5.0,
+		"simulation_remainder": 0.05,
+	}
+
+
 func test_save_load_round_trip() -> void:
 	_cleanup(TEST_SAVE_PATH)
 	var data := _make_data()
@@ -33,7 +45,8 @@ func test_save_load_round_trip() -> void:
 		return
 	var original := GameSession.new(data)
 	assert_true(bool(original.build("forestry").get("ok", false)))
-	original.advance(12.5)
+	assert_true(bool(original.assign_worker("forestry").get("ok", false)))
+	original.advance(12.55)
 
 	assert_true(original.save_to_file(TEST_SAVE_PATH), "save must succeed")
 	assert_true(not FileAccess.file_exists(TEST_SAVE_PATH + ".tmp"), "temp file cleaned")
@@ -42,6 +55,21 @@ func test_save_load_round_trip() -> void:
 	assert_true(restored.load_from_file(TEST_SAVE_PATH), "load must succeed")
 	assert_eq(restored.get_level("garden"), original.get_level("garden"))
 	assert_eq(restored.get_level("forestry"), original.get_level("forestry"))
+	assert_eq(restored.get_population(), original.get_population())
+	assert_eq(restored.get_assigned("garden"), original.get_assigned("garden"))
+	assert_eq(restored.get_assigned("forestry"), original.get_assigned("forestry"))
+	assert_almost_eq(
+		restored.state.growth_progress,
+		original.state.growth_progress,
+		0.000001,
+		"growth progress round trip"
+	)
+	assert_almost_eq(
+		restored.state.simulation_remainder,
+		original.state.simulation_remainder,
+		0.000001,
+		"simulation remainder round trip"
+	)
 	for resource_id in data.resource_ids:
 		assert_almost_eq(
 			restored.state.get_stock(resource_id),
@@ -62,15 +90,8 @@ func test_missing_and_corrupt_saves_are_rejected_safely() -> void:
 	_write_text(TEST_SAVE_PATH, "{not valid json")
 	assert_true(not session.load_from_file(TEST_SAVE_PATH), "corrupt save must fail")
 	assert_eq(session.get_level("garden"), 1, "state stays initial after failed load")
+	assert_eq(session.get_population(), 4, "population unchanged after failed load")
 	_cleanup(TEST_SAVE_PATH)
-
-
-func _valid_payload() -> Dictionary:
-	return {
-		"schema_version": 1,
-		"stocks": {"food": 10.0, "wood": 20.0, "stone": 30.0, "energy": 40.0},
-		"buildings": {"garden": 2, "forestry": 1},
-	}
 
 
 func test_invalid_schema_version_is_rejected() -> void:
@@ -78,11 +99,33 @@ func test_invalid_schema_version_is_rejected() -> void:
 	if data == null:
 		return
 	var payload := _valid_payload()
-	payload["schema_version"] = 2
+	payload["schema_version"] = 99
 	assert_true(SaveManager.deserialize(payload, data) == null, "unsupported version rejected")
 	var missing_version := _valid_payload()
 	missing_version.erase("schema_version")
 	assert_true(SaveManager.deserialize(missing_version, data) == null, "missing version rejected")
+
+
+func test_v1_save_migrates_to_v2_defaults() -> void:
+	var data := _make_data()
+	if data == null:
+		return
+	var payload := {
+		"schema_version": 1,
+		"stocks": {"food": 10.0, "wood": 20.0, "stone": 30.0, "energy": 40.0},
+		"buildings": {"garden": 2},
+	}
+	var state := SaveManager.deserialize(payload, data)
+	assert_true(state != null, "v1 save should migrate")
+	if state == null:
+		return
+	assert_eq(state.get_stock("food"), 10.0, "stocks preserved")
+	assert_eq(state.get_level("garden"), 2, "building level preserved")
+	assert_eq(state.get_level("housing"), 1, "starting housing added for population")
+	assert_eq(state.population, 4, "starting population applied")
+	assert_eq(state.get_assigned("garden"), 1, "starting assignment applied")
+	assert_almost_eq(state.growth_progress, 0.0, 0.000001)
+	assert_almost_eq(state.simulation_remainder, 0.0, 0.000001)
 
 
 func test_invalid_stock_values_are_rejected() -> void:
@@ -121,6 +164,44 @@ func test_invalid_building_levels_are_rejected_or_ignored() -> void:
 	if state != null:
 		assert_eq(state.get_level("garden"), 2)
 		assert_eq(state.get_level("future_building"), 0)
+
+
+func test_invalid_population_and_assignments_are_rejected() -> void:
+	var data := _make_data()
+	if data == null:
+		return
+	var negative_population := _valid_payload()
+	negative_population["population"] = -1
+	assert_true(SaveManager.deserialize(negative_population, data) == null)
+
+	var fractional_population := _valid_payload()
+	fractional_population["population"] = 2.5
+	assert_true(SaveManager.deserialize(fractional_population, data) == null)
+
+	var unbuilt_assignment := _valid_payload()
+	unbuilt_assignment["assignments"] = {"quarry": 1}
+	assert_true(SaveManager.deserialize(unbuilt_assignment, data) == null)
+
+	var over_capacity := _valid_payload()
+	over_capacity["assignments"] = {"garden": 3}
+	assert_true(SaveManager.deserialize(over_capacity, data) == null)
+
+	var over_workforce := _valid_payload()
+	over_workforce["population"] = 1
+	over_workforce["assignments"] = {"garden": 2}
+	assert_true(SaveManager.deserialize(over_workforce, data) == null)
+
+	var missing_assignments := _valid_payload()
+	missing_assignments.erase("assignments")
+	assert_true(SaveManager.deserialize(missing_assignments, data) == null)
+
+	var negative_growth := _valid_payload()
+	negative_growth["growth_progress"] = -0.5
+	assert_true(SaveManager.deserialize(negative_growth, data) == null)
+
+	var bad_remainder := _valid_payload()
+	bad_remainder["simulation_remainder"] = 0.5
+	assert_true(SaveManager.deserialize(bad_remainder, data) == null)
 
 
 func test_file_load_handles_invalid_payload() -> void:
