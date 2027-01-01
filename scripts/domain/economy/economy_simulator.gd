@@ -5,6 +5,7 @@ const EPSILON := 0.000001
 const FIXED_STEP := 0.1
 const OFFLINE_STEP := 1.0
 const MAX_STEPS_PER_ADVANCE := 36000
+const MAX_PLAN_ITERATIONS := 16
 
 
 static func get_storage_capacity(
@@ -80,76 +81,60 @@ static func _compute_plan(
 		desired_inputs[building_id] = in_rates
 		factors[building_id] = staffing
 
-	var desired_input_totals: Dictionary = {}
-	for resource_id in data.resource_ids:
-		desired_input_totals[resource_id] = 0.0
-	for building_id in desired_inputs:
-		var staffing := float(building_staffing.get(building_id, 0.0))
-		var in_rates: Dictionary = desired_inputs[building_id]
-		for resource_id in in_rates:
-			desired_input_totals[resource_id] = \
-				float(desired_input_totals.get(resource_id, 0.0)) \
-				+ float(in_rates[resource_id]) * staffing
+	if delta_seconds > EPSILON:
+		for iteration in range(MAX_PLAN_ITERATIONS):
+			var changed := false
+			for resource_id in data.resource_ids:
+				var total_input := 0.0
+				for building_id in factors:
+					var in_rates: Dictionary = desired_inputs.get(building_id, {})
+					if in_rates.has(resource_id):
+						total_input += float(in_rates[resource_id]) \
+							* float(factors[building_id])
+				if total_input <= EPSILON:
+					continue
+				var required := total_input * delta_seconds
+				var available := state.get_stock(resource_id)
+				if required <= available + EPSILON:
+					continue
+				var ratio := clampf(available / required, 0.0, 1.0)
+				if ratio < 1.0 - EPSILON:
+					for building_id in factors:
+						var in_rates: Dictionary = desired_inputs.get(building_id, {})
+						if in_rates.has(resource_id):
+							factors[building_id] = float(factors[building_id]) * ratio
+					changed = true
 
-	var input_ratios: Dictionary = {}
-	for resource_id in data.resource_ids:
-		var total := float(desired_input_totals.get(resource_id, 0.0))
-		if total <= EPSILON or delta_seconds <= EPSILON:
-			input_ratios[resource_id] = 1.0
-			continue
-		var required := total * delta_seconds
-		var available := state.get_stock(resource_id)
-		if available + EPSILON >= required:
-			input_ratios[resource_id] = 1.0
-		else:
-			input_ratios[resource_id] = clampf(available / required, 0.0, 1.0)
-
-	for building_id in factors:
-		var factor := float(factors[building_id])
-		var in_rates: Dictionary = desired_inputs.get(building_id, {})
-		for resource_id in in_rates:
-			factor = minf(factor, float(input_ratios.get(resource_id, 1.0)))
-		factors[building_id] = factor
-
-	var actual_output_totals: Dictionary = {}
-	var actual_input_totals: Dictionary = {}
-	for resource_id in data.resource_ids:
-		actual_output_totals[resource_id] = 0.0
-		actual_input_totals[resource_id] = 0.0
-	for building_id in factors:
-		var factor := float(factors[building_id])
-		var out_rates: Dictionary = desired_outputs.get(building_id, {})
-		for resource_id in out_rates:
-			actual_output_totals[resource_id] = \
-				float(actual_output_totals.get(resource_id, 0.0)) \
-				+ float(out_rates[resource_id]) * factor
-		var in_rates: Dictionary = desired_inputs.get(building_id, {})
-		for resource_id in in_rates:
-			actual_input_totals[resource_id] = \
-				float(actual_input_totals.get(resource_id, 0.0)) \
-				+ float(in_rates[resource_id]) * factor
-
-	var output_scales: Dictionary = {}
-	for resource_id in data.resource_ids:
-		output_scales[resource_id] = 1.0
-		var total_output := float(actual_output_totals.get(resource_id, 0.0))
-		if total_output <= EPSILON:
-			continue
-		var capacity := get_storage_capacity(data, state, resource_id)
-		var stock := state.get_stock(resource_id)
-		var consumed := (float(actual_input_totals.get(resource_id, 0.0)) \
-			+ float(consumption_rates.get(resource_id, 0.0))) * delta_seconds
-		var post_stock := maxf(0.0, stock - consumed)
-		var headroom := maxf(0.0, capacity - post_stock)
-		var allowable := headroom / delta_seconds if delta_seconds > EPSILON else 0.0
-		if allowable + EPSILON < total_output:
-			output_scales[resource_id] = clampf(allowable / total_output, 0.0, 1.0)
-	for building_id in factors:
-		var building_scale := 1.0
-		var out_rates: Dictionary = desired_outputs.get(building_id, {})
-		for resource_id in out_rates:
-			building_scale = minf(building_scale, float(output_scales.get(resource_id, 1.0)))
-		factors[building_id] = float(factors[building_id]) * building_scale
+			for resource_id in data.resource_ids:
+				var total_output := 0.0
+				var total_input := 0.0
+				for building_id in factors:
+					var factor := float(factors[building_id])
+					var out_rates: Dictionary = desired_outputs.get(building_id, {})
+					if out_rates.has(resource_id):
+						total_output += float(out_rates[resource_id]) * factor
+					var in_rates: Dictionary = desired_inputs.get(building_id, {})
+					if in_rates.has(resource_id):
+						total_input += float(in_rates[resource_id]) * factor
+				if total_output <= EPSILON:
+					continue
+				var capacity := get_storage_capacity(data, state, resource_id)
+				var stock := state.get_stock(resource_id)
+				var consumption := float(consumption_rates.get(resource_id, 0.0))
+				var max_output_rate := total_input + consumption \
+					+ (capacity - stock) / delta_seconds
+				max_output_rate = maxf(0.0, max_output_rate)
+				if total_output <= max_output_rate + EPSILON:
+					continue
+				var ratio := clampf(max_output_rate / total_output, 0.0, 1.0)
+				if ratio < 1.0 - EPSILON:
+					for building_id in factors:
+						var out_rates: Dictionary = desired_outputs.get(building_id, {})
+						if out_rates.has(resource_id):
+							factors[building_id] = float(factors[building_id]) * ratio
+					changed = true
+			if not changed:
+				break
 
 	for building_id in factors:
 		var factor := float(factors[building_id])

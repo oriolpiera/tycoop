@@ -201,6 +201,39 @@ func test_unstaffed_workshop_status_and_input_bottlenecks() -> void:
 	)
 
 
+func test_full_stocks_with_stopped_consumer_report_no_false_gains() -> void:
+	var session := _make_session()
+	if session == null:
+		return
+	_set_near_cap_stocks(session)
+	assert_true(bool(session.build("forestry").get("ok", false)))
+	assert_true(bool(session.build("workshop").get("ok", false)))
+	assert_true(bool(session.assign_worker("forestry").get("ok", false)))
+	assert_true(bool(session.assign_worker("workshop").get("ok", false)))
+	var wood_cap := session.get_storage_capacity("wood")
+	var tools_cap := session.get_storage_capacity("tools")
+	session.state.stocks["wood"] = wood_cap
+	session.state.stocks["tools"] = tools_cap
+	session.state.stocks["stone"] = 100.0
+	session.state.stocks["energy"] = 100.0
+
+	# Tools storage is full -> workshop stops -> wood consumption stops -> forestry
+	# must not report output that would be discarded at the full wood cap.
+	var production := session.get_production_rates()
+	var inputs := session.get_input_rates()
+	var net_rates := session.get_rates()
+	assert_almost_eq(float(production.get("wood", 0.0)), 0.0, 0.000001,
+		"no false wood production at full storage")
+	assert_almost_eq(float(production.get("tools", 0.0)), 0.0, 0.000001)
+	assert_almost_eq(float(inputs.get("wood", 0.0)), 0.0, 0.000001)
+	assert_almost_eq(float(net_rates.get("wood", 0.0)), 0.0, 0.000001)
+	assert_eq(str(session.get_building_status("forestry").get("state", "")), "stopped")
+	var wood_before := session.state.get_stock("wood")
+	session.advance(1.0)
+	assert_almost_eq(session.state.get_stock("wood"), wood_before, 0.0001,
+		"wood stock unchanged at cap")
+
+
 func test_storage_full_stops_workshop_and_storehouse_fixes_it() -> void:
 	var session := _make_session()
 	if session == null:
