@@ -42,6 +42,7 @@ var _autosave_elapsed := 0.0
 var _message_time := 0.0
 var _pending_message := ""
 var _pending_message_color := COLOR_ACCENT
+var _save_failure_reported := false
 
 
 func _ready() -> void:
@@ -60,12 +61,19 @@ func _load_session() -> void:
 		push_error("Unable to load game data from %s" % DATA_PATH)
 		return
 	_session = GameSession.new(data)
+	_save_failure_reported = false
 	var has_main := FileAccess.file_exists(save_path)
 	var has_backup := FileAccess.file_exists(save_path + SaveManager.BACKUP_SUFFIX)
 	if has_main or has_backup:
 		if _session.load_from_file(save_path):
-			_pending_message = "Saved settlement loaded."
-			_pending_message_color = COLOR_ACCENT
+			if _session.last_save_failed:
+				_pending_message = \
+					"Settlement loaded, but saving failed. Recent changes may be lost."
+				_pending_message_color = COLOR_WARNING
+				_save_failure_reported = true
+			else:
+				_pending_message = "Saved settlement loaded."
+				_pending_message_color = COLOR_ACCENT
 		else:
 			_pending_message = "Save file was invalid. Starting a new settlement."
 			_pending_message_color = COLOR_WARNING
@@ -91,7 +99,12 @@ func _process(delta: float) -> void:
 	if _message_time > 0.0:
 		_message_time -= active_delta
 		if _message_time <= 0.0 and _notification_label != null:
-			_notification_label.text = ""
+			if _save_failure_reported:
+				_notification_label.text = \
+					"Saving failed. Recent changes may be lost."
+				_notification_label.add_theme_color_override("font_color", COLOR_WARNING)
+			else:
+				_notification_label.text = ""
 
 
 func _notification(what: int) -> void:
@@ -757,9 +770,17 @@ func _on_save_pressed() -> void:
 func _save_game(show_error: bool) -> bool:
 	if _session == null:
 		return false
+	var was_reported := _save_failure_reported
 	var saved := _session.save_to_file(save_path)
-	if not saved and show_error:
-		_show_message("Could not save the settlement.", COLOR_WARNING)
+	if saved:
+		_save_failure_reported = false
+	else:
+		_save_failure_reported = true
+		if show_error or not was_reported:
+			_show_message(
+				"Could not save the settlement. Recent changes may be lost.",
+				COLOR_WARNING
+			)
 	return saved
 
 

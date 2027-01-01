@@ -29,7 +29,7 @@
 - UI adds offline summary panel, resume handler and delta clamp.
 
 ## Verification
-- `godot --headless --path . -s res://tests/run_tests.gd` → 42 tests, 0 failures (10 new offline/persistence tests).
+- `godot --headless --path . -s res://tests/run_tests.gd` → 45 tests, 0 failures (offline/persistence tests plus UI startup backup recovery and save-failure warning tests).
 - `godot --headless --path . --quit-after 2` → exits 0.
 - Headless UI check with a 60s-old save: `Welcome back`, `offline progress applied`, resource summary and `Continue` button found; dismiss works.
 - Performance: applying 8h offline in headless took ~160ms.

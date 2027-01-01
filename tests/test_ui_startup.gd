@@ -2,6 +2,8 @@ extends "res://tests/test_case.gd"
 
 const DATA_PATH := "res://data/economy.json"
 const TEST_SAVE_PATH := "user://test_ui_startup_save.json"
+const FAIL_DIR := "user://test_ui_save_failure_dir"
+const FAIL_SAVE_PATH := "user://test_ui_save_failure_dir/save.json"
 
 
 func _make_data() -> GameData:
@@ -15,6 +17,86 @@ func _cleanup() -> void:
 		var path: String = TEST_SAVE_PATH + str(suffix)
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
+
+
+func _cleanup_failure_paths() -> void:
+	var tmp_dir: String = FAIL_SAVE_PATH + ".tmp"
+	if DirAccess.dir_exists_absolute(tmp_dir):
+		DirAccess.remove_absolute(tmp_dir)
+	for suffix in ["", ".tmp", ".bak"]:
+		var path: String = FAIL_SAVE_PATH + str(suffix)
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+	if DirAccess.dir_exists_absolute(FAIL_DIR):
+		DirAccess.remove_absolute(FAIL_DIR)
+
+
+func _prepare_blocked_save(food_stock: float) -> float:
+	_cleanup_failure_paths()
+	var data := _make_data()
+	if data == null:
+		return -1.0
+	var dir_error := DirAccess.make_dir_recursive_absolute(FAIL_DIR)
+	assert_true(dir_error == OK or dir_error == ERR_ALREADY_EXISTS, "save dir created")
+	var seed_session := GameSession.new(data)
+	seed_session.state.stocks["food"] = food_stock
+	var now := TimeService.now_unix()
+	assert_true(seed_session.save_to_file(FAIL_SAVE_PATH, now))
+	var blocker_error := DirAccess.make_dir_recursive_absolute(FAIL_SAVE_PATH + ".tmp")
+	assert_true(
+		blocker_error == OK or blocker_error == ERR_ALREADY_EXISTS,
+		"blocking directory created at temp path"
+	)
+	return now
+
+
+func test_session_keeps_loaded_state_and_exposes_save_failure() -> void:
+	var now := _prepare_blocked_save(55.0)
+	if now < 0.0:
+		return
+	var data := _make_data()
+	var loader := GameSession.new(data)
+	assert_true(loader.load_from_file(FAIL_SAVE_PATH, now),
+		"load succeeds even when immediate save fails")
+	assert_almost_eq(loader.state.get_stock("food"), 55.0, 0.0001, "loaded state kept")
+	assert_true(loader.last_save_failed, "save failure exposed separately")
+
+	var blocker: String = FAIL_SAVE_PATH + ".tmp"
+	if DirAccess.dir_exists_absolute(blocker):
+		DirAccess.remove_absolute(blocker)
+	assert_true(loader.save_to_file(FAIL_SAVE_PATH, now), "save works after blocker removed")
+	assert_true(not loader.last_save_failed, "failure flag clears on successful save")
+	_cleanup_failure_paths()
+
+
+func test_screen_surfaces_save_failure_warning() -> void:
+	var now := _prepare_blocked_save(55.0)
+	if now < 0.0:
+		return
+	var scene: PackedScene = load("res://scenes/settlement/settlement_screen.tscn")
+	var screen: Control = scene.instantiate()
+	screen.set("save_path", FAIL_SAVE_PATH)
+	screen.call("_ready")
+	var session = screen.get("_session")
+	assert_true(session != null, "screen creates a session")
+	if session != null:
+		assert_almost_eq(session.state.get_stock("food"), 55.0, 0.0001, "state kept")
+		assert_true(session.last_save_failed, "save failure exposed")
+
+	var labels: Array[Node] = screen.find_children("*", "Label", true, false)
+	var joined := "\n".join(labels.map(func(label: Node) -> String: return (label as Label).text))
+	assert_true(joined.contains("saving failed"), "startup warning shown")
+
+	screen.set("_message_time", 0.001)
+	screen.call("_process", 0.016)
+	var labels_after: Array[Node] = screen.find_children("*", "Label", true, false)
+	var joined_after := "\n".join(
+		labels_after.map(func(label: Node) -> String: return (label as Label).text)
+	)
+	assert_true(joined_after.contains("Saving failed"), "persistent save warning remains")
+
+	screen.free()
+	_cleanup_failure_paths()
 
 
 func test_screen_loads_backup_when_main_save_is_missing() -> void:

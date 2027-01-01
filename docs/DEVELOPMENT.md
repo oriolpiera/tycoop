@@ -87,7 +87,8 @@ All resource and building definitions, costs, growth factors, outputs, starting 
 - On load/resume, elapsed = `now - last_saved_unix_time`, clamped to `[0, offline_progression.cap_seconds]` and applied deterministically (1.0s coarse steps plus 0.1s remainder); negative/zero/non-finite elapsed applies nothing.
 - After applying, the updated timestamp is saved immediately so offline progress is never applied twice.
 - `GameSession.save_to_file(path, now_unix)` and `load_from_file(path, now_unix)` accept explicit timestamps for deterministic tests; UI uses `TimeService.now_unix()` by default.
-- `SaveManager.save_to_file` writes temp, rotates valid existing save to `.bak`, replaces main, and restores on failure; `load_from_file` falls back to `.bak` if main is invalid/missing.
+- `SaveManager.save_to_file` writes temp, rotates valid existing save to `.bak`, replaces main, and restores on failure; `load_from_file` falls back to `.bak` if main is invalid/missing. UI startup also attempts load when only `.bak` exists.
+- Save failures are exposed via `GameSession.last_save_failed`; the settlement screen shows a persistent warning until a save succeeds.
 
 ## Wellbeing rules (M3)
 

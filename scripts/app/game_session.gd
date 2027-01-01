@@ -4,6 +4,7 @@ extends RefCounted
 var data: GameData
 var state: GameState
 var last_offline_summary: Dictionary = {}
+var last_save_failed: bool = false
 
 
 func _init(game_data: GameData) -> void:
@@ -169,7 +170,9 @@ func save_to_file(
 	path: String = SaveManager.DEFAULT_PATH,
 	now_unix: float = -1.0
 ) -> bool:
-	return SaveManager.save_to_file(path, state, data, now_unix)
+	var saved := SaveManager.save_to_file(path, state, data, now_unix)
+	last_save_failed = not saved
+	return saved
 
 
 func load_from_file(
@@ -180,6 +183,7 @@ func load_from_file(
 	var loaded_state: GameState = SaveManager.load_from_file(path, data)
 	if loaded_state == null:
 		last_offline_summary = {}
+		last_save_failed = false
 		return false
 	state = loaded_state
 	last_offline_summary = {}
