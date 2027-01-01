@@ -57,6 +57,7 @@ func test_data_definitions_are_valid() -> void:
 	assert_true(data.research != null, "research data loaded")
 	assert_true(data.services != null, "service data loaded")
 	assert_true(data.ecology != null, "ecology data loaded")
+	assert_true(data.federation != null, "federation data loaded")
 	for resource_id in data.resource_ids:
 		var resource: ResourceDefinition = data.resources[resource_id]
 		assert_true(resource.storage_capacity > 0.0, "resource storage capacity positive")

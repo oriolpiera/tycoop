@@ -267,6 +267,140 @@ func get_ecology_value(metric_id: String) -> float:
 	return EcologySimulator.get_value(data, state, metric_id)
 
 
+func get_federation_report() -> Dictionary:
+	return FederationSimulator.compute_report(data, state)
+
+
+func get_community_stock(community_id: String, resource_id: String) -> float:
+	FederationSimulator.ensure_state(data, state)
+	return FederationSimulator.get_community_stock(state, community_id, resource_id)
+
+
+func transfer_to_community(
+	community_id: String,
+	resource_id: String,
+	amount: float
+) -> Dictionary:
+	if data.federation == null:
+		return _failure("No federation data available.")
+	var community := data.federation.get_community(community_id)
+	if community.is_empty():
+		return _failure("Unknown community.")
+	if not data.resources.has(resource_id):
+		return _failure("Unknown resource.")
+	if not is_finite(amount) or amount <= 0.0:
+		return _failure("Transfer amount must be positive.")
+	FederationSimulator.ensure_state(data, state)
+	var available := state.get_stock(resource_id)
+	if available + EconomySimulator.EPSILON < amount:
+		return _failure("Not enough %s to send." % data.resources[resource_id].display_name.to_lower())
+	var current := FederationSimulator.get_community_stock(state, community_id, resource_id)
+	var cap := data.federation.storage_capacity
+	if current + amount > cap + EconomySimulator.EPSILON:
+		return _failure("%s cannot store that much %s." % [
+			str(community.get("display_name", community_id)),
+			data.resources[resource_id].display_name.to_lower(),
+		])
+	state.stocks[resource_id] = maxf(0.0, available - amount)
+	state.federation["communities"][community_id]["stocks"][resource_id] = current + amount
+	return {
+		"ok": true,
+		"message": "Sent %s %s to %s." % [
+			_format_quantity(amount),
+			data.resources[resource_id].display_name.to_lower(),
+			str(community.get("display_name", community_id)),
+		],
+		"missing": {},
+	}
+
+
+func transfer_from_community(
+	community_id: String,
+	resource_id: String,
+	amount: float
+) -> Dictionary:
+	if data.federation == null:
+		return _failure("No federation data available.")
+	var community := data.federation.get_community(community_id)
+	if community.is_empty():
+		return _failure("Unknown community.")
+	if not data.resources.has(resource_id):
+		return _failure("Unknown resource.")
+	if not is_finite(amount) or amount <= 0.0:
+		return _failure("Transfer amount must be positive.")
+	FederationSimulator.ensure_state(data, state)
+	var current := FederationSimulator.get_community_stock(state, community_id, resource_id)
+	if current + EconomySimulator.EPSILON < amount:
+		return _failure("%s does not have enough %s to send." % [
+			str(community.get("display_name", community_id)),
+			data.resources[resource_id].display_name.to_lower(),
+		])
+	var home_stock := state.get_stock(resource_id)
+	var home_cap := EconomySimulator.get_storage_capacity(data, state, resource_id)
+	if home_stock + amount > home_cap + EconomySimulator.EPSILON:
+		return _failure("Storage is full for %s." % data.resources[resource_id].display_name.to_lower())
+	state.federation["communities"][community_id]["stocks"][resource_id] = maxf(
+		0.0,
+		current - amount
+	)
+	state.stocks[resource_id] = home_stock + amount
+	return {
+		"ok": true,
+		"message": "Received %s %s from %s." % [
+			_format_quantity(amount),
+			data.resources[resource_id].display_name.to_lower(),
+			str(community.get("display_name", community_id)),
+		],
+		"missing": {},
+	}
+
+
+func is_federation_project_completed(project_id: String) -> bool:
+	FederationSimulator.ensure_state(data, state)
+	return FederationSimulator.is_project_completed(state, project_id)
+
+
+func complete_federation_project(project_id: String) -> Dictionary:
+	if data.federation == null:
+		return _failure("No federation data available.")
+	var project := data.federation.get_project(project_id)
+	if project.is_empty():
+		return _failure("Unknown federation project.")
+	FederationSimulator.ensure_state(data, state)
+	if FederationSimulator.is_project_completed(state, project_id):
+		return _failure("This federation project is already completed.")
+	var missing_prerequisites: Array[String] = []
+	for prerequisite in project.get("prerequisites", []):
+		if not FederationSimulator.is_project_completed(state, prerequisite):
+			var prerequisite_project := data.federation.get_project(prerequisite)
+			missing_prerequisites.append(
+				str(prerequisite_project.get("title", prerequisite)).to_lower()
+			)
+	if not missing_prerequisites.is_empty():
+		return _failure("Requires completed project: %s." % ", ".join(missing_prerequisites))
+	var cost: Dictionary = project.get("cost", {})
+	var missing := EconomySimulator.get_missing(state, cost)
+	if not missing.is_empty():
+		return {
+			"ok": false,
+			"message": _missing_message(missing),
+			"missing": missing,
+		}
+	EconomySimulator.deduct_cost(state, cost)
+	state.federation["projects"][project_id] = true
+	var message := "Federation project completed: %s." % str(project.get("title", project_id))
+	var effects_summary := str(project.get("effects_summary", ""))
+	if not effects_summary.is_empty():
+		message += " " + effects_summary
+	return {"ok": true, "message": message, "missing": {}}
+
+
+func _format_quantity(amount: float) -> String:
+	if absf(amount - roundf(amount)) < 0.001:
+		return "%d" % int(roundf(amount))
+	return "%.1f" % amount
+
+
 func get_quality_of_life_report() -> Dictionary:
 	var wellbeing := EconomySimulator.get_wellbeing_report(data, state)
 	var service_report := ServiceSimulator.compute_report(data, state)

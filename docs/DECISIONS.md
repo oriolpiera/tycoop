@@ -2,6 +2,24 @@
 
 Record consequential decisions here. Newest entries go first.
 
+## D-050 — Save schema v9 for federation state
+**Status:** Accepted  
+**Decision:** Save schema v9 stores federation community stocks and completed project bool map; v1–v8 migrate with default partner stocks; v9 requires all known communities/resources numeric within community capacity, rejects invalid values and ignores unknown project IDs.  
+**Context:** M12 adds persistent partner stocks/projects while older saves stay loadable.  
+**Consequences:** Federation state persists across save/offline; invalid state rejected safely.
+
+## D-049 — Explicit transfers and shared federation projects
+**Status:** Accepted  
+**Decision:** Add GameSession explicit transfer commands to/from each community with resource/amount/storage-capacity validation; no automatic resource extraction or pooling. Add one-time shared projects with prerequisites/costs whose modifiers merge into the shared modifier pipeline via FederationSimulator.  
+**Context:** M12 requires explicit testable transfers and cooperation benefits without erasing local autonomy.  
+**Consequences:** Partners keep independent stocks/production; transfers alter only named resource/community and are testable; shared projects provide federation-wide benefits after explicit contributions.
+
+## D-048 — Member communities data and independent partner simulation
+**Status:** Accepted  
+**Decision:** `data/federation.json` v1 defines governance description, capacity 100 and three communities with distinct roles/specializations/starting stocks/production/consumption/imports. FederationSimulator advances each community independently (production halts for that community if its own needs are missing) and exposes reports.  
+**Context:** M12 requires additional communities with different conditions and understandable roles.  
+**Consequences:** Communities have distinct identities and autonomous stocks; cooperation is voluntary through explicit transfers/projects; UI Federation view makes roles/status/transfers/projects visible.
+
 ## D-047 — Save schema v8 for persistent ecology
 **Status:** Accepted  
 **Decision:** Save schema v8 stores `ecology` metric values; v1–v7 migrate with starting ecology defaults; v8 requires all metrics numeric in [0,1], rejects missing/non-numeric/out-of-range values and ignores unknown metric IDs.  

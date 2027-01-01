@@ -40,9 +40,13 @@ var _save_button: Button
 var _nav_settlement_button: Button
 var _nav_assembly_button: Button
 var _nav_research_button: Button
+var _nav_federation_button: Button
 var _settlement_view: VBoxContainer
 var _assembly_view: VBoxContainer
 var _research_view: VBoxContainer
+var _federation_view: VBoxContainer
+var _federation_community_ui: Dictionary = {}
+var _federation_project_ui: Dictionary = {}
 var _active_view := "settlement"
 var _participation_label: Label
 var _coordination_label: Label
@@ -202,6 +206,9 @@ func _build_ui() -> void:
 	_nav_research_button = _make_nav_button("Research")
 	_nav_research_button.pressed.connect(_show_view.bind("research"))
 	nav.add_child(_nav_research_button)
+	_nav_federation_button = _make_nav_button("Federation")
+	_nav_federation_button.pressed.connect(_show_view.bind("federation"))
+	nav.add_child(_nav_federation_button)
 
 	_settlement_view = VBoxContainer.new()
 	_settlement_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -239,6 +246,12 @@ func _build_ui() -> void:
 	_research_view.visible = false
 	layout.add_child(_research_view)
 	_build_research_view()
+
+	_federation_view = VBoxContainer.new()
+	_federation_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_federation_view.visible = false
+	layout.add_child(_federation_view)
+	_build_federation_view()
 	_show_view("settlement")
 
 
@@ -250,12 +263,16 @@ func _show_view(view_name: String) -> void:
 		_assembly_view.visible = view_name == "assembly"
 	if _research_view != null:
 		_research_view.visible = view_name == "research"
+	if _federation_view != null:
+		_federation_view.visible = view_name == "federation"
 	if _nav_settlement_button != null:
 		_nav_settlement_button.disabled = view_name == "settlement"
 	if _nav_assembly_button != null:
 		_nav_assembly_button.disabled = view_name == "assembly"
 	if _nav_research_button != null:
 		_nav_research_button.disabled = view_name == "research"
+	if _nav_federation_button != null:
+		_nav_federation_button.disabled = view_name == "federation"
 
 
 func _make_nav_button(text: String) -> Button:
@@ -1017,6 +1034,307 @@ func _refresh_research_ui() -> void:
 			button.disabled = true
 
 
+func _build_federation_view() -> void:
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_federation_view.add_child(scroll)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 16)
+	scroll.add_child(content)
+
+	content.add_child(_make_label("Federation", 38, COLOR_TEXT))
+	content.add_child(_make_label(
+		"Voluntary cooperation between communities that keep their own stocks and decisions.",
+		22,
+		COLOR_MUTED
+	))
+	var federation := _session.data.federation
+	if federation == null:
+		content.add_child(_make_label("Federation data could not be loaded.", 24, COLOR_WARNING))
+		return
+
+	var governance_panel := PanelContainer.new()
+	governance_panel.add_theme_stylebox_override(
+		"panel",
+		_make_style(COLOR_PANEL, 20, 16, COLOR_BORDER, 1)
+	)
+	content.add_child(governance_panel)
+	var governance_box := VBoxContainer.new()
+	governance_box.add_theme_constant_override("separation", 6)
+	governance_panel.add_child(governance_box)
+	governance_box.add_child(_make_label(
+		str(federation.governance.get("display_name", "Federation council")),
+		28,
+		COLOR_TEXT
+	))
+	var governance_description := _make_label(
+		str(federation.governance.get("description", "")),
+		22,
+		COLOR_MUTED
+	)
+	governance_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	governance_box.add_child(governance_description)
+
+	content.add_child(_make_label("Member communities", 30, COLOR_TEXT))
+	for community_id in federation.community_ids:
+		var definition: Dictionary = federation.communities[community_id]
+		if not definition.is_empty():
+			content.add_child(_build_federation_community_card(definition))
+
+	content.add_child(_make_label("Shared projects", 30, COLOR_TEXT))
+	for project_id in federation.project_ids:
+		var project: Dictionary = federation.projects[project_id]
+		if not project.is_empty():
+			content.add_child(_build_federation_project_card(project))
+
+
+func _build_federation_community_card(definition: Dictionary) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override(
+		"panel",
+		_make_style(COLOR_PANEL, 20, 16, COLOR_BORDER, 1)
+	)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 6)
+	card.add_child(content)
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override("separation", 12)
+	content.add_child(heading)
+	var title := _make_label(str(definition.get("display_name", "")), 28, COLOR_TEXT)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(title)
+	var status_label := _make_label("", 22, COLOR_MUTED)
+	heading.add_child(status_label)
+	content.add_child(_make_label(str(definition.get("role", "")), 22, COLOR_ACCENT_DARK))
+	var description := _make_label(str(definition.get("description", "")), 22, COLOR_MUTED)
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(description)
+	var summary := "Specialty: %s" % _resource_display_lower(
+		str(definition.get("specialization", ""))
+	)
+	var production_text := _describe_rate_dict(definition.get("production", {}))
+	if not production_text.is_empty():
+		summary += " · Produces %s" % production_text
+	var consumption_text := _describe_rate_dict(definition.get("consumption", {}))
+	if not consumption_text.is_empty():
+		summary += " · Needs %s" % consumption_text
+	var summary_label := _make_label(summary, 22, COLOR_TEXT)
+	summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(summary_label)
+	var stock_label := _make_label("", 22, COLOR_TEXT)
+	stock_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(stock_label)
+
+	var send_buttons: Dictionary = {}
+	var imports: Array = definition.get("imports", [])
+	if not imports.is_empty():
+		var send_row := HBoxContainer.new()
+		send_row.add_theme_constant_override("separation", 8)
+		content.add_child(send_row)
+		var send_label := _make_label("Send:", 20, COLOR_MUTED)
+		send_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		send_row.add_child(send_label)
+		for resource_id in imports:
+			var button := _make_choice_button("Send 5 %s" % _resource_display_lower(str(resource_id)))
+			button.custom_minimum_size = Vector2(190, 52)
+			button.add_theme_font_size_override("font_size", 20)
+			button.pressed.connect(
+				_on_send_to_community_pressed.bind(
+					str(definition.get("id", "")),
+					str(resource_id)
+				)
+			)
+			send_row.add_child(button)
+			send_buttons[str(resource_id)] = button
+	var specialization := str(definition.get("specialization", ""))
+	var request_button := _make_choice_button(
+		"Request 5 %s" % _resource_display_lower(specialization)
+	)
+	request_button.custom_minimum_size = Vector2(220, 52)
+	request_button.add_theme_font_size_override("font_size", 20)
+	request_button.pressed.connect(
+		_on_request_from_community_pressed.bind(
+			str(definition.get("id", "")),
+			specialization
+		)
+	)
+	content.add_child(request_button)
+	_federation_community_ui[str(definition.get("id", ""))] = {
+		"status_label": status_label,
+		"stock_label": stock_label,
+		"send_buttons": send_buttons,
+		"request_button": request_button,
+		"specialization": specialization,
+	}
+	return card
+
+
+func _build_federation_project_card(project: Dictionary) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override(
+		"panel",
+		_make_style(COLOR_PANEL, 20, 16, COLOR_BORDER, 1)
+	)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 6)
+	card.add_child(content)
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override("separation", 12)
+	content.add_child(heading)
+	var title := _make_label(str(project.get("title", "")), 28, COLOR_TEXT)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(title)
+	var status_label := _make_label("", 22, COLOR_MUTED)
+	heading.add_child(status_label)
+	var description := _make_label(str(project.get("description", "")), 22, COLOR_MUTED)
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(description)
+	var effects := _make_label(
+		"Effects: %s" % str(project.get("effects_summary", "")),
+		22,
+		COLOR_ACCENT_DARK
+	)
+	effects.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(effects)
+	content.add_child(_make_label(
+		"Cost: %s" % _format_cost(project.get("cost", {})),
+		22,
+		COLOR_TEXT
+	))
+	var prerequisites: Array = project.get("prerequisites", [])
+	if not prerequisites.is_empty():
+		var names: Array[String] = []
+		for prerequisite_id in prerequisites:
+			var prerequisite: Dictionary = _session.data.federation.get_project(
+				str(prerequisite_id)
+			)
+			names.append(str(prerequisite.get("title", prerequisite_id)))
+		content.add_child(_make_label("Requires: %s" % ", ".join(names), 20, COLOR_MUTED))
+	var missing_label := _make_label("", 22, COLOR_WARNING)
+	missing_label.custom_minimum_size = Vector2(0, 26)
+	content.add_child(missing_label)
+	var button := _make_choice_button("Complete project")
+	button.pressed.connect(
+		_on_federation_project_pressed.bind(str(project.get("id", "")))
+	)
+	content.add_child(button)
+	_federation_project_ui[str(project.get("id", ""))] = {
+		"status_label": status_label,
+		"missing_label": missing_label,
+		"button": button,
+	}
+	return card
+
+
+func _resource_display_lower(resource_id: String) -> String:
+	if _session.data.resources.has(resource_id):
+		return str(_session.data.resources[resource_id].display_name).to_lower()
+	return resource_id
+
+
+func _describe_rate_dict(rates: Dictionary) -> String:
+	var parts: Array[String] = []
+	for resource_id in _session.data.resource_ids:
+		if not rates.has(resource_id):
+			continue
+		var amount := float(rates[resource_id]) * 60.0
+		if amount <= 0.0:
+			continue
+		parts.append("%s %s/min" % [
+			_format_number(amount),
+			_resource_display_lower(resource_id),
+		])
+	return ", ".join(parts)
+
+
+func _refresh_federation_ui() -> void:
+	if _session == null or _federation_view == null:
+		return
+	if _session.data.federation == null:
+		return
+	var report := _session.get_federation_report()
+	for community in report.get("communities", []):
+		var community_id := str(community.get("id", ""))
+		var ui: Dictionary = _federation_community_ui.get(community_id, {})
+		if ui.is_empty():
+			continue
+		var status_label: Label = ui.status_label
+		var stock_label: Label = ui.stock_label
+		if bool(community.get("producing", false)):
+			status_label.text = "Producing"
+			status_label.add_theme_color_override("font_color", COLOR_ACCENT)
+		else:
+			status_label.text = "Paused (needs inputs)"
+			status_label.add_theme_color_override("font_color", COLOR_WARNING)
+		var stock_parts: Array[String] = []
+		for stock in community.get("stock_list", []):
+			stock_parts.append("%s %s" % [
+				_format_stock(float(stock.get("amount", 0.0))),
+				str(stock.get("display_name", "")).to_lower(),
+			])
+		stock_label.text = "Stocks: %s" % (
+			", ".join(stock_parts) if not stock_parts.is_empty() else "empty"
+		)
+		var stocks: Dictionary = community.get("stocks", {})
+		var cap := float(community.get("storage_capacity", 100.0))
+		var send_buttons: Dictionary = ui.send_buttons
+		for resource_id in send_buttons:
+			var send_button: Button = send_buttons[resource_id]
+			var home_stock := _session.state.get_stock(str(resource_id))
+			var partner_stock := float(stocks.get(resource_id, 0.0))
+			send_button.disabled = home_stock < 5.0 or partner_stock + 5.0 > cap + 0.0001
+		var request_button: Button = ui.request_button
+		var specialization := str(ui.get("specialization", ""))
+		var partner_specialty := float(stocks.get(specialization, 0.0))
+		var home_stock := _session.state.get_stock(specialization)
+		var home_cap := _session.get_storage_capacity(specialization)
+		request_button.disabled = partner_specialty < 5.0 \
+			or home_stock + 5.0 > home_cap + 0.0001
+
+	for project in report.get("projects", []):
+		var project_id := str(project.get("id", ""))
+		var ui: Dictionary = _federation_project_ui.get(project_id, {})
+		if ui.is_empty():
+			continue
+		var status_label: Label = ui.status_label
+		var missing_label: Label = ui.missing_label
+		var button: Button = ui.button
+		var project_status := str(project.get("status", "available"))
+		if project_status == "completed":
+			status_label.text = "Completed"
+			status_label.add_theme_color_override("font_color", COLOR_ACCENT)
+			missing_label.text = ""
+			button.text = "Completed"
+			button.disabled = true
+		elif project_status == "locked":
+			var names: Array[String] = []
+			for prerequisite_id in project.get("missing_prerequisites", []):
+				var prerequisite: Dictionary = _session.data.federation.get_project(
+					str(prerequisite_id)
+				)
+				names.append(str(prerequisite.get("title", prerequisite_id)).to_lower())
+			status_label.text = "Locked: requires %s" % ", ".join(names)
+			status_label.add_theme_color_override("font_color", COLOR_MUTED)
+			missing_label.text = ""
+			button.text = "Locked"
+			button.disabled = true
+		else:
+			status_label.text = "Available"
+			status_label.add_theme_color_override("font_color", COLOR_ACCENT_DARK)
+			var missing := _session.get_missing_for_cost(project.get("cost", {}))
+			if missing.is_empty():
+				missing_label.text = ""
+				button.text = "Complete project"
+				button.disabled = false
+			else:
+				missing_label.text = "Missing: %s" % _format_missing(missing)
+				button.text = "Need resources"
+				button.disabled = true
+
+
 func _build_people_panel() -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override(
@@ -1551,6 +1869,7 @@ func _refresh_ui() -> void:
 
 	_refresh_assembly_ui()
 	_refresh_research_ui()
+	_refresh_federation_ui()
 
 
 func _describe_effect(definition: BuildingDefinition) -> String:
@@ -1800,6 +2119,27 @@ func _on_policy_option_pressed(policy_id: String, option_id: String) -> void:
 	if _session == null:
 		return
 	_handle_action_result(_session.set_policy_option(policy_id, option_id))
+
+
+func _on_send_to_community_pressed(community_id: String, resource_id: String) -> void:
+	if _session == null:
+		return
+	_handle_action_result(_session.transfer_to_community(community_id, resource_id, 5.0))
+
+
+func _on_request_from_community_pressed(
+	community_id: String,
+	resource_id: String
+) -> void:
+	if _session == null:
+		return
+	_handle_action_result(_session.transfer_from_community(community_id, resource_id, 5.0))
+
+
+func _on_federation_project_pressed(project_id: String) -> void:
+	if _session == null:
+		return
+	_handle_action_result(_session.complete_federation_project(project_id))
 
 
 func _on_research_tech_pressed(technology_id: String) -> void:

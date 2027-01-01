@@ -21,6 +21,7 @@ res://
     research.json                     Research categories, technologies, costs and unlocks
     services.json                     Public service definitions (healthcare/education/culture/mobility)
     ecology.json                      Ecological metrics, regeneration and building impacts
+    federation.json                   Member communities, specialization, governance and shared projects
   scenes/settlement/
     settlement_screen.tscn            Single settlement screen (main scene)
   scripts/
@@ -43,6 +44,9 @@ res://
     domain/ecology/
       ecology_data.gd                 Ecology metrics/impacts parser/validator
       ecology_simulator.gd            Regeneration, impacts and ecology report
+    domain/federation/
+      federation_data.gd              Communities/governance/projects parser/validator
+      federation_simulator.gd         Partner simulation, transfers/report support and project modifiers
     infrastructure/persistence/
       save_manager.gd                 Versioned validated local save/load with .bak recovery
     infrastructure/time/
@@ -75,7 +79,14 @@ Headless smoke check (loads the main scene and quits):
 godot --headless --path . --quit-after 2
 ```
 
-Saves are written to `user://savegame.json` (on Linux typically under `~/.local/share/godot/app_userdata/LA COMUNA/`). The current save schema is version 8; version 1–7 saves are migrated on load (new resources/ecology default to starting values, governance/approach/research state defaults empty; legacy stock validation requires their original resource sets). A valid previous save is rotated to `savegame.json.bak` and used for recovery if the main save is missing or invalid.
+Saves are written to `user://savegame.json` (on Linux typically under `~/.local/share/godot/app_userdata/LA COMUNA/`). The current save schema is version 9; version 1–8 saves are migrated on load (new resources/ecology/federation default to starting values, governance/approach/research state defaults empty; legacy stock validation requires their original resource sets). A valid previous save is rotated to `savegame.json.bak` and used for recovery if the main save is missing or invalid.
+
+## Federation rules (M12)
+
+- Member communities keep independent stocks (capacity 100) and production/consumption; one community's missing inputs pause only that community.
+- Transfers are explicit commands with amount/resource/community/capacity validation; no automatic extraction or pooling.
+- Shared projects are one-time, validated for prerequisites/costs; project modifiers merge into the shared governance modifier pipeline.
+- Save schema v9 stores community stocks and completed project IDs with validation and legacy defaults.
 
 ## Simulation rules (M2)
 
