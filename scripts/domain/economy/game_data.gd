@@ -1,7 +1,7 @@
 class_name GameData
 extends RefCounted
 
-const SUPPORTED_DATA_VERSION := 4
+const SUPPORTED_DATA_VERSION := 5
 
 var data_version: int = 0
 var resource_ids: Array[String] = []
@@ -75,7 +75,13 @@ static func from_dict(raw: Variant) -> GameData:
 		for resource_id in definition.base_cost:
 			if not data.resources.has(resource_id):
 				return null
+		for resource_id in definition.inputs:
+			if not data.resources.has(resource_id):
+				return null
 		for resource_id in definition.outputs:
+			if not data.resources.has(resource_id):
+				return null
+		for resource_id in definition.storage_capacity_per_level:
 			if not data.resources.has(resource_id):
 				return null
 		data.buildings[definition.id] = definition

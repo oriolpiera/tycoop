@@ -113,6 +113,8 @@ Acceptance:
 - Production chains are data-driven.
 - Player can identify and fix bottlenecks.
 
+**Implementation note (M5 delivered):** Workshop converts data-driven inputs (wood, stone, energy) into tools and construction materials; input shortages scale/stop production proportionally; per-resource storage capacities plus Storehouse expansion prevent overflow without wasting inputs; per-building status reasons explain bottlenecks in the UI; data version 5, save schema v4 with legacy migration. See D-023 to D-026 and `docs/PLAN_M5.md`.
+
 ## M6 — Assemblies and first governance policies
 **Goal:** make collective decisions affect the simulation.
 

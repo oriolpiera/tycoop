@@ -5,31 +5,172 @@ const EPSILON := 0.000001
 const FIXED_STEP := 0.1
 const OFFLINE_STEP := 1.0
 const MAX_STEPS_PER_ADVANCE := 36000
+const MAX_PLAN_ITERATIONS := 16
 
 
-static func compute_production_rates(data: GameData, state: GameState) -> Dictionary:
-	var rates: Dictionary = {}
-	for resource_id in data.resource_ids:
-		rates[resource_id] = 0.0
+static func get_storage_capacity(
+	data: GameData,
+	state: GameState,
+	resource_id: String
+) -> float:
+	var resource: ResourceDefinition = data.resources.get(resource_id)
+	if resource == null:
+		return 0.0
+	var total := resource.storage_capacity
 	for building_id in data.building_ids:
 		var level := state.get_level(building_id)
 		if level <= 0:
 			continue
 		var definition: BuildingDefinition = data.buildings[building_id]
-		if definition.outputs.is_empty():
+		if definition.storage_capacity_per_level.has(resource_id):
+			total += float(definition.storage_capacity_per_level[resource_id]) * float(level)
+	return maxf(0.0, total)
+
+
+static func _staffing_factor(
+	data: GameData,
+	state: GameState,
+	building_id: String
+) -> float:
+	var definition: BuildingDefinition = data.buildings.get(building_id)
+	if definition == null:
+		return 0.0
+	var level := state.get_level(building_id)
+	if level <= 0:
+		return 0.0
+	var capacity := definition.worker_capacity_per_level * level
+	if capacity <= 0:
+		return 1.0
+	return clampf(float(state.get_assigned(building_id)) / float(capacity), 0.0, 1.0)
+
+
+static func _compute_plan(
+	data: GameData,
+	state: GameState,
+	delta_seconds: float
+) -> Dictionary:
+	var production_rates: Dictionary = {}
+	var input_rates: Dictionary = {}
+	var consumption_rates := compute_consumption_rates(data, state)
+	var net_rates: Dictionary = {}
+	for resource_id in data.resource_ids:
+		production_rates[resource_id] = 0.0
+		input_rates[resource_id] = 0.0
+		net_rates[resource_id] = 0.0
+
+	var building_staffing: Dictionary = {}
+	var factors: Dictionary = {}
+	var desired_outputs: Dictionary = {}
+	var desired_inputs: Dictionary = {}
+	for building_id in data.building_ids:
+		var level := state.get_level(building_id)
+		if level <= 0:
 			continue
-		var capacity := definition.worker_capacity_per_level * level
-		var staffing := 1.0
-		if capacity > 0:
-			staffing = clampf(
-				float(state.get_assigned(building_id)) / float(capacity),
-				0.0,
-				1.0
-			)
+		var definition: BuildingDefinition = data.buildings[building_id]
+		if definition.outputs.is_empty() and definition.inputs.is_empty():
+			continue
+		var staffing := _staffing_factor(data, state, building_id)
+		building_staffing[building_id] = staffing
+		var out_rates: Dictionary = {}
 		for resource_id in definition.outputs:
-			rates[resource_id] = float(rates.get(resource_id, 0.0)) \
-				+ float(definition.outputs[resource_id]) * float(level) * staffing
-	return rates
+			out_rates[resource_id] = float(definition.outputs[resource_id]) * float(level)
+		var in_rates: Dictionary = {}
+		for resource_id in definition.inputs:
+			in_rates[resource_id] = float(definition.inputs[resource_id]) * float(level)
+		desired_outputs[building_id] = out_rates
+		desired_inputs[building_id] = in_rates
+		factors[building_id] = staffing
+
+	if delta_seconds > EPSILON:
+		for iteration in range(MAX_PLAN_ITERATIONS):
+			var changed := false
+			for resource_id in data.resource_ids:
+				var total_input := 0.0
+				for building_id in factors:
+					var in_rates: Dictionary = desired_inputs.get(building_id, {})
+					if in_rates.has(resource_id):
+						total_input += float(in_rates[resource_id]) \
+							* float(factors[building_id])
+				if total_input <= EPSILON:
+					continue
+				var required := total_input * delta_seconds
+				var available := state.get_stock(resource_id)
+				if required <= available + EPSILON:
+					continue
+				var ratio := clampf(available / required, 0.0, 1.0)
+				if ratio < 1.0 - EPSILON:
+					for building_id in factors:
+						var in_rates: Dictionary = desired_inputs.get(building_id, {})
+						if in_rates.has(resource_id):
+							factors[building_id] = float(factors[building_id]) * ratio
+					changed = true
+
+			for resource_id in data.resource_ids:
+				var total_output := 0.0
+				var total_input := 0.0
+				for building_id in factors:
+					var factor := float(factors[building_id])
+					var out_rates: Dictionary = desired_outputs.get(building_id, {})
+					if out_rates.has(resource_id):
+						total_output += float(out_rates[resource_id]) * factor
+					var in_rates: Dictionary = desired_inputs.get(building_id, {})
+					if in_rates.has(resource_id):
+						total_input += float(in_rates[resource_id]) * factor
+				if total_output <= EPSILON:
+					continue
+				var capacity := get_storage_capacity(data, state, resource_id)
+				var stock := state.get_stock(resource_id)
+				var consumption := float(consumption_rates.get(resource_id, 0.0))
+				var max_output_rate := total_input + consumption \
+					+ (capacity - stock) / delta_seconds
+				max_output_rate = maxf(0.0, max_output_rate)
+				if total_output <= max_output_rate + EPSILON:
+					continue
+				var ratio := clampf(max_output_rate / total_output, 0.0, 1.0)
+				if ratio < 1.0 - EPSILON:
+					for building_id in factors:
+						var out_rates: Dictionary = desired_outputs.get(building_id, {})
+						if out_rates.has(resource_id):
+							factors[building_id] = float(factors[building_id]) * ratio
+					changed = true
+			if not changed:
+				break
+
+	for building_id in factors:
+		var factor := float(factors[building_id])
+		var out_rates: Dictionary = desired_outputs.get(building_id, {})
+		for resource_id in out_rates:
+			production_rates[resource_id] = \
+				float(production_rates.get(resource_id, 0.0)) \
+				+ float(out_rates[resource_id]) * factor
+		var in_rates: Dictionary = desired_inputs.get(building_id, {})
+		for resource_id in in_rates:
+			input_rates[resource_id] = float(input_rates.get(resource_id, 0.0)) \
+				+ float(in_rates[resource_id]) * factor
+
+	for resource_id in data.resource_ids:
+		net_rates[resource_id] = float(production_rates.get(resource_id, 0.0)) \
+			- float(input_rates.get(resource_id, 0.0)) \
+			- float(consumption_rates.get(resource_id, 0.0))
+
+	return {
+		"building_factors": factors,
+		"building_staffing": building_staffing,
+		"production_rates": production_rates,
+		"input_rates": input_rates,
+		"consumption_rates": consumption_rates,
+		"net_rates": net_rates,
+	}
+
+
+static func compute_production_rates(data: GameData, state: GameState) -> Dictionary:
+	var plan := _compute_plan(data, state, FIXED_STEP)
+	return plan.get("production_rates", {})
+
+
+static func compute_input_rates(data: GameData, state: GameState) -> Dictionary:
+	var plan := _compute_plan(data, state, FIXED_STEP)
+	return plan.get("input_rates", {})
 
 
 static func compute_consumption_rates(data: GameData, state: GameState) -> Dictionary:
@@ -42,13 +183,8 @@ static func compute_consumption_rates(data: GameData, state: GameState) -> Dicti
 
 
 static func compute_net_rates(data: GameData, state: GameState) -> Dictionary:
-	var production := compute_production_rates(data, state)
-	var consumption := compute_consumption_rates(data, state)
-	var net: Dictionary = {}
-	for resource_id in data.resource_ids:
-		net[resource_id] = float(production.get(resource_id, 0.0)) \
-			- float(consumption.get(resource_id, 0.0))
-	return net
+	var plan := _compute_plan(data, state, FIXED_STEP)
+	return plan.get("net_rates", {})
 
 
 static func compute_rates(data: GameData, state: GameState) -> Dictionary:
@@ -86,15 +222,22 @@ static func get_worker_capacity(
 	return definition.worker_capacity_per_level * level
 
 
-static func get_growth_block_reason(data: GameData, state: GameState) -> String:
+static func _growth_block_reason_from_net(
+	data: GameData,
+	state: GameState,
+	net_rates: Dictionary
+) -> String:
 	if state.population >= get_housing_capacity(data, state):
 		return "Housing full"
 	if state.get_stock("food") <= 0.0:
 		return "No food"
-	var net_rates := compute_net_rates(data, state)
 	if float(net_rates.get("food", 0.0)) < -EPSILON:
 		return "Food shortage"
 	return ""
+
+
+static func get_growth_block_reason(data: GameData, state: GameState) -> String:
+	return _growth_block_reason_from_net(data, state, compute_net_rates(data, state))
 
 
 static func can_population_grow(data: GameData, state: GameState) -> bool:
@@ -296,7 +439,7 @@ static func get_wellbeing_report(data: GameData, state: GameState) -> Dictionary
 		if level <= 0:
 			continue
 		var definition: BuildingDefinition = data.buildings[building_id]
-		if definition.outputs.is_empty():
+		if definition.outputs.is_empty() and definition.inputs.is_empty():
 			continue
 		if definition.worker_capacity_per_level <= 0:
 			continue
@@ -338,6 +481,88 @@ static func get_wellbeing_report(data: GameData, state: GameState) -> Dictionary
 		"factors": factors,
 		"warnings": warnings,
 	}
+
+
+static func get_building_rates(data: GameData, state: GameState, building_id: String) -> Dictionary:
+	var definition: BuildingDefinition = data.buildings.get(building_id)
+	var outputs: Dictionary = {}
+	var inputs: Dictionary = {}
+	if definition == null:
+		return {"outputs": outputs, "inputs": inputs}
+	var level := state.get_level(building_id)
+	if level <= 0:
+		return {"outputs": outputs, "inputs": inputs}
+	var plan := _compute_plan(data, state, FIXED_STEP)
+	var factor := float(plan.get("building_factors", {}).get(building_id, 0.0))
+	for resource_id in definition.outputs:
+		outputs[resource_id] = float(definition.outputs[resource_id]) * float(level) * factor
+	for resource_id in definition.inputs:
+		inputs[resource_id] = float(definition.inputs[resource_id]) * float(level) * factor
+	return {"outputs": outputs, "inputs": inputs}
+
+
+static func get_building_status(
+	data: GameData,
+	state: GameState,
+	building_id: String
+) -> Dictionary:
+	var definition: BuildingDefinition = data.buildings.get(building_id)
+	if definition == null:
+		return {"state": "unbuilt", "reasons": []}
+	var level := state.get_level(building_id)
+	if level <= 0:
+		return {"state": "unbuilt", "reasons": []}
+	if definition.outputs.is_empty() and definition.inputs.is_empty():
+		return {"state": "passive", "reasons": []}
+
+	var plan := _compute_plan(data, state, FIXED_STEP)
+	var factor := float(plan.get("building_factors", {}).get(building_id, 0.0))
+	var staffing := float(plan.get("building_staffing", {}).get(building_id, 1.0))
+	var reasons: Array[String] = []
+
+	var capacity := definition.worker_capacity_per_level * level
+	var assigned := state.get_assigned(building_id)
+	if capacity > 0 and assigned <= 0:
+		reasons.append("No workers assigned (needs %d)." % capacity)
+	elif capacity > 0 and assigned < capacity:
+		reasons.append("Understaffed: %d of %d worker slots filled." % [assigned, capacity])
+
+	for resource_id in definition.inputs:
+		var desired_rate := float(definition.inputs[resource_id]) * float(level) * staffing
+		if desired_rate <= EPSILON:
+			continue
+		var resource_name := _resource_name(data, resource_id)
+		var stock := state.get_stock(resource_id)
+		if stock <= EPSILON:
+			reasons.append("Missing input: %s." % resource_name)
+		elif stock + EPSILON < desired_rate * FIXED_STEP:
+			reasons.append("Low input: %s (production reduced)." % resource_name)
+
+	for resource_id in definition.outputs:
+		var desired_rate := float(definition.outputs[resource_id]) * float(level) * staffing
+		if desired_rate <= EPSILON:
+			continue
+		var resource_name := _resource_name(data, resource_id)
+		var storage := get_storage_capacity(data, state, resource_id)
+		var headroom := storage - state.get_stock(resource_id)
+		if headroom <= EPSILON:
+			reasons.append("Storage full: %s." % resource_name)
+		elif headroom + EPSILON < desired_rate * FIXED_STEP:
+			reasons.append("Storage nearly full: %s (production reduced)." % resource_name)
+
+	var status_state := "producing"
+	if factor <= EPSILON:
+		status_state = "stopped"
+	elif factor < 0.999:
+		status_state = "reduced"
+	return {"state": status_state, "reasons": reasons, "factor": factor}
+
+
+static func _resource_name(data: GameData, resource_id: String) -> String:
+	var resource: ResourceDefinition = data.resources.get(resource_id)
+	if resource == null:
+		return resource_id
+	return resource.display_name.to_lower()
 
 
 static func _format_per_minute(per_second: float) -> String:
@@ -419,13 +644,16 @@ static func apply_offline_progress(
 
 
 static func _step(data: GameData, state: GameState, delta_seconds: float) -> void:
-	var net_rates := compute_net_rates(data, state)
-	for resource_id in net_rates:
+	var plan := _compute_plan(data, state, delta_seconds)
+	var net_rates: Dictionary = plan.get("net_rates", {})
+	for resource_id in data.resource_ids:
+		var capacity := get_storage_capacity(data, state, resource_id)
 		var amount := state.get_stock(resource_id) \
-			+ float(net_rates[resource_id]) * delta_seconds
-		state.stocks[resource_id] = maxf(0.0, amount)
+			+ float(net_rates.get(resource_id, 0.0)) * delta_seconds
+		state.stocks[resource_id] = clampf(amount, 0.0, capacity)
 
-	if can_population_grow(data, state):
+	var block_reason := _growth_block_reason_from_net(data, state, net_rates)
+	if block_reason.is_empty():
 		state.growth_progress += delta_seconds
 		if state.growth_progress + EPSILON >= data.growth_interval_seconds:
 			state.population += 1

@@ -217,6 +217,9 @@ func test_v3_timestamp_is_validated() -> void:
 	assert_true(state != null, "v3 payload with timestamp accepted")
 	if state != null:
 		assert_almost_eq(state.last_saved_unix_time, 1234.5, 0.000001)
+		assert_almost_eq(state.get_stock("tools"), 0.0, 0.000001,
+			"legacy save gets new resource default")
+		assert_almost_eq(state.get_stock("construction_materials"), 0.0, 0.000001)
 
 	var missing_timestamp := payload.duplicate(true)
 	missing_timestamp.erase("last_saved_unix_time")
@@ -232,6 +235,32 @@ func test_v3_timestamp_is_validated() -> void:
 	text_timestamp["last_saved_unix_time"] = "now"
 	assert_true(SaveManager.deserialize(text_timestamp, data) == null,
 		"v3 non-numeric timestamp rejected")
+
+
+func test_v4_requires_all_resources_and_timestamp() -> void:
+	var data := _make_data()
+	if data == null:
+		return
+	var payload := _valid_payload()
+	payload["schema_version"] = 4
+	payload["last_saved_unix_time"] = 2222.0
+	payload["stocks"]["tools"] = 3.0
+	payload["stocks"]["construction_materials"] = 4.0
+	var valid_state := SaveManager.deserialize(payload, data)
+	assert_true(valid_state != null, "v4 payload with all resources accepted")
+	if valid_state != null:
+		assert_almost_eq(valid_state.get_stock("tools"), 3.0, 0.000001)
+		assert_almost_eq(valid_state.last_saved_unix_time, 2222.0, 0.000001)
+
+	var missing_resource := payload.duplicate(true)
+	missing_resource["stocks"].erase("tools")
+	assert_true(SaveManager.deserialize(missing_resource, data) == null,
+		"v4 save missing a current resource rejected")
+
+	var missing_timestamp := payload.duplicate(true)
+	missing_timestamp.erase("last_saved_unix_time")
+	assert_true(SaveManager.deserialize(missing_timestamp, data) == null,
+		"v4 save missing timestamp rejected")
 
 
 func test_backup_recovery_preserves_previous_valid_save() -> void:

@@ -16,13 +16,20 @@ func test_data_definitions_are_valid() -> void:
 	assert_true(data != null, "economy data must load")
 	if data == null:
 		return
-	assert_eq(data.data_version, 4, "data version")
-	assert_eq(data.resource_ids, ["food", "wood", "stone", "energy"], "resource order")
+	assert_eq(data.data_version, 5, "data version")
+	assert_eq(
+		data.resource_ids,
+		["food", "wood", "stone", "energy", "tools", "construction_materials"],
+		"resource order"
+	)
 	assert_eq(
 		data.building_ids,
-		["garden", "forestry", "quarry", "energy", "housing"],
+		["garden", "forestry", "quarry", "energy", "workshop", "housing", "storehouse"],
 		"building order"
 	)
+	for resource_id in data.resource_ids:
+		var resource: ResourceDefinition = data.resources[resource_id]
+		assert_true(resource.storage_capacity > 0.0, "resource storage capacity positive")
 	for building_id in data.building_ids:
 		var definition: BuildingDefinition = data.buildings[building_id]
 		for resource_id in definition.base_cost:
@@ -47,6 +54,8 @@ func test_initial_state_matches_data() -> void:
 	assert_almost_eq(session.state.get_stock("wood"), 35.0)
 	assert_almost_eq(session.state.get_stock("stone"), 15.0)
 	assert_almost_eq(session.state.get_stock("energy"), 0.0)
+	assert_almost_eq(session.state.get_stock("tools"), 0.0)
+	assert_almost_eq(session.state.get_stock("construction_materials"), 0.0)
 	assert_eq(session.get_level("garden"), 1, "garden starts built")
 	assert_eq(session.get_level("housing"), 1, "housing starts built")
 	assert_eq(session.get_level("forestry"), 0, "forestry starts unbuilt")
@@ -62,6 +71,8 @@ func test_initial_state_matches_data() -> void:
 	assert_almost_eq(float(production["wood"]), 0.0, 0.000001)
 	assert_almost_eq(float(production["stone"]), 0.0, 0.000001)
 	assert_almost_eq(float(production["energy"]), 0.0, 0.000001)
+	assert_almost_eq(float(production["tools"]), 0.0, 0.000001)
+	assert_almost_eq(float(production["construction_materials"]), 0.0, 0.000001)
 
 	var consumption := session.get_consumption_rates()
 	assert_almost_eq(float(consumption["food"]), 0.04, 0.000001, "food consumption")

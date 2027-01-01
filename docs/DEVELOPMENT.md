@@ -59,7 +59,7 @@ Headless smoke check (loads the main scene and quits):
 godot --headless --path . --quit-after 2
 ```
 
-Saves are written to `user://savegame.json` (on Linux typically under `~/.local/share/godot/app_userdata/LA COMUNA/`). The current save schema is version 3; version 1 and version 2 saves are migrated on load. A valid previous save is rotated to `savegame.json.bak` and used for recovery if the main save is missing or invalid.
+Saves are written to `user://savegame.json` (on Linux typically under `~/.local/share/godot/app_userdata/LA COMUNA/`). The current save schema is version 4; version 1, 2 and 3 saves are migrated on load (new M5 resources default to 0). A valid previous save is rotated to `savegame.json.bak` and used for recovery if the main save is missing or invalid.
 
 ## Simulation rules (M2)
 
@@ -79,7 +79,15 @@ The test approach is a lightweight project-native GDScript harness stored in `te
 
 ## Economy data
 
-All resource and building definitions, costs, growth factors, outputs, starting stocks, starting buildings, population rules, wellbeing configuration and offline cap live in `data/economy.json` (`version: 4`). The loader validates IDs, references and numeric ranges. Do not scatter balance values into UI scripts. The Android export preset includes `data/*.json` explicitly.
+All resource and building definitions, storage capacities, costs, growth factors, inputs, outputs, starting stocks, starting buildings, population rules, wellbeing configuration and offline cap live in `data/economy.json` (`version: 5`). The loader validates IDs, references and numeric ranges. Do not scatter balance values into UI scripts. The Android export preset includes `data/*.json` explicitly.
+
+## Production chains and storage (M5)
+
+- Building definitions may have `inputs` and `outputs` maps; per-step simulation calculates staffing, global input availability ratios and output storage headroom.
+- Input shortages scale consuming buildings proportionally; missing inputs stop production; recovering inputs resumes on the next step.
+- Output storage full reduces/stops production without consuming inputs; resource stocks clamp to `storage_capacity` plus any `storage_capacity_per_level` building bonuses.
+- `EconomySimulator.get_building_status` returns `state` (`producing`/`reduced`/`stopped`/`passive`/`unbuilt`) and human-readable `reasons` shown in the settlement UI.
+- Workshop consumes wood, stone and energy to produce tools and construction materials; Storehouse raises storage caps for all resources and is the sink for tools/construction materials.
 
 ## Offline progression and persistence (M4)
 
