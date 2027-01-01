@@ -1,62 +1,59 @@
 # NEXT_STEPS — LA COMUNA
 
 ## Project status
-- Overall status: M4 implemented; M5 next.
-- Last completed milestone: M4 — Offline progression and robust persistence.
-- Current implementation status: Runnable Godot 4.8 settlement screen with production, build/upgrade, population, workforce, food consumption, growth, derived wellbeing, warnings, timestamp-based offline progression and robust local saves.
-- Current milestone: M5 — Production chains and tools (not started).
+- Overall status: M5 implemented; M6 next.
+- Last completed milestone: M5 — Production chains and tools.
+- Current implementation status: Runnable Godot 4.8 settlement screen with production chains, storage limits, bottleneck statuses, population/workforce, wellbeing/warnings, offline progression and robust local saves.
+- Current milestone: M6 — Assemblies and first governance policies (not started).
 
-## What M4 delivered
-- Save schema v3 stores `last_saved_unix_time`; v1 and v2 saves migrate safely without granting bogus offline time.
-- On load, elapsed time since last save is applied once (bounded by configurable `offline_progression.cap_seconds`, default 28800s = 8h) using deterministic offline steps (1.0s coarse steps plus 0.1s remainder), and the updated timestamp is saved immediately so reopening cannot apply it twice.
-- Offline summary returned from domain: raw elapsed, applied seconds, cap/capped flag, clock-backwards flag, resource changes and population before/after/gained.
-- Clock edge cases handled: negative elapsed (clock moved backwards) applies nothing and resets timestamp; zero elapsed applies nothing; non-finite elapsed is safe.
-- Pause/resume: saves on pause and close; resume applies offline progress from last saved timestamp once; active frame delta clamped to 0.5s to avoid double counting.
-- Backup/recovery: writes temp file, validates existing save before rotating to `.bak`, restores backup if main save is invalid/missing; invalid main never overwrites a good backup.
-- UI welcome-back summary panel appears for offline progress (>=1s) or clock rollback, with resource/population changes and a Continue dismiss button.
-- Data version 4 adds `offline_progression` config; documentation updated in `README.md`, `docs/DEVELOPMENT.md`, `docs/PLAN_M4.md`, `docs/DECISIONS.md`, `docs/ROADMAP.md`, `docs/GAME_DESIGN.md` and `docs/ECONOMY.md`.
+## What M5 delivered
+- Two new resources: Tools and Construction materials.
+- Workshop building: 1 worker slot per level; consumes wood 0.15/s, stone 0.10/s and energy 0.05/s; produces tools 0.04/s and construction materials 0.05/s; build cost 40 wood + 25 stone.
+- Data-driven building `inputs` and `outputs` maps; simulation scales production proportionally when inputs are insufficient and stops when depleted or storage full.
+- Storage capacity per resource (`storage_capacity` in resource definitions): food 300, wood 300, stone 300, energy 200, tools 100, construction materials 100.
+- Storehouse building: increases storage for every resource per level (food/wood/stone/energy +100, tools/construction materials +50); costs wood, stone, tools and construction materials; no workers required.
+- Output storage limits reduce/stop production without wasting inputs; stocks clamp at capacity.
+- Per-building bottleneck status (`producing`, `reduced`, `stopped`, `passive`, `unbuilt`) with reasons: no workers, understaffed, missing input, low input, storage full/nearly full.
+- UI shows stock/capacity per resource, input/output recipes in building cards, building status line with bottleneck reasons, and existing resource/worker/build/upgrade controls.
+- Save schema v4: v1-v3 saves migrate safely; legacy saves get new resources default 0; v4 requires all current resources and timestamp.
+- Data version 5.
+- Documentation updated in `README.md`, `docs/DEVELOPMENT.md`, `docs/PLAN_M5.md`, `docs/DECISIONS.md`, `docs/ROADMAP.md`, `docs/GAME_DESIGN.md` and `docs/ECONOMY.md`.
 
 ## Tests performed
-- `godot --headless --path . -s res://tests/run_tests.gd` → 42 tests, 0 failures.
-  - Existing M1–M3 economy, labour, wellbeing, warnings and persistence tests.
-  - Offline applied once and not reapplied on repeated load; later load applies only new elapsed period.
-  - Configurable cap, cap boundary (exact cap not flagged capped), capped resource gain.
-  - Offline population growth and summary, capped by housing.
-  - Clock backwards, zero elapsed, non-finite elapsed, timestamp reset and forward recovery.
-  - Old v2 save without timestamp gets no bogus offline, then saves v3 timestamp.
-  - Resume offline application once.
-  - Save schema v3 timestamp validation, backup rotation/recovery, corrupt main preserving good backup.
+- `godot --headless --path . -s res://tests/run_tests.gd` → 53 tests, 0 failures.
+  - New M5 tests: data-driven workshop inputs/outputs, conversion over time, proportional scaling when wood runs out, recovery after adding wood, unstaffed/missing-energy bottlenecks, storage full stopping workshop without wasting inputs, Storehouse restoring production, storage clamping/throttling, Storehouse upgrade capacity, passive status.
+  - Save schema v4 validation and legacy resource defaults.
+  - All existing M1-M4 tests continue to pass.
 - `godot --headless --path . --quit-after 2` → main scene loads and exits 0.
-- Headless UI check with a 60s-old save verified `Welcome back`, offline resource summary, Continue button and clean load.
-- Offline performance check: 8h offline in ~160ms headless with coarse step.
+- Headless UI check: Tools/Construction materials cards, Workshop/Storehouse cards, stock/capacity labels, Producing status and recipe `Uses` text render.
 
 ## Known limitations
-- Offline simulation uses 1.0s coarse steps (with 0.1s remainder), so boundary events within a second may differ slightly from active 0.1s simulation; documented in `docs/PLAN_M4.md`.
-- No storage limits or production-chain inputs/bottlenecks yet (M5).
-- No governance (M6), research, ecology or multiple communities.
+- Only one production chain (Workshop) and one storage building (Storehouse); no multi-step chains/tools consumption in other upgrades yet.
+- Offline simulation now includes chains/storage; 8h offline benchmark ~750ms headless with current plan computation.
+- No governance/proposals/events yet (M6).
+- No research, ecology, multiple communities or final art.
 - Android export still unverified end-to-end: only `android_release.apk` template is installed (no debug template), no release keystore is configured and no device test was performed.
-- Placeholder art; no audio or animations.
 
-## Next task — M5: Production chains and tools
-Implement only after reviewing M5 acceptance with the user. Planned features from `ROADMAP.md`:
-- Workshop.
-- Tools and construction materials.
-- Inputs and outputs.
-- Storage limits.
-- Bottleneck explanations.
+## Next task — M6: Assemblies and first governance policies
+Implement only after reviewing M6 acceptance with the user. Planned features from `ROADMAP.md`:
+- Assembly screen.
+- Proposals and choices.
+- Basic policy settings.
+- Participation and coordination indicators.
+- First events.
 
 Acceptance:
-- Missing inputs stop or reduce production predictably.
-- Production chains are data-driven.
-- Player can identify and fix bottlenecks.
+- Decisions change documented simulation values.
+- Consequences are visible and understandable.
+- Policies are not merely cosmetic.
 - Update documentation, `NEXT_STEPS.md` and `docs/DECISIONS.md`.
 
-Open M5 design questions to resolve before coding:
-- Workshop input/output recipe and whether tools/construction materials are new resources.
-- Storage capacity model per resource or global, and how storage buildings/upgrades affect it.
-- Whether offline simulation needs finer steps once inputs/outputs interact.
-- How bottleneck states are presented in UI and included in warnings.
-- Save schema migration for new resources/buildings/storage state.
+Open M6 design questions to resolve before coding:
+- Which first proposals/policies and which simulation values they modify.
+- How participation/coordination indicators are calculated and displayed.
+- Decision cadence/requirements (resources, timing, cooldowns) and event triggers.
+- How to keep policies composable and avoid one dominant option.
+- Save schema migration for policies/events state.
 
 ## Decisions already established
 - Product: LA COMUNA, Android-first incremental/idle game.

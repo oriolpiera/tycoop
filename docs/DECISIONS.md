@@ -2,6 +2,30 @@
 
 Record consequential decisions here. Newest entries go first.
 
+## D-026 — Resource storage caps and Storehouse
+**Status:** Accepted  
+**Decision:** Every resource definition has `storage_capacity`; buildings can add per-level capacity via `storage_capacity_per_level`; stocks clamp at capacity. Output storage limits scale/stop producing buildings without consuming inputs; a Storehouse building (costs wood, stone, tools, construction materials) expands capacity for all resources.  
+**Context:** M5 requires storage limits and a way to identify/fix bottlenecks.  
+**Consequences:** Production stops or throttles when output storage is full instead of wasting inputs; tools/construction materials have a sink in Storehouse construction/upgrades.
+
+## D-025 — Workshop production chain and new resources
+**Status:** Accepted  
+**Decision:** Add Tools and Construction materials resources and a data-driven Workshop converting wood, stone and energy inputs into both outputs, with 1 worker slot per level. Building definitions support `inputs` and `outputs` maps validated against known resources.  
+**Context:** M5 introduces interdependent production and tools/construction materials.  
+**Consequences:** Production chains are data-driven; recipes can be rebalanced in `data/economy.json` without code changes.
+
+## D-024 — Proportional input scaling and building statuses
+**Status:** Accepted  
+**Decision:** Each simulation step computes building staffing, global input availability ratios per input resource, and output storage headroom scaling. Buildings scale proportionally when inputs are short and stop predictably when missing/full; `get_building_status` exposes producing/reduced/stopped/passive/unbuilt with human-readable reasons.  
+**Context:** M5 requires predictable missing-input behaviour and player-identifiable bottlenecks.  
+**Consequences:** UI shows per-building status reasons; inputs and outputs remain deterministic and FPS-independent.
+
+## D-023 — Save schema v4 for expanded resource set
+**Status:** Accepted  
+**Decision:** Bump save schema to 4 and data version to 5. Legacy v1-v3 saves migrate with new resources defaulting to their starting values (0 for tools/construction materials) and keep existing validation for legacy core resources; v4 requires all current resources and timestamp.  
+**Context:** M5 adds resources, while older saves must remain loadable safely.  
+**Consequences:** Existing M4 saves migrate; corrupt/incomplete v4 saves are rejected and backup recovery still applies.
+
 ## D-022 — Save schema version 3 with timestamp and backup recovery
 **Status:** Accepted  
 **Decision:** Bump save schema to 3 with required `last_saved_unix_time`; migrate v1/v2 saves keeping data with no offline timestamp (so no bogus offline). Writes remain temp-file based, rotate a validated existing save to `.bak` before replacing, recover from `.bak` if main is invalid/missing, and never overwrite a good backup with a corrupt main. Loading a valid save applies offline and immediately rewrites with the updated timestamp.  

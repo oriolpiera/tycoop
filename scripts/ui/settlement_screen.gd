@@ -436,6 +436,11 @@ func _build_building_card(building_id: String) -> PanelContainer:
 	effect_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(effect_label)
 
+	var status_label := _make_label("", 22, COLOR_MUTED)
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_label.visible = false
+	content.add_child(status_label)
+
 	var workers_label: Label = null
 	var assign_minus_button: Button = null
 	var assign_plus_button: Button = null
@@ -476,6 +481,7 @@ func _build_building_card(building_id: String) -> PanelContainer:
 
 	_building_ui[building_id] = {
 		"level_label": level_label,
+		"status_label": status_label,
 		"workers_label": workers_label,
 		"assign_minus_button": assign_minus_button,
 		"assign_plus_button": assign_plus_button,
@@ -495,8 +501,16 @@ func _refresh_ui() -> void:
 		var stock_label: Label = _resource_stock_labels[resource_id]
 		var rate_label: Label = _resource_rate_labels[resource_id]
 		var stock := _session.state.get_stock(resource_id)
+		var storage_capacity := _session.get_storage_capacity(resource_id)
 		var rate_per_minute := float(net_rates.get(resource_id, 0.0)) * 60.0
-		stock_label.text = _format_stock(stock)
+		stock_label.text = "%s / %s" % [
+			_format_stock(stock),
+			_format_stock(storage_capacity),
+		]
+		stock_label.add_theme_color_override(
+			"font_color",
+			COLOR_WARNING if stock >= storage_capacity - 0.05 else COLOR_TEXT
+		)
 		rate_label.text = _format_rate(rate_per_minute)
 		if rate_per_minute > 0.05:
 			rate_label.add_theme_color_override("font_color", COLOR_ACCENT)
@@ -591,6 +605,7 @@ func _refresh_ui() -> void:
 		var level := _session.get_level(building_id)
 		var assigned := _session.get_assigned(building_id)
 		var level_label: Label = ui.level_label
+		var status_label: Label = ui.status_label
 		var cost_label: Label = ui.cost_label
 		var missing_label: Label = ui.missing_label
 		var action_button: Button = ui.action_button
@@ -600,15 +615,46 @@ func _refresh_ui() -> void:
 			cost_label.text = "Build cost: %s" % _format_cost(_session.get_next_cost(building_id))
 			action_button.text = "Build"
 		else:
+			var output_rates: Dictionary = _session.get_building_rates(building_id).get(
+				"outputs",
+				{}
+			)
 			level_label.text = "Level %d · %s" % [
 				level,
-				_describe_contribution(definition, level, assigned),
+				_describe_contribution(definition, level, output_rates),
 			]
 			cost_label.text = "Upgrade to level %d: %s" % [
 				level + 1,
 				_format_cost(_session.get_next_cost(building_id)),
 			]
 			action_button.text = "Upgrade to level %d" % (level + 1)
+
+		var status := _session.get_building_status(building_id)
+		var status_state := str(status.get("state", ""))
+		if level <= 0 or status_state == "passive":
+			status_label.visible = false
+			status_label.text = ""
+		else:
+			status_label.visible = true
+			var reason_parts: Array[String] = []
+			for reason in status.get("reasons", []):
+				reason_parts.append(str(reason))
+			var reasons_text := " ".join(reason_parts)
+			if status_state == "stopped":
+				status_label.text = "Stopped — %s" % (
+					reasons_text if not reasons_text.is_empty() else "Production halted."
+				)
+				status_label.add_theme_color_override("font_color", COLOR_WARNING)
+			elif status_state == "reduced":
+				status_label.text = "Reduced — %s" % (
+					reasons_text if not reasons_text.is_empty() else "Production reduced."
+				)
+				status_label.add_theme_color_override("font_color", COLOR_WARNING)
+			else:
+				status_label.text = "Producing"
+				if not reasons_text.is_empty():
+					status_label.text += " — " + reasons_text
+				status_label.add_theme_color_override("font_color", COLOR_ACCENT)
 
 		var cost := _session.get_next_cost(building_id)
 		var missing := _session.get_missing_for_cost(cost)
@@ -635,19 +681,32 @@ func _refresh_ui() -> void:
 
 
 func _describe_effect(definition: BuildingDefinition) -> String:
-	var parts: Array[String] = []
+	var output_parts: Array[String] = []
 	for resource_id in definition.outputs:
 		var amount := float(definition.outputs[resource_id]) * 60.0
 		var resource: ResourceDefinition = _session.data.resources[resource_id]
-		parts.append("+%s %s/min" % [
+		output_parts.append("+%s %s/min" % [
 			_format_number(amount),
 			resource.display_name.to_lower(),
 		])
 	if definition.housing_capacity_per_level > 0:
-		parts.append("+%d housing capacity" % definition.housing_capacity_per_level)
-	if parts.is_empty():
+		output_parts.append("+%d housing capacity" % definition.housing_capacity_per_level)
+	var input_parts: Array[String] = []
+	for resource_id in definition.inputs:
+		var amount := float(definition.inputs[resource_id]) * 60.0
+		var resource: ResourceDefinition = _session.data.resources[resource_id]
+		input_parts.append("%s %s/min" % [
+			_format_number(amount),
+			resource.display_name.to_lower(),
+		])
+	var result := ""
+	if not output_parts.is_empty():
+		result = "Each level: %s" % ", ".join(output_parts)
+	if not input_parts.is_empty():
+		var input_text := "Uses %s" % ", ".join(input_parts)
+		result = input_text if result.is_empty() else "%s · %s" % [result, input_text]
+	if result.is_empty():
 		return "No effect yet."
-	var result := "Each level: %s" % ", ".join(parts)
 	if definition.worker_capacity_per_level > 0:
 		result += " (%d worker%s)" % [
 			definition.worker_capacity_per_level,
@@ -658,17 +717,12 @@ func _describe_effect(definition: BuildingDefinition) -> String:
 
 func _describe_contribution(
 	definition: BuildingDefinition,
-	level: int,
-	assigned: int
+	_level: int,
+	output_rates: Dictionary
 ) -> String:
-	var capacity := definition.worker_capacity_per_level * level
-	var staffing := 1.0
-	if capacity > 0:
-		staffing = clampf(float(assigned) / float(capacity), 0.0, 1.0)
 	var parts: Array[String] = []
 	for resource_id in definition.outputs:
-		var amount := float(definition.outputs[resource_id]) * 60.0 \
-			* float(level) * staffing
+		var amount := float(output_rates.get(resource_id, 0.0)) * 60.0
 		if amount > 0.05:
 			var resource: ResourceDefinition = _session.data.resources[resource_id]
 			parts.append("+%s %s/min" % [
@@ -676,10 +730,12 @@ func _describe_contribution(
 				resource.display_name.to_lower(),
 			])
 	if definition.housing_capacity_per_level > 0:
-		parts.append("+%d housing" % (definition.housing_capacity_per_level * level))
+		parts.append("+%d housing" % (
+			definition.housing_capacity_per_level * _level
+		))
 	if parts.is_empty():
 		if not definition.outputs.is_empty():
-			return "unstaffed"
+			return "no output"
 		return "no effect"
 	return ", ".join(parts)
 

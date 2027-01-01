@@ -7,8 +7,10 @@ var description: String = ""
 var base_cost: Dictionary = {}
 var cost_growth: float = 1.0
 var worker_capacity_per_level: int = 0
+var inputs: Dictionary = {}
 var outputs: Dictionary = {}
 var housing_capacity_per_level: int = 0
+var storage_capacity_per_level: Dictionary = {}
 
 
 static func from_dict(raw: Variant) -> BuildingDefinition:
@@ -57,6 +59,19 @@ static func from_dict(raw: Variant) -> BuildingDefinition:
 		return null
 	definition.worker_capacity_per_level = int(worker_capacity_number)
 
+	var inputs_value: Variant = data.get("inputs", {})
+	if not inputs_value is Dictionary:
+		return null
+	for resource_id in inputs_value:
+		if not resource_id is String:
+			return null
+		var amount: Variant = inputs_value[resource_id]
+		if not (amount is int or amount is float):
+			return null
+		if float(amount) < 0.0 or not is_finite(float(amount)):
+			return null
+		definition.inputs[resource_id] = float(amount)
+
 	var outputs_value: Variant = data.get("outputs", {})
 	if not outputs_value is Dictionary:
 		return null
@@ -69,6 +84,19 @@ static func from_dict(raw: Variant) -> BuildingDefinition:
 		if float(amount) < 0.0 or not is_finite(float(amount)):
 			return null
 		definition.outputs[resource_id] = float(amount)
+
+	var storage_value: Variant = data.get("storage_capacity_per_level", {})
+	if not storage_value is Dictionary:
+		return null
+	for resource_id in storage_value:
+		if not resource_id is String:
+			return null
+		var amount: Variant = storage_value[resource_id]
+		if not (amount is int or amount is float):
+			return null
+		if float(amount) < 0.0 or not is_finite(float(amount)):
+			return null
+		definition.storage_capacity_per_level[resource_id] = float(amount)
 
 	var housing_value: Variant = data.get("housing_capacity_per_level", 0)
 	if not (housing_value is int or housing_value is float):

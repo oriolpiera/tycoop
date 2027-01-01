@@ -90,6 +90,8 @@ Later, population may gain skill categories, education, age structure and more d
 
 **M3 implementation note:** derived wellbeing combines food security and housing access with transparent factors, levels and actionable warnings; ordinary shortages are recoverable and do not cause deaths. See D-017 to D-019 and `docs/PLAN_M3.md`.
 
+**M5 implementation note:** Workshop converts wood, stone and energy into tools and construction materials; resource storage caps and Storehouse expansion limit stocks; per-building bottleneck statuses explain missing inputs, low inputs, unstaffed buildings and full storage in the UI. See D-023 to D-026 and `docs/PLAN_M5.md`.
+
 ## 7. Events and decisions
 Events introduce dilemmas and variety:
 - A neighbouring settlement requests help.

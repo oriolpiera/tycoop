@@ -2,9 +2,10 @@ class_name SaveManager
 extends RefCounted
 
 const DEFAULT_PATH := "user://savegame.json"
-const SCHEMA_VERSION := 3
+const SCHEMA_VERSION := 4
 const BACKUP_SUFFIX := ".bak"
 const TEMP_SUFFIX := ".tmp"
+const LEGACY_RESOURCE_IDS := ["food", "wood", "stone", "energy"]
 
 
 static func serialize(state: GameState, data: GameData) -> Dictionary:
@@ -48,25 +49,42 @@ static func deserialize(payload: Variant, data: GameData) -> GameState:
 	if version == 1:
 		return _migrate_v1(raw, data)
 	if version == 2:
-		return _deserialize_state_fields(raw, data)
+		return _deserialize_state_fields(raw, data, true)
+	if version == 3:
+		var legacy_state := _deserialize_state_fields(raw, data, true)
+		if legacy_state == null:
+			return null
+		if not _apply_timestamp(legacy_state, raw):
+			return null
+		return legacy_state
 	if version != SCHEMA_VERSION:
 		return null
 
-	var state := _deserialize_state_fields(raw, data)
+	var state := _deserialize_state_fields(raw, data, false)
 	if state == null:
 		return null
-	var timestamp_value: Variant = raw.get("last_saved_unix_time")
-	if not (timestamp_value is int or timestamp_value is float):
+	if not _apply_timestamp(state, raw):
 		return null
-	var timestamp_number := float(timestamp_value)
-	if timestamp_number < 0.0 or not is_finite(timestamp_number):
-		return null
-	state.last_saved_unix_time = timestamp_number
 	return state
 
 
-static func _deserialize_state_fields(raw: Dictionary, data: GameData) -> GameState:
-	var stocks_value: Variant = _parse_stocks(raw.get("stocks"), data)
+static func _apply_timestamp(state: GameState, raw: Dictionary) -> bool:
+	var timestamp_value: Variant = raw.get("last_saved_unix_time")
+	if not (timestamp_value is int or timestamp_value is float):
+		return false
+	var timestamp_number := float(timestamp_value)
+	if timestamp_number < 0.0 or not is_finite(timestamp_number):
+		return false
+	state.last_saved_unix_time = timestamp_number
+	return true
+
+
+static func _deserialize_state_fields(
+	raw: Dictionary,
+	data: GameData,
+	legacy_resources: bool
+) -> GameState:
+	var stocks_value: Variant = _parse_stocks(raw.get("stocks"), data, legacy_resources)
 	if not stocks_value is Dictionary:
 		return null
 	var buildings_value: Variant = _parse_buildings(raw.get("buildings"), data)
@@ -139,7 +157,7 @@ static func _deserialize_state_fields(raw: Dictionary, data: GameData) -> GameSt
 
 
 static func _migrate_v1(raw: Dictionary, data: GameData) -> GameState:
-	var stocks_value: Variant = _parse_stocks(raw.get("stocks"), data)
+	var stocks_value: Variant = _parse_stocks(raw.get("stocks"), data, true)
 	if not stocks_value is Dictionary:
 		return null
 	var buildings_value: Variant = _parse_buildings(raw.get("buildings"), data)
@@ -176,13 +194,20 @@ static func _migrate_v1(raw: Dictionary, data: GameData) -> GameState:
 	return state
 
 
-static func _parse_stocks(raw_value: Variant, data: GameData) -> Variant:
+static func _parse_stocks(
+	raw_value: Variant,
+	data: GameData,
+	legacy_resources: bool
+) -> Variant:
 	if not raw_value is Dictionary:
 		return null
 	var source: Dictionary = raw_value
 	var stocks: Dictionary = {}
 	for resource_id in data.resource_ids:
 		if not source.has(resource_id):
+			if legacy_resources and not LEGACY_RESOURCE_IDS.has(resource_id):
+				stocks[resource_id] = float(data.starting_stocks.get(resource_id, 0.0))
+				continue
 			return null
 		var value: Variant = source[resource_id]
 		if not (value is int or value is float):

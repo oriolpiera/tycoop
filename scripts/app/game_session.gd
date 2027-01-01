@@ -28,6 +28,22 @@ func get_consumption_rates() -> Dictionary:
 	return EconomySimulator.compute_consumption_rates(data, state)
 
 
+func get_input_rates() -> Dictionary:
+	return EconomySimulator.compute_input_rates(data, state)
+
+
+func get_storage_capacity(resource_id: String) -> float:
+	return EconomySimulator.get_storage_capacity(data, state, resource_id)
+
+
+func get_building_rates(building_id: String) -> Dictionary:
+	return EconomySimulator.get_building_rates(data, state, building_id)
+
+
+func get_building_status(building_id: String) -> Dictionary:
+	return EconomySimulator.get_building_status(data, state, building_id)
+
+
 func get_housing_capacity() -> int:
 	return EconomySimulator.get_housing_capacity(data, state)
 
