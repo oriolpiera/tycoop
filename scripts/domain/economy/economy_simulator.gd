@@ -3,6 +3,7 @@ extends RefCounted
 
 const EPSILON := 0.000001
 const FIXED_STEP := 0.1
+const OFFLINE_STEP := 1.0
 const MAX_STEPS_PER_ADVANCE := 36000
 
 
@@ -361,6 +362,60 @@ static func advance(data: GameData, state: GameState, delta_seconds: float) -> v
 		steps += 1
 	if steps >= MAX_STEPS_PER_ADVANCE:
 		state.simulation_remainder = 0.0
+
+
+static func apply_offline_progress(
+	data: GameData,
+	state: GameState,
+	elapsed_seconds: float
+) -> Dictionary:
+	if not is_finite(elapsed_seconds):
+		elapsed_seconds = 0.0
+	var cap_seconds := data.offline_cap_seconds
+	var before_population := state.population
+	var before_stocks: Dictionary = {}
+	for resource_id in data.resource_ids:
+		before_stocks[resource_id] = state.get_stock(resource_id)
+
+	var summary: Dictionary = {
+		"applied": false,
+		"raw_elapsed_seconds": elapsed_seconds,
+		"applied_seconds": 0.0,
+		"cap_seconds": cap_seconds,
+		"capped": false,
+		"clock_moved_backwards": elapsed_seconds < 0.0,
+		"population_before": before_population,
+		"population_after": before_population,
+		"population_gained": 0,
+		"resource_changes": {},
+	}
+	if elapsed_seconds <= 0.0:
+		var no_changes: Dictionary = {}
+		for resource_id in data.resource_ids:
+			no_changes[resource_id] = 0.0
+		summary["resource_changes"] = no_changes
+		return summary
+
+	var applied_seconds := minf(elapsed_seconds, cap_seconds)
+	var remaining := applied_seconds
+	var coarse_steps := int(floor(remaining / OFFLINE_STEP + EPSILON))
+	for index in range(coarse_steps):
+		_step(data, state, OFFLINE_STEP)
+	remaining -= float(coarse_steps) * OFFLINE_STEP
+	if remaining > EPSILON:
+		advance(data, state, remaining)
+
+	var changes: Dictionary = {}
+	for resource_id in data.resource_ids:
+		changes[resource_id] = state.get_stock(resource_id) \
+			- float(before_stocks.get(resource_id, 0.0))
+	summary["applied"] = applied_seconds > 0.0
+	summary["applied_seconds"] = applied_seconds
+	summary["capped"] = elapsed_seconds > cap_seconds
+	summary["population_after"] = state.population
+	summary["population_gained"] = state.population - before_population
+	summary["resource_changes"] = changes
+	return summary
 
 
 static func _step(data: GameData, state: GameState, delta_seconds: float) -> void:

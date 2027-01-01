@@ -129,6 +129,8 @@ When the app resumes:
 
 Offline progression must not silently create impossible resource states. The simulation design must decide whether consumption and production are applied continuously or using a bounded step simulation.
 
+**M4 implementation note:** elapsed time since `last_saved_unix_time` is capped (default 8h, data-driven) and applied once using deterministic 1.0s coarse steps plus 0.1s remainder; a welcome-back summary lists duration/cap, resource changes and population growth. Clock rollback and non-finite/negative time apply nothing; save schema v3 keeps a `.bak` backup and migrates older saves safely. See D-020 to D-022 and `docs/PLAN_M4.md`.
+
 ## 10. Retention without manipulation
 Use:
 - Clear medium-term goals.

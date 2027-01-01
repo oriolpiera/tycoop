@@ -1,5 +1,8 @@
 {
-  "version": 3,
+  "version": 4,
+  "offline_progression": {
+    "cap_seconds": 28800.0
+  },
   "wellbeing": {
     "food_weight": 0.5,
     "housing_weight": 0.5,

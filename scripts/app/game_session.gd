@@ -3,6 +3,7 @@ extends RefCounted
 
 var data: GameData
 var state: GameState
+var last_offline_summary: Dictionary = {}
 
 
 func _init(game_data: GameData) -> void:
@@ -164,16 +165,47 @@ func unassign_worker(building_id: String) -> Dictionary:
 	}
 
 
-func save_to_file(path: String = SaveManager.DEFAULT_PATH) -> bool:
-	return SaveManager.save_to_file(path, state, data)
+func save_to_file(
+	path: String = SaveManager.DEFAULT_PATH,
+	now_unix: float = -1.0
+) -> bool:
+	return SaveManager.save_to_file(path, state, data, now_unix)
 
 
-func load_from_file(path: String = SaveManager.DEFAULT_PATH) -> bool:
+func load_from_file(
+	path: String = SaveManager.DEFAULT_PATH,
+	now_unix: float = -1.0
+) -> bool:
+	var now := _resolve_now(now_unix)
 	var loaded_state: GameState = SaveManager.load_from_file(path, data)
 	if loaded_state == null:
+		last_offline_summary = {}
 		return false
 	state = loaded_state
+	last_offline_summary = {}
+	if state.last_saved_unix_time > 0.0:
+		var elapsed := now - state.last_saved_unix_time
+		last_offline_summary = EconomySimulator.apply_offline_progress(data, state, elapsed)
+	state.last_saved_unix_time = now
+	save_to_file(path, now)
 	return true
+
+
+func apply_offline_progress(now_unix: float = -1.0) -> Dictionary:
+	var now := _resolve_now(now_unix)
+	var elapsed := 0.0
+	if state.last_saved_unix_time > 0.0:
+		elapsed = now - state.last_saved_unix_time
+	var summary := EconomySimulator.apply_offline_progress(data, state, elapsed)
+	state.last_saved_unix_time = now
+	last_offline_summary = summary
+	return summary
+
+
+func _resolve_now(now_unix: float) -> float:
+	if now_unix >= 0.0:
+		return now_unix
+	return TimeService.now_unix()
 
 
 func _try_change_level(

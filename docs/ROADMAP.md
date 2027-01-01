@@ -96,6 +96,8 @@ Acceptance:
 - Invalid or older saves are handled safely.
 - Tests cover time edge cases.
 
+**Implementation note (M4 delivered):** save schema v3 with `last_saved_unix_time`, v1/v2 migration, backup `.bak` recovery, timestamp-based offline progression capped by data (default 8h), 1.0s deterministic offline steps, return summary with resource/population changes, clock rollback handling, pause/resume saving and welcome-back UI panel. See D-020 to D-022 and `docs/PLAN_M4.md`.
+
 ## M5 — Production chains and tools
 **Goal:** introduce interdependent production.
 
