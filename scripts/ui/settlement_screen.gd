@@ -232,30 +232,8 @@ func _build_ui() -> void:
 
 	_settlement_view = VBoxContainer.new()
 	_settlement_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_settlement_view.add_theme_constant_override("separation", 14)
+	_settlement_view.add_child(_build_scrollable_settlement_content())
 	layout.add_child(_settlement_view)
-
-	_tutorial_panel = _build_tutorial_panel()
-	_settlement_view.add_child(_tutorial_panel)
-	_settlement_view.add_child(_build_people_panel())
-	_settlement_view.add_child(_build_wellbeing_panel())
-	_settlement_view.add_child(_build_services_panel())
-	_settlement_view.add_child(_build_ecology_panel())
-	_settlement_view.add_child(_build_resources_panel())
-	_settlement_view.add_child(_make_label("Buildings", 30, COLOR_TEXT))
-
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_settlement_view.add_child(scroll)
-
-	var buildings_list := VBoxContainer.new()
-	buildings_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	buildings_list.add_theme_constant_override("separation", 16)
-	scroll.add_child(buildings_list)
-
-	for building_id in _session.data.building_ids:
-		buildings_list.add_child(_build_building_card(building_id))
 
 	_assembly_view = VBoxContainer.new()
 	_assembly_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1367,6 +1345,32 @@ func _refresh_federation_ui() -> void:
 				button.disabled = true
 
 
+func _build_scrollable_settlement_content() -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 14)
+	scroll.add_child(content)
+	_tutorial_panel = _build_tutorial_panel()
+	content.add_child(_tutorial_panel)
+	content.add_child(_build_people_panel())
+	content.add_child(_build_wellbeing_panel())
+	content.add_child(_build_services_panel())
+	content.add_child(_build_ecology_panel())
+	content.add_child(_build_resources_panel())
+	content.add_child(_make_label("Buildings", 30, COLOR_TEXT))
+	var buildings_list := VBoxContainer.new()
+	buildings_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	buildings_list.add_theme_constant_override("separation", 16)
+	content.add_child(buildings_list)
+	for building_id in _session.data.building_ids:
+		buildings_list.add_child(_build_building_card(building_id))
+	return scroll
+
+
 func _build_tutorial_panel() -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override(
@@ -1477,9 +1481,13 @@ func _refresh_settings_ui() -> void:
 	_tutorial_button.text = "Show" if _settings.tutorial_enabled else "Hidden"
 
 
-func _save_settings() -> void:
-	if _settings != null:
-		_settings.save_to_file(settings_path)
+func _save_settings() -> bool:
+	if _settings == null:
+		return false
+	var saved := _settings.save_to_file(settings_path)
+	if not saved:
+		_show_message("Could not save settings. Recent changes may be lost.", COLOR_WARNING)
+	return saved
 
 
 func _on_ui_scale_pressed() -> void:

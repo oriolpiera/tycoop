@@ -66,6 +66,12 @@ func test_settings_and_tutorial_ui_progress_and_persistence() -> void:
 	assert_true(joined.contains("[x] Build Forestry or Quarry"),
 		"tutorial step checked after building forestry")
 
+	var settlement_view = screen.get("_settlement_view")
+	assert_true(settlement_view.get_child(0) is ScrollContainer,
+		"settlement content lives in a shared scroll area")
+	var outer_scroll = settlement_view.get_child(0)
+	assert_true(outer_scroll.is_ancestor_of(screen.get("_tutorial_panel")),
+		"tutorial and panels share the scroll area")
 	screen.call("_on_ui_scale_pressed")
 	screen.call("_on_sound_pressed")
 	screen.call("_on_haptics_pressed")
@@ -92,5 +98,24 @@ func test_settings_and_tutorial_ui_progress_and_persistence() -> void:
 	joined = "\n".join(labels.map(func(label: Node) -> String: return (label as Label).text))
 	assert_true(joined.contains("Getting started — all complete!"),
 		"all onboarding steps complete")
+	screen.free()
+	_cleanup()
+
+
+func test_failed_settings_save_shows_warning_and_android_vibrate_permission() -> void:
+	_cleanup()
+	var scene: PackedScene = load("res://scenes/settlement/settlement_screen.tscn")
+	var screen: Control = scene.instantiate()
+	screen.set("save_path", TEST_SAVE_PATH)
+	screen.set("settings_path", "user://missing_polish_settings_dir/settings.cfg")
+	screen.call("_ready")
+	screen.call("_on_sound_pressed")
+	var labels: Array[Node] = screen.find_children("*", "Label", true, false)
+	var joined := "\n".join(labels.map(func(label: Node) -> String: return (label as Label).text))
+	assert_true(joined.contains("Could not save settings"),
+		"failed settings save warns the player")
+	var preset_text := FileAccess.get_file_as_string("res://export_presets.cfg")
+	assert_true(preset_text.contains("permissions/vibrate=true"),
+		"Android export preset requests vibrate permission")
 	screen.free()
 	_cleanup()

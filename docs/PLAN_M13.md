@@ -13,7 +13,7 @@
 - Automated tests for SettingsStore round trip/persistence, tutorial progress and settings UI toggles.
 
 ## Verification
-- `godot --headless --path . -s res://tests/run_tests.gd` → 108 tests, 0 failures.
+- `godot --headless --path . -s res://tests/run_tests.gd` → 109 tests, 0 failures (including shared settlement scroll, failed-settings warning and vibrate-permission checks).
 - `godot --headless --path . --quit-after 2` → main scene loads and exits 0.
 - Settings/tutorial test verifies toggles persist and checklist steps check/complete.
 
