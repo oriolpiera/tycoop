@@ -34,6 +34,8 @@ Technology tree, research progress and unlocked capabilities.
 ### Assembly
 Current proposals, decisions, policy settings and community priorities.
 
+**M6 implementation note:** Assembly view (reachable via Settlement/Assembly tabs) shows participation/coordination indicators, active effects, policy settings with trade-offs, one-time proposals and triggered events. Assembly hall unlocks decisions; decisions modify production, food use, storage and indicators; choices are saved in schema v5. See D-027 to D-030 and `docs/PLAN_M6.md`.
+
 The first vertical slice may combine these into fewer screens, but navigation should not prevent later separation.
 
 ## 4. Initial MVP content

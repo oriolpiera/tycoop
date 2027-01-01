@@ -8,6 +8,9 @@ var assignments: Dictionary = {}
 var growth_progress: float = 0.0
 var simulation_remainder: float = 0.0
 var last_saved_unix_time: float = -1.0
+var policies: Dictionary = {}
+var proposals: Dictionary = {}
+var events: Dictionary = {}
 
 
 static func create_initial(data: GameData) -> GameState:

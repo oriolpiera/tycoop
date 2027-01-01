@@ -174,3 +174,5 @@ Create unit tests for:
 - Deterministic simulation results.
 
 **M5 implementation note:** building definitions carry data-driven `inputs` and `outputs`; production scales proportionally with staffing, global input availability and output storage headroom. Resources have `storage_capacity` (food/wood/stone 300, energy 200, tools/construction materials 100); Storehouse adds per-level capacity. Workshop (1 worker/level) turns wood+stone+energy into tools+construction materials. Stocks clamp to capacity; output-full and input-missing bottlenecks are explained via building status reports. See D-023 to D-026 and `docs/PLAN_M5.md`.
+
+**M6 implementation note:** governance policies, proposals and events apply data-driven modifiers to simulation: multiplicative production/food-consumption/storage modifiers and additive participation/coordination bonuses. Assembly hall gates decisions and raises participation/coordination indicators. See D-027 to D-030 and `docs/PLAN_M6.md`.

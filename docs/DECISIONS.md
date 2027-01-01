@@ -2,6 +2,30 @@
 
 Record consequential decisions here. Newest entries go first.
 
+## D-030 — Separate governance content and Assembly hall
+**Status:** Accepted  
+**Decision:** Store policies, proposals, events and indicator configuration in `data/governance.json` loaded alongside `data/economy.json`; add Assembly hall building to economy data (version 6) as the requirement for assembly decisions and source of indicator gains.  
+**Context:** M6 introduces governance content that is large enough to separate from economy balance data.  
+**Consequences:** Governance content is data-driven and validated against economy resource/building IDs; future approaches/events can extend governance data without code changes.
+
+## D-029 — Governance state persistence in save schema v5
+**Status:** Accepted  
+**Decision:** Save schema v5 stores active policy options, resolved proposal choices and resolved event choices with validation against loaded governance definitions. v1–v4 saves migrate with empty governance state (defaults apply); unknown IDs are ignored, invalid choices rejected.  
+**Context:** M6 decisions persist across sessions and random/invalid IDs must be handled defensively.  
+**Consequences:** Existing saves remain loadable; invalid governance state is rejected safely with backup recovery.
+
+## D-028 — Policy/proposal/event modifier model
+**Status:** Accepted  
+**Decision:** Aggregate active modifiers from policy options choices and resolved proposal/event choices: production, food-consumption and storage multipliers multiply; participation/coordination bonuses add. Modifiers feed EconomySimulator production/consumption/storage and governance indicators; effects are summarized in UI.  
+**Context:** M6 requires decisions to change documented simulation values, not be cosmetic.  
+**Consequences:** Every choice has transparent trade-offs (e.g., rotating duties -5% production +15% participation; specialized roles +8% production -10% participation); options remain composable.
+
+## D-027 — Assembly view, policies, proposals and first events
+**Status:** Accepted  
+**Decision:** Provide an Assembly view reachable from settlement navigation with indicators, active effects, policy selectors, one-time proposals and triggered first events. Proposals/events support costs, costs affordability checks, effects and permanent modifiers; assembly hall level gates decisions; events trigger once from data conditions.  
+**Context:** M6 requires assembly screen, proposals/choices, policy settings, participation/coordination indicators and first events.  
+**Consequences:** UI exposes locked/active/need-resources/resolved states; decisions persist and update simulation immediately; event farming is avoided by one-time resolution.
+
 ## D-026 — Resource storage caps and Storehouse
 **Status:** Accepted  
 **Decision:** Every resource definition has `storage_capacity`; buildings can add per-level capacity via `storage_capacity_per_level`; stocks clamp at capacity. Output storage limits scale/stop producing buildings without consuming inputs; a Storehouse building (costs wood, stone, tools, construction materials) expands capacity for all resources.  

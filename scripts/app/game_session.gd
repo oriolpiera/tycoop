@@ -44,6 +44,145 @@ func get_building_status(building_id: String) -> Dictionary:
 	return EconomySimulator.get_building_status(data, state, building_id)
 
 
+func get_active_modifiers() -> Dictionary:
+	return GovernanceSimulator.get_active_modifiers(data, state)
+
+
+func get_governance_report() -> Dictionary:
+	var report := GovernanceSimulator.compute_indicators(data, state)
+	report["modifiers"] = GovernanceSimulator.get_active_modifiers(data, state)
+	report["pending_event_ids"] = GovernanceSimulator.get_pending_event_ids(data, state)
+	return report
+
+
+func get_policy_option(policy_id: String) -> String:
+	return GovernanceSimulator.get_active_policy_option(data, state, policy_id)
+
+
+func get_pending_event_ids() -> Array[String]:
+	return GovernanceSimulator.get_pending_event_ids(data, state)
+
+
+func set_policy_option(policy_id: String, option_id: String) -> Dictionary:
+	if data.governance == null:
+		return _failure("No governance data available.")
+	var policy := data.governance.get_policy(policy_id)
+	if policy.is_empty():
+		return _failure("Unknown policy.")
+	var options: Dictionary = policy.get("options", {})
+	var option: Dictionary = options.get(option_id, {})
+	if option.is_empty():
+		return _failure("Unknown policy option.")
+	var required_level := int(policy.get("required_hall_level", 0))
+	if GovernanceSimulator.get_hall_level(data, state) < required_level:
+		return _failure("Build %s first." % _assembly_building_name())
+	if get_policy_option(policy_id) == option_id:
+		return _failure("%s is already active." % str(option.get("display_name", option_id)))
+	state.policies[policy_id] = option_id
+	var message := "Policy set: %s — %s." % [
+		str(policy.get("display_name", policy_id)),
+		str(option.get("display_name", option_id)),
+	]
+	var over_capacity: Array[String] = []
+	for resource_id in data.resource_ids:
+		var capacity := EconomySimulator.get_storage_capacity(data, state, resource_id)
+		if state.get_stock(resource_id) > capacity + EconomySimulator.EPSILON:
+			var resource: ResourceDefinition = data.resources[resource_id]
+			over_capacity.append(resource.display_name.to_lower())
+	if not over_capacity.is_empty():
+		message += " Existing stock above the new storage limit is preserved until used: %s." \
+			% ", ".join(over_capacity)
+	return {
+		"ok": true,
+		"message": message,
+		"missing": {},
+	}
+
+
+func resolve_proposal(proposal_id: String, choice_id: String) -> Dictionary:
+	if data.governance == null:
+		return _failure("No governance data available.")
+	var proposal := data.governance.get_proposal(proposal_id)
+	if proposal.is_empty():
+		return _failure("Unknown proposal.")
+	if state.proposals.has(proposal_id):
+		return _failure("This proposal has already been resolved.")
+	var required_level := int(proposal.get("required_hall_level", 0))
+	if GovernanceSimulator.get_hall_level(data, state) < required_level:
+		return _failure("Build %s first." % _assembly_building_name())
+	var choices: Dictionary = proposal.get("choices", {})
+	var choice: Dictionary = choices.get(choice_id, {})
+	if choice.is_empty():
+		return _failure("Unknown proposal choice.")
+	var applied := _apply_choice_costs_and_effects(choice)
+	if not bool(applied.get("ok", false)):
+		return applied
+	state.proposals[proposal_id] = choice_id
+	return {
+		"ok": true,
+		"message": "%s: %s." % [
+			str(proposal.get("title", proposal_id)),
+			str(choice.get("label", choice_id)),
+		],
+		"missing": {},
+	}
+
+
+func resolve_event(event_id: String, choice_id: String) -> Dictionary:
+	if data.governance == null:
+		return _failure("No governance data available.")
+	var event := data.governance.get_event(event_id)
+	if event.is_empty():
+		return _failure("Unknown event.")
+	if state.events.has(event_id):
+		return _failure("This event has already been resolved.")
+	if not GovernanceSimulator.is_event_triggered(data, state, event_id):
+		return _failure("This event is not available.")
+	var choices: Dictionary = event.get("choices", {})
+	var choice: Dictionary = choices.get(choice_id, {})
+	if choice.is_empty():
+		return _failure("Unknown event choice.")
+	var applied := _apply_choice_costs_and_effects(choice)
+	if not bool(applied.get("ok", false)):
+		return applied
+	state.events[event_id] = choice_id
+	return {
+		"ok": true,
+		"message": "%s: %s." % [
+			str(event.get("title", event_id)),
+			str(choice.get("label", choice_id)),
+		],
+		"missing": {},
+	}
+
+
+func _apply_choice_costs_and_effects(choice: Dictionary) -> Dictionary:
+	var costs: Dictionary = choice.get("costs", {})
+	var missing := EconomySimulator.get_missing(state, costs)
+	if not missing.is_empty():
+		return {
+			"ok": false,
+			"message": _missing_message(missing),
+			"missing": missing,
+		}
+	EconomySimulator.deduct_cost(state, costs)
+	var effects: Dictionary = choice.get("effects", {})
+	for resource_id in effects:
+		var amount := state.get_stock(str(resource_id)) + float(effects[resource_id])
+		var capacity := EconomySimulator.get_storage_capacity(data, state, str(resource_id))
+		state.stocks[str(resource_id)] = clampf(amount, 0.0, capacity)
+	return {"ok": true, "message": "", "missing": {}}
+
+
+func _assembly_building_name() -> String:
+	if data.governance == null:
+		return "Assembly hall"
+	var definition: BuildingDefinition = data.buildings.get(data.governance.assembly_building_id)
+	if definition == null:
+		return "Assembly hall"
+	return definition.display_name
+
+
 func get_housing_capacity() -> int:
 	return EconomySimulator.get_housing_capacity(data, state)
 

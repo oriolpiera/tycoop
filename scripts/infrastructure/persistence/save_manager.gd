@@ -2,7 +2,7 @@ class_name SaveManager
 extends RefCounted
 
 const DEFAULT_PATH := "user://savegame.json"
-const SCHEMA_VERSION := 4
+const SCHEMA_VERSION := 5
 const BACKUP_SUFFIX := ".bak"
 const TEMP_SUFFIX := ".tmp"
 const LEGACY_RESOURCE_IDS := ["food", "wood", "stone", "energy"]
@@ -31,6 +31,9 @@ static func serialize(state: GameState, data: GameData) -> Dictionary:
 		"assignments": assignments,
 		"growth_progress": state.growth_progress,
 		"simulation_remainder": state.simulation_remainder,
+		"policies": state.policies.duplicate(),
+		"proposals": state.proposals.duplicate(),
+		"events": state.events.duplicate(),
 	}
 
 
@@ -57,6 +60,13 @@ static func deserialize(payload: Variant, data: GameData) -> GameState:
 		if not _apply_timestamp(legacy_state, raw):
 			return null
 		return legacy_state
+	if version == 4:
+		var v4_state := _deserialize_state_fields(raw, data, false)
+		if v4_state == null:
+			return null
+		if not _apply_timestamp(v4_state, raw):
+			return null
+		return v4_state
 	if version != SCHEMA_VERSION:
 		return null
 
@@ -65,7 +75,70 @@ static func deserialize(payload: Variant, data: GameData) -> GameState:
 		return null
 	if not _apply_timestamp(state, raw):
 		return null
+	if not _apply_governance_state(raw, state, data):
+		return null
 	return state
+
+
+static func _apply_governance_state(
+	raw: Dictionary,
+	state: GameState,
+	data: GameData
+) -> bool:
+	var governance := data.governance
+	if governance == null:
+		return true
+	var policies_value: Variant = raw.get("policies", {})
+	if not policies_value is Dictionary:
+		return false
+	var policies_raw: Dictionary = policies_value
+	for policy_id in policies_raw:
+		if not policy_id is String:
+			continue
+		if not governance.policies.has(policy_id):
+			continue
+		var option_id: Variant = policies_raw[policy_id]
+		if not option_id is String:
+			return false
+		var options: Dictionary = governance.policies[policy_id].get("options", {})
+		if not options.has(option_id):
+			return false
+		state.policies[policy_id] = option_id
+
+	var proposals_value: Variant = raw.get("proposals", {})
+	if not proposals_value is Dictionary:
+		return false
+	var proposals_raw: Dictionary = proposals_value
+	for proposal_id in proposals_raw:
+		if not proposal_id is String:
+			continue
+		if not governance.proposals.has(proposal_id):
+			continue
+		var choice_id: Variant = proposals_raw[proposal_id]
+		if not choice_id is String:
+			return false
+		var choices: Dictionary = governance.proposals[proposal_id].get("choices", {})
+		if not choices.has(choice_id):
+			return false
+		state.proposals[proposal_id] = choice_id
+
+	var events_value: Variant = raw.get("events", {})
+	if not events_value is Dictionary:
+		return false
+	var events_raw: Dictionary = events_value
+	for event_id in events_raw:
+		if not event_id is String:
+			continue
+		if not governance.events.has(event_id):
+			continue
+		var event_choice_id: Variant = events_raw[event_id]
+		if not event_choice_id is String:
+			return false
+		var event_choices: Dictionary = governance.events[event_id].get("choices", {})
+		if not event_choices.has(event_choice_id):
+			return false
+		state.events[event_id] = event_choice_id
+	return true
 
 
 static func _apply_timestamp(state: GameState, raw: Dictionary) -> bool:

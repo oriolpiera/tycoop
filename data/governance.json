@@ -1,0 +1,255 @@
+{
+  "version": 1,
+  "indicators": {
+    "assembly_building_id": "assembly_hall",
+    "participation_base": 0.10,
+    "participation_per_hall_level": 0.30,
+    "coordination_base": 0.10,
+    "coordination_per_hall_level": 0.35,
+    "coordination_population_free": 10.0,
+    "coordination_population_penalty_per_person": 0.01
+  },
+  "policies": [
+    {
+      "id": "work_organization",
+      "display_name": "Work organization",
+      "description": "How shared work is organized across the community.",
+      "required_hall_level": 1,
+      "default_option": "shared_tasks",
+      "options": [
+        {
+          "id": "shared_tasks",
+          "display_name": "Shared tasks",
+          "description": "No formal rotation or specialization.",
+          "effects_summary": "No modifiers.",
+          "modifiers": {}
+        },
+        {
+          "id": "rotating_duties",
+          "display_name": "Rotating duties",
+          "description": "Everyone takes turns across tasks.",
+          "effects_summary": "Production -5%, Participation +15%",
+          "modifiers": {
+            "production_multiplier": 0.95,
+            "participation_bonus": 0.15
+          }
+        },
+        {
+          "id": "specialized_roles",
+          "display_name": "Specialized roles",
+          "description": "Focus on skilled roles for efficiency.",
+          "effects_summary": "Production +8%, Participation -10%",
+          "modifiers": {
+            "production_multiplier": 1.08,
+            "participation_bonus": -0.10
+          }
+        }
+      ]
+    },
+    {
+      "id": "food_policy",
+      "display_name": "Food sharing",
+      "description": "How the community shares and stores food.",
+      "required_hall_level": 1,
+      "default_option": "equal_share",
+      "options": [
+        {
+          "id": "equal_share",
+          "display_name": "Equal share",
+          "description": "Everyone receives an equal share.",
+          "effects_summary": "No modifiers.",
+          "modifiers": {}
+        },
+        {
+          "id": "needs_first",
+          "display_name": "Needs first",
+          "description": "Prioritize food where need is greatest.",
+          "effects_summary": "Food use -10%, Coordination -5%",
+          "modifiers": {
+            "food_consumption_multiplier": 0.90,
+            "coordination_bonus": -0.05
+          }
+        },
+        {
+          "id": "reserve_priority",
+          "display_name": "Reserve priority",
+          "description": "Keep larger shared reserves.",
+          "effects_summary": "Storage +10%, Participation -5%",
+          "modifiers": {
+            "storage_multiplier": 1.10,
+            "participation_bonus": -0.05
+          }
+        }
+      ]
+    }
+  ],
+  "proposals": [
+    {
+      "id": "workshop_charter",
+      "title": "Workshop charter",
+      "description": "Decide how the community workshop is governed.",
+      "required_hall_level": 1,
+      "choices": [
+        {
+          "id": "worker_management",
+          "label": "Worker management",
+          "description": "Workshop workers direct their own work.",
+          "effects_summary": "Production +5%, Participation +5%",
+          "costs": {},
+          "modifiers": {
+            "production_multiplier": 1.05,
+            "participation_bonus": 0.05
+          }
+        },
+        {
+          "id": "community_planning",
+          "label": "Community planning",
+          "description": "The assembly coordinates workshop priorities.",
+          "effects_summary": "Storage +5%, Coordination +10%",
+          "costs": {},
+          "modifiers": {
+            "storage_multiplier": 1.05,
+            "coordination_bonus": 0.10
+          }
+        },
+        {
+          "id": "shared_rotation",
+          "label": "Shared rotation",
+          "description": "Everyone rotates through workshop duties.",
+          "effects_summary": "Production -2%, Participation +15%",
+          "costs": {},
+          "modifiers": {
+            "production_multiplier": 0.98,
+            "participation_bonus": 0.15
+          }
+        }
+      ]
+    },
+    {
+      "id": "neighbour_solidarity",
+      "title": "Neighbour solidarity",
+      "description": "A nearby settlement asks for start-up support.",
+      "required_hall_level": 1,
+      "choices": [
+        {
+          "id": "send_support",
+          "label": "Send tools and timber",
+          "description": "Share tools and timber to help neighbours.",
+          "effects_summary": "Participation +10%, Coordination +5%",
+          "costs": {
+            "wood": 20,
+            "tools": 2
+          },
+          "modifiers": {
+            "participation_bonus": 0.10,
+            "coordination_bonus": 0.05
+          }
+        },
+        {
+          "id": "share_knowledge",
+          "label": "Share knowledge only",
+          "description": "Offer advice without sending materials.",
+          "effects_summary": "Coordination +5%",
+          "costs": {},
+          "modifiers": {
+            "coordination_bonus": 0.05
+          }
+        },
+        {
+          "id": "focus_local",
+          "label": "Focus on local needs",
+          "description": "Keep resources for the community.",
+          "effects_summary": "No modifiers.",
+          "costs": {},
+          "modifiers": {}
+        }
+      ]
+    }
+  ],
+  "events": [
+    {
+      "id": "first_harvest",
+      "title": "First shared harvest",
+      "description": "The community celebrates its first harvest and debates how to mark it.",
+      "trigger": {
+        "min_hall_level": 1,
+        "min_population": 4
+      },
+      "choices": [
+        {
+          "id": "hold_festival",
+          "label": "Hold a shared festival",
+          "description": "Celebrate together and strengthen participation.",
+          "effects_summary": "Participation +5%",
+          "costs": {
+            "food": 10
+          },
+          "modifiers": {
+            "participation_bonus": 0.05
+          }
+        },
+        {
+          "id": "store_surplus",
+          "label": "Store the surplus",
+          "description": "Keep the extra food for lean days.",
+          "effects_summary": "Storage +3%",
+          "costs": {},
+          "modifiers": {
+            "storage_multiplier": 1.03
+          }
+        },
+        {
+          "id": "work_as_usual",
+          "label": "Work as usual",
+          "description": "Skip the celebration and keep working.",
+          "effects_summary": "No modifiers.",
+          "costs": {},
+          "modifiers": {}
+        }
+      ]
+    },
+    {
+      "id": "storm_damage",
+      "title": "Storm damages the garden",
+      "description": "A storm damages part of the community garden. How should the community respond?",
+      "trigger": {
+        "min_hall_level": 1,
+        "min_food": 50.0
+      },
+      "choices": [
+        {
+          "id": "repair_together",
+          "label": "Repair together",
+          "description": "Spend timber to restore the garden together.",
+          "effects_summary": "No lasting modifiers.",
+          "costs": {
+            "wood": 15
+          },
+          "modifiers": {}
+        },
+        {
+          "id": "accept_loss",
+          "label": "Accept the harvest loss",
+          "description": "Skip repairs and lose some stored food.",
+          "effects_summary": "Lose 10 food.",
+          "costs": {},
+          "effects": {
+            "food": -10.0
+          },
+          "modifiers": {}
+        },
+        {
+          "id": "ask_neighbours",
+          "label": "Ask neighbours for help",
+          "description": "Request timber from neighbours.",
+          "effects_summary": "Participation +5%, Coordination -5%",
+          "costs": {},
+          "modifiers": {
+            "participation_bonus": 0.05,
+            "coordination_bonus": -0.05
+          }
+        }
+      ]
+    }
+  ]
+}

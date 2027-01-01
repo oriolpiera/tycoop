@@ -100,7 +100,11 @@ Examples:
 
 Policies should interact through defined modifiers and constraints. Avoid stacking arbitrary percentage bonuses.
 
-## 8. Educational content
+## 8. Implementation notes
+
+**M6 (assemblies and basic policies):** Two initial measurable indicators—participation and coordination—are derived from Assembly hall level, population and active decisions. Basic policy settings (work organization, food sharing), one-time proposals (workshop charter, neighbour solidarity) and triggered events (first shared harvest, storm damage) are data-driven in `data/governance.json`; choices have visible trade-offs and modify simulation values. See D-027 to D-030 and `docs/PLAN_M6.md`.
+
+## 9. Educational content
 Optional short explainers can introduce concepts and historical examples. Keep these separate from fictional mechanics and cite sources in the game if factual historical content is included.
 
 Do not require reading political explanations to play.

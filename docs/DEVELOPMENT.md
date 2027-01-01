@@ -17,16 +17,20 @@ res://
   export_presets.cfg                  Android export preset (includes data/*.json)
   data/
     economy.json                      Versioned resources, buildings and starting state
+    governance.json                   Policies, proposals, events and indicators config
   scenes/settlement/
     settlement_screen.tscn            Single settlement screen (main scene)
   scripts/
     app/game_session.gd               Player actions and session facade
     domain/economy/
-      game_data.gd                    JSON loader/validator
+      game_data.gd                    Economy + governance JSON loader/validator
       resource_definition.gd
       building_definition.gd
-      game_state.gd                   Authoritative stocks and building levels
-      economy_simulator.gd            Rates, costs and delta-time advancement
+      game_state.gd                   Authoritative stocks, buildings and governance state
+      economy_simulator.gd            Rates, costs, planning and delta-time advancement
+    domain/governance/
+      governance_data.gd              Governance content parser/validator
+      governance_simulator.gd         Modifiers, indicators and event triggers
     infrastructure/persistence/
       save_manager.gd                 Versioned validated local save/load with .bak recovery
     infrastructure/time/
@@ -59,7 +63,7 @@ Headless smoke check (loads the main scene and quits):
 godot --headless --path . --quit-after 2
 ```
 
-Saves are written to `user://savegame.json` (on Linux typically under `~/.local/share/godot/app_userdata/LA COMUNA/`). The current save schema is version 4; version 1, 2 and 3 saves are migrated on load (new M5 resources default to 0). A valid previous save is rotated to `savegame.json.bak` and used for recovery if the main save is missing or invalid.
+Saves are written to `user://savegame.json` (on Linux typically under `~/.local/share/godot/app_userdata/LA COMUNA/`). The current save schema is version 5; version 1–4 saves are migrated on load (new M5 resources default to 0, governance state defaults empty). A valid previous save is rotated to `savegame.json.bak` and used for recovery if the main save is missing or invalid.
 
 ## Simulation rules (M2)
 
@@ -79,7 +83,14 @@ The test approach is a lightweight project-native GDScript harness stored in `te
 
 ## Economy data
 
-All resource and building definitions, storage capacities, costs, growth factors, inputs, outputs, starting stocks, starting buildings, population rules, wellbeing configuration and offline cap live in `data/economy.json` (`version: 5`). The loader validates IDs, references and numeric ranges. Do not scatter balance values into UI scripts. The Android export preset includes `data/*.json` explicitly.
+All resource and building definitions, storage capacities, costs, growth factors, inputs, outputs, starting stocks, starting buildings, population rules, wellbeing configuration and offline cap live in `data/economy.json` (`version: 6`). Governance content (indicators config, policies, proposals, events) lives in `data/governance.json` (`version: 1`). The loader validates IDs, references and numeric ranges across both files. Do not scatter balance values into UI scripts. The Android export preset includes `data/*.json` explicitly.
+
+## Governance rules (M6)
+
+- Assembly hall (`assembly_hall`) unlocks policies, proposals and events; hall level contributes to participation/coordination indicators.
+- Active modifiers aggregate from selected policy options and resolved proposal/event choices: production/food-consumption/storage multipliers multiply; participation/coordination bonuses add.
+- Indicators: participation = base + hall_level × per_hall + bonuses; coordination = base + hall_level × per_hall − max(0, population − free_population) × per_person_penalty + bonuses, clamped 0–1.
+- Proposals/events resolve once, validate hall level and affordability, deduct costs, apply effects/modifiers and are persisted in save schema v5. Event triggers use deterministic conditions from governance data (no random farming).
 
 ## Production chains and storage (M5)
 
