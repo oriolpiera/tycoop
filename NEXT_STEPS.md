@@ -1,10 +1,10 @@
 # NEXT_STEPS — LA COMUNA
 
 ## Project status
-- Overall status: Milestones M0–M13 delivered in code; release polish underway.
-- Last completed milestone: M13 — Content, polish and release preparation (code delivery).
-- Current implementation status: Runnable Godot 4.8 with Settlement, Assembly, Research, Federation and Settings views, full milestone systems, onboarding checklist, accessibility/feedback settings, 108 passing tests.
-- Current task: Post-M13 release tasks (ComfyUI art integration, GitHub Actions tests/Android release from playtycoon, first release, device verification).
+- Overall status: Milestones M0–M13 delivered; first release `v0.1.0` published; GitHub Actions tests and signed Android release green; 109 tests passing.
+- Last completed milestone: M13 — Content, polish and release preparation + release follow-up (ComfyUI art, CI/release workflows, first release).
+- Current implementation status: Runnable Godot 4.8 with Settlement, Assembly, Research, Federation and Settings views, full milestone systems, onboarding checklist, accessibility/feedback settings, ComfyUI art assets integrated, 109 passing tests.
+- Remaining: real-device Android testing/store review (see `docs/RELEASE.md`).
 
 ## M13 code delivery
 - SettingsStore (`user://settings.cfg`): ui_scale (1.0/1.25), sound_enabled, haptics_enabled, tutorial_enabled; persists locally.
