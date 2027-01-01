@@ -16,6 +16,17 @@ const LEGACY_V4_RESOURCE_IDS := [
 ]
 
 
+static func delete_save_files(path: String = DEFAULT_PATH) -> bool:
+	var ok := true
+	for suffix in ["", BACKUP_SUFFIX, TEMP_SUFFIX]:
+		var target: String = path + str(suffix)
+		if FileAccess.file_exists(target) or DirAccess.dir_exists_absolute(target):
+			var error := DirAccess.remove_absolute(target)
+			if error != OK:
+				ok = false
+	return ok
+
+
 static func serialize(state: GameState, data: GameData) -> Dictionary:
 	var stocks: Dictionary = {}
 	for resource_id in data.resource_ids:

@@ -158,6 +158,10 @@ var _world_placement_hint: Label
 var _world_selected_tile := Vector2i(-1, -1)
 var _placement_building_id := ""
 var _world_context_action := ""
+var _new_game_button: Button
+var _new_game_confirm_row: HBoxContainer
+var _new_game_confirm_button: Button
+var _new_game_cancel_button: Button
 
 
 func _ready() -> void:
@@ -2260,6 +2264,48 @@ func _build_settings_view() -> void:
 	privacy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(privacy)
 
+	var reset_panel := PanelContainer.new()
+	reset_panel.add_theme_stylebox_override(
+		"panel",
+		_make_style(COLOR_PANEL, 20, 16, COLOR_BORDER, 1)
+	)
+	content.add_child(reset_panel)
+	var reset_box := VBoxContainer.new()
+	reset_box.add_theme_constant_override("separation", 10)
+	reset_panel.add_child(reset_box)
+	reset_box.add_child(_make_label("New settlement", 28, COLOR_TEXT))
+	var reset_note := _make_label(
+		"Clearing the device cache does not erase app data. Use this to erase your local save and start a fresh village. Your settings are kept.",
+		21,
+		COLOR_MUTED
+	)
+	reset_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	reset_box.add_child(reset_note)
+	_new_game_button = _make_choice_button("Start a new settlement")
+	_new_game_button.add_theme_font_size_override("font_size", 20)
+	_new_game_button.pressed.connect(_on_new_game_pressed)
+	reset_box.add_child(_new_game_button)
+	_new_game_confirm_row = HBoxContainer.new()
+	_new_game_confirm_row.add_theme_constant_override("separation", 8)
+	_new_game_confirm_row.visible = false
+	reset_box.add_child(_new_game_confirm_row)
+	var confirm_label := _make_label(
+		"This permanently erases your current settlement. Are you sure?",
+		20,
+		COLOR_WARNING
+	)
+	confirm_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	confirm_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_new_game_confirm_row.add_child(confirm_label)
+	_new_game_cancel_button = _make_choice_button("Cancel")
+	_new_game_cancel_button.add_theme_font_size_override("font_size", 18)
+	_new_game_cancel_button.pressed.connect(_on_new_game_cancel)
+	_new_game_confirm_row.add_child(_new_game_cancel_button)
+	_new_game_confirm_button = _make_choice_button("Erase and restart")
+	_new_game_confirm_button.add_theme_font_size_override("font_size", 18)
+	_new_game_confirm_button.pressed.connect(_on_new_game_confirmed)
+	_new_game_confirm_row.add_child(_new_game_confirm_button)
+
 
 func _add_setting_row(box: VBoxContainer, label_text: String, callback: Callable) -> Button:
 	var row := HBoxContainer.new()
@@ -2325,6 +2371,58 @@ func _on_tutorial_pressed() -> void:
 	_save_settings()
 	_refresh_settings_ui()
 	_refresh_tutorial_ui()
+
+
+func _on_new_game_pressed() -> void:
+	if _new_game_confirm_row == null or _session == null:
+		return
+	_new_game_confirm_row.visible = true
+	if _new_game_button != null:
+		_new_game_button.disabled = true
+
+
+func _on_new_game_cancel() -> void:
+	if _new_game_confirm_row == null:
+		return
+	_new_game_confirm_row.visible = false
+	if _new_game_button != null:
+		_new_game_button.disabled = false
+
+
+func _on_new_game_confirmed() -> void:
+	if _session == null:
+		return
+	var removed := SaveManager.delete_save_files(save_path)
+	_session = GameSession.new(_session.data)
+	_session.last_save_failed = false
+	_save_failure_reported = false
+	_known_constructions.clear()
+	_placement_building_id = ""
+	_world_selected_tile = Vector2i(-1, -1)
+	_autosave_elapsed = 0.0
+	if _new_game_confirm_row != null:
+		_new_game_confirm_row.visible = false
+	if _new_game_button != null:
+		_new_game_button.disabled = false
+	if _offline_summary_panel != null:
+		_offline_summary_panel.visible = false
+	if _world != null:
+		_world.set_selected_tile(Vector2i(-1, -1))
+		_world.set_placement_mode("")
+		_world.set_session(_session)
+		_world.reset_camera()
+	_refresh_ui()
+	var saved := _save_game(false)
+	if not saved:
+		# Keep the save-failure warning raised by _save_game() visible.
+		return
+	if removed:
+		_show_message("New settlement started.", COLOR_ACCENT)
+	else:
+		_show_message(
+			"New settlement started, but the old save file could not be removed.",
+			COLOR_WARNING
+		)
 
 
 func _build_audio_feedback() -> void:

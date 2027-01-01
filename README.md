@@ -38,6 +38,7 @@
 - **Active settlement loop:** timed construction/upgrade with countdown rings on the map, and staffed buildings fill up to 2 harvest baskets (progress ring + golden bubble) — tap a marker to collect bonus resources; idle production still continues automatically.
 - **Guided start & clear loop:** resource HUD (stocks, caps, net rates), an 8-goal guided path with claimable rewards, and focused Settlement / Community / Assembly / Research / Federation tabs.
 - **Accessible:** scalable text, sound/haptics toggles, onboarding checklist, local-only privacy (no accounts, ads, analytics or network permission).
+- **Replayable:** Settings → New settlement gives a confirmed in-app reset (erases save, backup and temp file; keeps settings) so you can restart without reinstalling or clearing Android app data.
 
 ---
 
@@ -140,7 +141,7 @@ Manage stocks and rates for **food, wood, stone, energy, tools, construction mat
 ### Tests
 
 ```bash
-# full headless suite (131 tests at current main)
+# full headless suite (134 tests at current main)
 godot --headless --path . -s res://tests/run_tests.gd
 
 # main scene smoke test
