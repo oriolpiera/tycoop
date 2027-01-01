@@ -288,3 +288,53 @@ func test_tap_prioritizes_visible_building_over_ground_tile() -> void:
 	if FileAccess.file_exists(settings_path):
 		DirAccess.remove_absolute(settings_path)
 	_cleanup()
+
+func test_placement_mode_uses_covered_empty_tile_over_foreground_building() -> void:
+	_cleanup()
+	var settings_path := "user://test_lacomuna_world_place_settings.cfg"
+	if FileAccess.file_exists(settings_path):
+		DirAccess.remove_absolute(settings_path)
+	var scene: PackedScene = load("res://scenes/settlement/settlement_screen.tscn")
+	var screen: Control = scene.instantiate()
+	screen.set("save_path", TEST_SAVE_PATH)
+	screen.set("settings_path", settings_path)
+	screen.call("_ready")
+	var session: GameSession = screen.get("_session")
+	var world: SettlementWorld = screen.get("_world")
+	var garden_tile := session.get_building_tile("garden")
+	var target_point := Vector2.ZERO
+	var target_tile := Vector2i(-1, -1)
+	var foreground_id := ""
+	for dx in range(-120, 121, 12):
+		for dy in range(-180, 21, 12):
+			var candidate := world.tile_to_screen(garden_tile) + Vector2(
+				float(dx),
+				float(dy)
+			)
+			var hit_building := world.building_at_screen(candidate)
+			var ground := world.screen_to_tile(candidate)
+			if hit_building == "garden" and ground != garden_tile \
+					and session.is_tile_unlocked(ground.x, ground.y) \
+					and session.get_building_at_tile(ground.x, ground.y).is_empty():
+				target_point = candidate
+				target_tile = ground
+				foreground_id = hit_building
+				break
+		if not foreground_id.is_empty():
+			break
+	assert_true(not foreground_id.is_empty(),
+		"found covered point that hits a foreground building")
+	assert_true(session.get_building_at_tile(target_tile.x, target_tile.y).is_empty(),
+		"covered plot is empty and unlocked")
+	screen.call("_on_world_category_pressed", "production")
+	screen.call("_on_world_build_button_pressed", "forestry")
+	assert_eq(str(screen.get("_placement_building_id")), "forestry")
+	world._emit_tap(target_point)
+	assert_true(session.has_construction("forestry"),
+		"tap in placement mode starts construction")
+	assert_eq(session.get_building_at_tile(target_tile.x, target_tile.y), "forestry",
+		"placement targets the empty ground tile, not the foreground building")
+	screen.free()
+	if FileAccess.file_exists(settings_path):
+		DirAccess.remove_absolute(settings_path)
+	_cleanup()

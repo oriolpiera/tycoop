@@ -774,7 +774,8 @@ func _draw_building(item: Dictionary, font: Font) -> void:
 		draw_texture_rect(texture, Rect2(top_left, Vector2(sprite_w, sprite_h)), false, modulate)
 	else:
 		_draw_fallback_building(building_id, pos, half_w, half_h, level)
-		anchor = Vector2(pos.x, pos.y - 96.0 * z)
+		var fallback_wall_h := (58.0 + 6.0 * float(maxi(0, level - 1))) * z
+		anchor = Vector2(pos.x, pos.y - fallback_wall_h * 1.8 - 12.0 * z)
 	_draw_building_effects(building_id, tile, pos, anchor, construction, font)
 
 
