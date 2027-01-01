@@ -177,6 +177,15 @@ func test_world_save_roundtrip_and_migrations() -> void:
 	bad_plot_coord["unlocked_plots"] = ["0"]
 	assert_true(SaveManager.deserialize(bad_plot_coord, session.data) == null,
 		"malformed plot coordinate rejected")
+	var free_plot_in_paid_list := payload.duplicate(true)
+	free_plot_in_paid_list["unlocked_plots"] = ["0,0", "2,2"]
+	var sanitized := SaveManager.deserialize(free_plot_in_paid_list, session.data)
+	assert_true(sanitized != null, "save with initial plot in paid list still loads")
+	if sanitized != null:
+		assert_true(not sanitized.unlocked_plots.has("2,2"),
+			"initially free plot discarded from paid unlock list")
+		assert_eq(sanitized.unlocked_plots.size(), 1,
+			"paid unlock count not inflated by free plot")
 	_cleanup()
 
 
@@ -226,14 +235,48 @@ func test_world_view_ui_camera_build_bar_and_context() -> void:
 	session.state.stocks["wood"] = 100.0
 	session.state.stocks["stone"] = 100.0
 	screen.call("_refresh_ui")
-	var locked_tile := Vector2i(0, 0)
+	world.reset_camera()
+	var locked_tile := Vector2i(6, 0)
 	world._emit_tap(world.tile_to_screen(locked_tile))
 	assert_true(context_panel.visible)
 	assert_true(str(screen.get("_world_context_title").text).contains("Wild land"))
 	var primary: Button = screen.get("_world_context_primary_button")
 	assert_true(primary.text == "Unlock" and not primary.disabled)
 	primary.emit_signal("pressed")
-	assert_true(session.is_tile_unlocked(0, 0), "unlock action works from world UI")
+	assert_true(session.is_tile_unlocked(6, 0), "unlock action works from world UI")
+	screen.free()
+	if FileAccess.file_exists(settings_path):
+		DirAccess.remove_absolute(settings_path)
+	_cleanup()
+
+func test_tap_prioritizes_visible_building_over_ground_tile() -> void:
+	_cleanup()
+	var settings_path := "user://test_lacomuna_world_tap_settings.cfg"
+	if FileAccess.file_exists(settings_path):
+		DirAccess.remove_absolute(settings_path)
+	var scene: PackedScene = load("res://scenes/settlement/settlement_screen.tscn")
+	var screen: Control = scene.instantiate()
+	screen.set("save_path", TEST_SAVE_PATH)
+	screen.set("settings_path", settings_path)
+	screen.call("_ready")
+	var session: GameSession = screen.get("_session")
+	var world: SettlementWorld = screen.get("_world")
+	screen.call("_on_world_category_pressed", "production")
+	screen.call("_on_world_build_button_pressed", "forestry")
+	screen.call("_on_world_tile_tapped", Vector2i(4, 2))
+	assert_eq(session.get_building_at_tile(4, 2), "forestry")
+	session.state.set_level("energy", 1)
+	session.ensure_world_layout()
+	screen.call("_refresh_ui")
+	var energy_tile := session.get_building_tile("energy")
+	assert_eq(energy_tile, Vector2i(5, 3))
+	# A point above the Energy plot maps to Forestry's ground tile, but hits Energy's body.
+	var tap_pos := world.tile_to_screen(energy_tile) + Vector2(0.0, -60.0)
+	assert_eq(world.screen_to_tile(tap_pos), Vector2i(4, 2),
+		"ground mapping alone would select Forestry")
+	world._emit_tap(tap_pos)
+	assert_eq(screen.get("_world_selected_tile"), energy_tile,
+		"visible building above the tile receives the tap")
 	screen.free()
 	if FileAccess.file_exists(settings_path):
 		DirAccess.remove_absolute(settings_path)

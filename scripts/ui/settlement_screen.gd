@@ -1808,6 +1808,16 @@ func _refresh_hud_ui() -> void:
 				rate_label.add_theme_color_override("font_color", COLOR_MUTED)
 
 
+func _refresh_quick_actions_ui() -> void:
+	if _session == null:
+		return
+	if _meal_button != null:
+		_meal_button.disabled = _session.state.population <= 0 \
+			or _session.state.get_stock("food") < 5.0 - 0.000001
+	if _auto_assign_button != null:
+		_auto_assign_button.disabled = _session.get_unassigned_workers() <= 0
+
+
 func _refresh_world_ui() -> void:
 	if _session == null or _world == null:
 		return
@@ -2938,6 +2948,7 @@ func _refresh_ui() -> void:
 			plus_button.disabled = level <= 0 or assigned >= capacity or unassigned <= 0
 
 	_refresh_hud_ui()
+	_refresh_quick_actions_ui()
 	_refresh_goal_ui()
 	_refresh_world_ui()
 	_refresh_assembly_ui()

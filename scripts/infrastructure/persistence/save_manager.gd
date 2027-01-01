@@ -434,6 +434,10 @@ static func _apply_world_state(
 		var y := int(parts[1])
 		if x < 0 or y < 0 or x >= data.world_grid_size or y >= data.world_grid_size:
 			return false
+		if x >= data.world_initial_min and x <= data.world_initial_max \
+				and y >= data.world_initial_min and y <= data.world_initial_max:
+			# Initially free plots never belong in the paid-unlock list.
+			continue
 		var tile_key := "%d,%d" % [x, y]
 		if seen_unlocked.has(tile_key):
 			return false

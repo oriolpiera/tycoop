@@ -1,7 +1,7 @@
 # NEXT_STEPS — LA COMUNA
 
 ## Project status
-- Overall status: Milestones M0–M13 delivered plus playability iterations; releases `v0.1.0`–`v0.3.0` published; GitHub Actions tests and signed Android release green; 130 tests passing.
+- Overall status: Milestones M0–M13 delivered plus playability iterations; releases `v0.1.0`–`v0.3.0` published; GitHub Actions tests and signed Android release green; 131 tests passing.
 - Last completed delivery: isometric settlement world gameplay shift (direct placement, pan/zoom, contextual actions, land unlocking, animated residents); previously timed construction + harvests, goals/HUD and interactive map.
 - Current implementation status: Runnable Godot 4.8 with an isometric Settlement world (7x7 plots, pan/zoom, build bar, contextual building/tile actions, land unlock, residents, construction/harvest feedback), Community (quick actions, onboarding, people, wellbeing, services, ecology, resources, detailed building cards), Assembly, Research, Federation and Settings; 8 guided goals; save schema v13; ComfyUI UI art + first 4 world building sprites with procedural fallbacks.
 - Remaining: real-device Android testing/store review (see `docs/RELEASE.md`), and player feedback on whether the guided loop feels more Township-like.
@@ -12,7 +12,7 @@
 - Direct gameplay: select a building → tap an empty unlocked plot to start timed construction there; tap ready buildings to harvest; unlock outer plots with wood/stone; build bar disables locked/built/unaffordable items with reasons; guest/worker assignment contextual.
 - Domain: `data/economy.json` v12 `world` config; `GameSession` placements, `ensure_world_layout`, `start_build_at`, tile locking/unlocking and cost growth; save schema v13 persists placements + unlocked plots with validation; v1–v12 migrate empty.
 - Detail management cards moved to Community; quick actions Share meal/Assign idle workers moved there. All existing systems/tests retained.
-- Tests: `tests/test_world.gd` covers world config, unlock costs/validation, placement rules, legacy auto-layout, save roundtrip/v12 migration, camera mapping and world UI build/context/unlock flow; 130 tests pass.
+- Tests: `tests/test_world.gd` covers world config, unlock costs/validation, placement rules, legacy auto-layout, save roundtrip/v12 migration, camera mapping and world UI build/context/unlock flow; 131 tests pass.
 
 ## Previous delivery — active settlement loop (timed construction + tap-to-collect)
 - `data/economy.json` v11 adds per-building `construction_seconds` and `active_collection` config (`interval_seconds` 25, `bonus_seconds` 4, `max_baskets` 2).
@@ -31,7 +31,7 @@
 - Tests: `tests/test_goals.gd` covers data validation, full 8-goal progression, incomplete-condition blocks, reward overflow handling, save roundtrip/v10 migration and goal/HUD UI.
 
 ## Tests performed
-- `godot --headless --path . -s res://tests/run_tests.gd` → 130 tests, 0 failures.
+- `godot --headless --path . -s res://tests/run_tests.gd` → 131 tests, 0 failures.
 - `godot --headless --path . --quit-after 2` → main scene loads and exits 0.
 
 ## Remaining release tasks

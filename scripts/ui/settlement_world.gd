@@ -361,9 +361,76 @@ func _two_touch_center() -> Vector2:
 
 
 func _emit_tap(screen_pos: Vector2) -> void:
+	if _session == null:
+		return
+	var building_id := building_at_screen(screen_pos)
+	if not building_id.is_empty():
+		var building_tile := _session.get_building_tile(building_id)
+		if building_tile.x >= 0:
+			tile_tapped.emit(building_tile)
+			return
 	var tile := screen_to_tile(screen_pos)
-	if _session != null and _session.is_tile_in_bounds(tile.x, tile.y):
+	if _session.is_tile_in_bounds(tile.x, tile.y):
 		tile_tapped.emit(tile)
+
+
+func building_at_screen(screen_pos: Vector2) -> String:
+	if _session == null:
+		return ""
+	var candidates: Array[Dictionary] = []
+	for building_id in _session.data.building_ids:
+		var level := _session.get_level(building_id)
+		var construction := _session.get_construction_info(building_id)
+		if level <= 0 and construction.is_empty():
+			continue
+		var tile := _session.get_building_tile(building_id)
+		if tile.x < 0:
+			continue
+		var center := tile_to_screen(tile)
+		var rect := _building_hit_rect(building_id, center, level)
+		if rect.has_point(screen_pos):
+			candidates.append({
+				"id": building_id,
+				"tile": tile,
+				"y": rect.end.y,
+				"area": rect.size.x * rect.size.y,
+			})
+	if candidates.is_empty():
+		return ""
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ay := float(a.get("y", 0.0))
+		var by := float(b.get("y", 0.0))
+		if not is_equal_approx(ay, by):
+			return ay > by
+		return float(a.get("area", 0.0)) < float(b.get("area", 0.0))
+	)
+	return str(candidates[0].get("id", ""))
+
+
+func _building_hit_rect(building_id: String, center: Vector2, level: int) -> Rect2:
+	var z := _zoom
+	var half_w := TILE_W * 0.5 * z
+	var half_h := TILE_H * 0.5 * z
+	var texture: Texture2D = _textures.get(building_id)
+	if level <= 0:
+		return Rect2(
+			center - Vector2(half_w * 0.75, 142.0 * z),
+			Vector2(half_w * 1.5, 142.0 * z + half_h * 0.85)
+		)
+	if texture != null:
+		var level_scale := 1.0 + 0.06 * float(maxi(0, level - 1))
+		var sprite_w := TILE_W * 1.55 * level_scale * z
+		var sprite_h := sprite_w * float(texture.get_height()) / float(texture.get_width())
+		var top_left := center - Vector2(sprite_w * 0.5, sprite_h * 0.82)
+		return Rect2(
+			top_left - Vector2(2.0, 26.0 * z),
+			Vector2(sprite_w + 4.0, sprite_h + 26.0 * z + half_h * 0.35)
+		)
+	var wall_h := (46.0 + 5.0 * float(maxi(0, level - 1))) * z
+	return Rect2(
+		center - Vector2(half_w * 0.72, wall_h * 1.85 + 18.0 * z),
+		Vector2(half_w * 1.44, wall_h * 1.85 + 18.0 * z + half_h * 0.85)
+	)
 
 
 func _sync_walkers(force: bool) -> void:
