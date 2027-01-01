@@ -53,6 +53,13 @@ static func get_active_modifiers(data: GameData, state: GameState) -> Dictionary
 
 	_merge_modifiers(modifiers, ResearchSimulator.get_active_modifiers(data, state))
 	_merge_modifiers(modifiers, FederationSimulator.get_active_modifiers(data, state))
+	var spirit := clampf(state.community_spirit, 0.0, 1.0)
+	if spirit > 0.0:
+		modifiers["participation_bonus"] = float(modifiers.get("participation_bonus", 0.0)) \
+			+ spirit * 0.25
+		modifiers["coordination_bonus"] = float(modifiers.get("coordination_bonus", 0.0)) \
+			+ spirit * 0.10
+		modifiers["leisure_bonus"] = float(modifiers.get("leisure_bonus", 0.0)) + spirit * 0.10
 	return modifiers
 
 

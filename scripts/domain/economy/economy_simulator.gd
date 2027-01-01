@@ -721,6 +721,7 @@ static func _step(data: GameData, state: GameState, delta_seconds: float) -> voi
 		state.growth_progress = 0.0
 	EcologySimulator.advance(data, state, delta_seconds)
 	FederationSimulator.advance(data, state, delta_seconds)
+	state.community_spirit = maxf(0.0, state.community_spirit - 0.0015 * delta_seconds)
 
 
 static func get_cost(data: GameData, building_id: String, current_level: int) -> Dictionary:

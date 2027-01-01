@@ -2,7 +2,7 @@ class_name SaveManager
 extends RefCounted
 
 const DEFAULT_PATH := "user://savegame.json"
-const SCHEMA_VERSION := 9
+const SCHEMA_VERSION := 10
 const BACKUP_SUFFIX := ".bak"
 const TEMP_SUFFIX := ".tmp"
 const LEGACY_V1_RESOURCE_IDS := ["food", "wood", "stone", "energy"]
@@ -46,6 +46,7 @@ static func serialize(state: GameState, data: GameData) -> Dictionary:
 		"researched": state.researched.duplicate(),
 		"ecology": state.ecology.duplicate(),
 		"federation": state.federation.duplicate(true),
+		"community_spirit": state.community_spirit,
 	}
 
 
@@ -127,6 +128,23 @@ static func deserialize(payload: Variant, data: GameData) -> GameState:
 		if not _apply_ecology_state(raw, v8_state, data):
 			return null
 		return v8_state
+	if version == 9:
+		var v9_state := _deserialize_state_fields(raw, data, data.resource_ids)
+		if v9_state == null:
+			return null
+		if not _apply_timestamp(v9_state, raw):
+			return null
+		if not _apply_governance_state(raw, v9_state, data):
+			return null
+		if not _apply_approaches_state(raw, v9_state, data):
+			return null
+		if not _apply_research_state(raw, v9_state, data):
+			return null
+		if not _apply_ecology_state(raw, v9_state, data):
+			return null
+		if not _apply_federation_state(raw, v9_state, data):
+			return null
+		return v9_state
 	if version != SCHEMA_VERSION:
 		return null
 
@@ -145,6 +163,13 @@ static func deserialize(payload: Variant, data: GameData) -> GameState:
 		return null
 	if not _apply_federation_state(raw, state, data):
 		return null
+	var spirit_value: Variant = raw.get("community_spirit")
+	if not (spirit_value is int or spirit_value is float):
+		return null
+	var spirit_number := float(spirit_value)
+	if not is_finite(spirit_number) or spirit_number < 0.0 or spirit_number > 1.0:
+		return null
+	state.community_spirit = spirit_number
 	return state
 
 

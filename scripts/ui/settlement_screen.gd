@@ -57,6 +57,15 @@ var _ui_scale_button: Button
 var _sound_button: Button
 var _haptics_button: Button
 var _tutorial_button: Button
+var _settlement_map: SettlementMap
+var _selected_building_id := "garden"
+var _map_detail_label: Label
+var _map_spirit_label: Label
+var _map_action_button: Button
+var _map_minus_button: Button
+var _map_plus_button: Button
+var _meal_button: Button
+var _auto_assign_button: Button
 var _federation_community_ui: Dictionary = {}
 var _federation_project_ui: Dictionary = {}
 var _active_view := "settlement"
@@ -1363,14 +1372,7 @@ func _build_scrollable_settlement_content() -> ScrollContainer:
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation", 14)
 	scroll.add_child(content)
-	if ResourceLoader.exists("res://assets/ui/settlement_banner.png"):
-		var banner := TextureRect.new()
-		banner.texture = load("res://assets/ui/settlement_banner.png")
-		banner.custom_minimum_size = Vector2(0, 220)
-		banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		banner.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		banner.clip_contents = true
-		content.add_child(banner)
+	content.add_child(_build_settlement_map_panel())
 	_tutorial_panel = _build_tutorial_panel()
 	content.add_child(_tutorial_panel)
 	content.add_child(_build_people_panel())
@@ -1386,6 +1388,164 @@ func _build_scrollable_settlement_content() -> ScrollContainer:
 	for building_id in _session.data.building_ids:
 		buildings_list.add_child(_build_building_card(building_id))
 	return scroll
+
+
+func _build_settlement_map_panel() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override(
+		"panel",
+		_make_style(COLOR_PANEL, 20, 4, COLOR_BORDER, 1)
+	)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 8)
+	panel.add_child(content)
+
+	_settlement_map = SettlementMap.new()
+	_settlement_map.custom_minimum_size = Vector2(0, 360)
+	_settlement_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_settlement_map.set_session(_session)
+	_settlement_map.set_selected_building(_selected_building_id)
+	_settlement_map.building_clicked.connect(_on_map_building_clicked)
+	content.add_child(_settlement_map)
+
+	var action_bar := HBoxContainer.new()
+	action_bar.add_theme_constant_override("separation", 8)
+	content.add_child(action_bar)
+	_meal_button = _make_choice_button("Share meal (5 food)")
+	_meal_button.add_theme_font_size_override("font_size", 20)
+	_meal_button.pressed.connect(_on_share_meal_pressed)
+	action_bar.add_child(_meal_button)
+	_auto_assign_button = _make_choice_button("Assign idle workers")
+	_auto_assign_button.add_theme_font_size_override("font_size", 20)
+	_auto_assign_button.pressed.connect(_on_auto_assign_pressed)
+	action_bar.add_child(_auto_assign_button)
+	_map_spirit_label = _make_label("Spirit: 0%", 22, COLOR_MUTED)
+	_map_spirit_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_map_spirit_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	action_bar.add_child(_map_spirit_label)
+
+	var detail_panel := PanelContainer.new()
+	detail_panel.add_theme_stylebox_override(
+		"panel",
+		_make_style(COLOR_CARD, 16, 10, COLOR_BORDER, 1)
+	)
+	content.add_child(detail_panel)
+	var detail_row := HBoxContainer.new()
+	detail_row.add_theme_constant_override("separation", 8)
+	detail_panel.add_child(detail_row)
+	_map_detail_label = _make_label("", 22, COLOR_TEXT)
+	_map_detail_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_map_detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail_row.add_child(_map_detail_label)
+	_map_minus_button = _make_choice_button("-")
+	_map_minus_button.custom_minimum_size = Vector2(58, 48)
+	_map_minus_button.pressed.connect(_on_map_unassign_pressed)
+	detail_row.add_child(_map_minus_button)
+	_map_plus_button = _make_choice_button("+")
+	_map_plus_button.custom_minimum_size = Vector2(58, 48)
+	_map_plus_button.pressed.connect(_on_map_assign_pressed)
+	detail_row.add_child(_map_plus_button)
+	_map_action_button = _make_choice_button("Build")
+	_map_action_button.custom_minimum_size = Vector2(170, 48)
+	_map_action_button.pressed.connect(_on_map_action_pressed)
+	detail_row.add_child(_map_action_button)
+	return panel
+
+
+func _refresh_settlement_map_ui() -> void:
+	if _settlement_map == null or _session == null:
+		return
+	_settlement_map.queue_redraw()
+	_map_spirit_label.text = "Spirit: %d%%" % int(round(
+		_session.state.community_spirit * 100.0
+	))
+	_meal_button.disabled = _session.state.population <= 0 \
+		or _session.state.get_stock("food") < 5.0 - 0.000001
+	_auto_assign_button.disabled = _session.get_unassigned_workers() <= 0
+	if not _session.data.buildings.has(_selected_building_id):
+		_selected_building_id = "garden"
+	var definition: BuildingDefinition = _session.data.buildings[_selected_building_id]
+	var level := _session.get_level(_selected_building_id)
+	var unlocked := _session.is_building_unlocked(_selected_building_id)
+	var cost := _session.get_next_cost(_selected_building_id)
+	var missing := _session.get_missing_for_cost(cost)
+	var detail_parts: Array[String] = [definition.display_name]
+	if not unlocked:
+		detail_parts.append("Locked (needs %s)" % \
+			_session.get_required_technology_name(_selected_building_id))
+	elif level <= 0:
+		detail_parts.append("Not built")
+	else:
+		detail_parts.append("Level %d" % level)
+	if definition.worker_capacity_per_level > 0 and unlocked:
+		var capacity := _session.get_worker_capacity(_selected_building_id)
+		var assigned := _session.get_assigned(_selected_building_id)
+		detail_parts.append("Workers %d/%d" % [assigned, capacity])
+	detail_parts.append("Cost: %s" % _format_cost(cost))
+	if not missing.is_empty():
+		detail_parts.append("Missing: %s" % _format_missing(missing))
+	_map_detail_label.text = " · ".join(detail_parts)
+	if not unlocked:
+		_map_action_button.text = "Locked"
+		_map_action_button.disabled = true
+	elif not missing.is_empty():
+		_map_action_button.text = "Need resources"
+		_map_action_button.disabled = true
+	elif level <= 0:
+		_map_action_button.text = "Build"
+		_map_action_button.disabled = false
+	else:
+		_map_action_button.text = "Upgrade to Lv %d" % (level + 1)
+		_map_action_button.disabled = false
+	var has_workers := definition.worker_capacity_per_level > 0 and unlocked
+	_map_minus_button.visible = has_workers
+	_map_plus_button.visible = has_workers
+	if has_workers:
+		var capacity := _session.get_worker_capacity(_selected_building_id)
+		var assigned := _session.get_assigned(_selected_building_id)
+		_map_minus_button.disabled = assigned <= 0
+		_map_plus_button.disabled = level <= 0 or assigned >= capacity \
+			or _session.get_unassigned_workers() <= 0
+
+
+func _on_map_building_clicked(building_id: String) -> void:
+	_selected_building_id = building_id
+	_settlement_map.set_selected_building(building_id)
+	_refresh_ui()
+
+
+func _on_map_action_pressed() -> void:
+	if _session == null:
+		return
+	var level := _session.get_level(_selected_building_id)
+	if level <= 0:
+		_handle_action_result(_session.build(_selected_building_id))
+	else:
+		_handle_action_result(_session.upgrade(_selected_building_id))
+
+
+func _on_map_assign_pressed() -> void:
+	if _session == null:
+		return
+	_handle_action_result(_session.assign_worker(_selected_building_id))
+
+
+func _on_map_unassign_pressed() -> void:
+	if _session == null:
+		return
+	_handle_action_result(_session.unassign_worker(_selected_building_id))
+
+
+func _on_share_meal_pressed() -> void:
+	if _session == null:
+		return
+	_handle_action_result(_session.share_meal())
+
+
+func _on_auto_assign_pressed() -> void:
+	if _session == null:
+		return
+	_handle_action_result(_session.assign_idle_workers())
 
 
 func _build_tutorial_panel() -> PanelContainer:
@@ -1562,7 +1722,7 @@ func _build_audio_feedback() -> void:
 
 
 func _play_feedback() -> void:
-	if _settings == null:
+	if _settings == null or not is_inside_tree():
 		return
 	if _settings.sound_enabled and _audio_player != null:
 		_audio_player.play()
@@ -2102,6 +2262,7 @@ func _refresh_ui() -> void:
 			minus_button.disabled = assigned <= 0
 			plus_button.disabled = level <= 0 or assigned >= capacity or unassigned <= 0
 
+	_refresh_settlement_map_ui()
 	_refresh_assembly_ui()
 	_refresh_research_ui()
 	_refresh_federation_ui()

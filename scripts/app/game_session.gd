@@ -641,6 +641,58 @@ func unassign_worker(building_id: String) -> Dictionary:
 	}
 
 
+func share_meal() -> Dictionary:
+	if state.population <= 0:
+		return _failure("No residents to share a meal with.")
+	var cost := {"food": 5.0}
+	var missing := EconomySimulator.get_missing(state, cost)
+	if not missing.is_empty():
+		return {
+			"ok": false,
+			"message": _missing_message(missing),
+			"missing": missing,
+		}
+	EconomySimulator.deduct_cost(state, cost)
+	state.community_spirit = clampf(state.community_spirit + 0.30, 0.0, 1.0)
+	return {
+		"ok": true,
+		"message": "Community meal shared! Spirit is now %d%%." % int(round(
+			state.community_spirit * 100.0
+		)),
+		"missing": {},
+	}
+
+
+func assign_idle_workers() -> Dictionary:
+	var assigned_count := 0
+	while EconomySimulator.get_unassigned_workers(data, state) > 0:
+		var assigned_any := false
+		for building_id in data.building_ids:
+			var capacity := EconomySimulator.get_worker_capacity(data, state, building_id)
+			if capacity <= 0:
+				continue
+			var current := state.get_assigned(building_id)
+			if current >= capacity:
+				continue
+			state.set_assigned(building_id, current + 1)
+			assigned_count += 1
+			assigned_any = true
+			if EconomySimulator.get_unassigned_workers(data, state) <= 0:
+				break
+		if not assigned_any:
+			break
+	if assigned_count <= 0:
+		return _failure("No idle workers or free worker slots.")
+	return {
+		"ok": true,
+		"message": "Assigned %d idle worker%s to open roles." % [
+			assigned_count,
+			"" if assigned_count == 1 else "s",
+		],
+		"missing": {},
+	}
+
+
 func save_to_file(
 	path: String = SaveManager.DEFAULT_PATH,
 	now_unix: float = -1.0

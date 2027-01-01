@@ -2,6 +2,12 @@
 
 Record consequential decisions here. Newest entries go first.
 
+## D-054 — Interactive settlement map, share-meal action and community spirit
+**Status:** Accepted  
+**Decision:** Replace the static settlement banner with an interactive SettlementMap control (clickable building markers for all buildings, animated residents, selected-building build/upgrade/staff panel) and quick actions: Share meal (costs 5 food, adds +30% community spirit, clamped 1.0; spirit decays 0.0015/s and adds participation/coordination/time-autonomy bonuses) and Assign idle workers. Persist community_spirit in save schema v10 (v1–v9 migrate as 0).  
+**Context:** Player feedback: dashboard felt boring; expected a map with people and buttons for actions like eating/constructing.  
+**Consequences:** Core actions are directly playable from the map, with visible residents/spirit feedback; existing building lists remain below for detailed management.
+
 ## D-053 — Onboarding checklist derived from game state
 **Status:** Accepted  
 **Decision:** Add Settlement getting-started checklist with five steps (Forestry/Quarry, Workshop, Learning centre+research, Assembly hall, Federation council project) derived from state and refreshed with UI; checklist visibility persisted in SettingsStore; completion title when all done.  
