@@ -46,6 +46,8 @@ Current proposals, decisions, policy settings and community priorities.
 
 **M11 implementation note:** ecological metrics (forest health, soil health, air quality, biodiversity) change over time from natural regeneration and staffed building impacts; Recycling and repair centre/Solar array and circular/renewable research offer sustainable paths; Ecology UI panel and persistent metrics show trade-offs. See D-045 to D-047 and `docs/PLAN_M11.md`.
 
+**M12 implementation note:** Federation view lists specialized member communities with independent stocks/production/needs, explicit Send/Request transfers (local autonomy preserved) and shared projects with prerequisites/costs/benefits under a federation council. See D-048 to D-050 and `docs/PLAN_M12.md`.
+
 The first vertical slice may combine these into fewer screens, but navigation should not prevent later separation.
 
 ## 4. Initial MVP content

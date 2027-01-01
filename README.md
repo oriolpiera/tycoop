@@ -2,42 +2,31 @@
 
 **An incremental game about building a society together.**
 
-LA COMUNA is an Android-first incremental/idle game. The player starts with a small community and gradually develops the production, infrastructure, institutions and knowledge needed to improve everyone's quality of life.
-
-The game explores socialist and cooperative ideas through gameplay: collective ownership, democratic planning, worker self-management, mutual aid, equality, reduced necessary labour and ecological sustainability.
+LA COMUNA is an Android-first incremental/idle game about developing a cooperative society through shared production, collective infrastructure, democratic governance, knowledge and ecological care.
 
 ## Current status
 
-**M11 — Ecological systems implemented.** The Godot 4.8 project includes Settlement, Assembly and Research views with production chains, storage, population/workforce, wellbeing, governance, research, public services, automation/work-time, persistent ecological metrics, quality-of-life dimensions, offline progression and robust local saves.
+**M12 — Multiple communities and federation implemented.** The Godot 4.8 project includes Settlement, Assembly, Research and Federation views with production chains, storage, population/workforce, wellbeing, governance, research, public services, automation/work-time, persistent ecology and federation cooperation, offline progression and robust local saves.
 
-Implemented so far:
+Implemented:
 - **M1–M4:** economy loop, population/workforce, wellbeing/warnings, offline progression and robust saves.
-- **M5–M8:** production chains/storage, assemblies/policies, organizational approaches, research/knowledge/technology unlocks.
-- **M9–M10:** public services and quality-of-life dimensions; automation and working-time choices.
-- **M11:** `data/ecology.json` with Forest health, Soil health, Air quality and Biodiversity (natural regeneration + staffed building impacts, persistent); Recycling and repair centre and Solar array buildings; research category Ecology and circularity with Circular repair and Renewable grid technologies; Ecology UI panel and building ecology effect text; save schema v8 with legacy defaults.
+- **M5–M8:** production chains/storage, assemblies/policies, organizational approaches, research/knowledge/technology.
+- **M9–M11:** public services, quality-of-life dimensions, automation/work-time, persistent ecology.
+- **M12:** 3 member communities with distinct specializations/roles, independent partner production/needs/stocks (autonomy), explicit validated transfers to/from communities, federation governance, shared projects with prerequisites/costs/modifiers (federation council, tool library, seed bank), Federation UI tab, save schema v9 with legacy defaults/validation.
 
-Not yet implemented: federation networks (M12), release polish (M13).
+Not yet implemented: final polish/art/audio/Android release (M13 — in progress next).
 
-See `AGENTS.md`, `NEXT_STEPS.md`, `docs/DEVELOPMENT.md`, `docs/PLAN_M0_M1.md` … `docs/PLAN_M11.md`, design docs and `docs/DECISIONS.md`.
+See `AGENTS.md`, `NEXT_STEPS.md`, `docs/DEVELOPMENT.md`, `docs/PLAN_M0_M1.md` … `docs/PLAN_M12.md`, design docs and `docs/DECISIONS.md`.
 
 ## Technology direction
 
-- Godot 4.x (baseline verified with Godot 4.8.stable)
-- GDScript
-- 2D game
-- Android first
-- Local saves; no backend required for the initial game
+- Godot 4.x (baseline verified with Godot 4.8.stable), GDScript, 2D, Android first, local saves/no backend.
 
-The exact Android export configuration must still be verified on a device once debug templates and signing are configured.
+The Android export configuration still needs end-to-end verification, CI/release setup, art/audio/accessibility polish and device testing.
 
 ## Working with an AI coding agent
 
-Start the agent in the repository root and ask it to:
-1. Read `AGENTS.md`, `NEXT_STEPS.md` and the relevant design documents.
-2. Inspect the actual repository.
-3. Work only on the next approved delivery.
-4. Run tests and update documentation.
-5. Propose the next delivery without implementing it automatically.
+Start the agent in the repository root and ask it to read `AGENTS.md`, `NEXT_STEPS.md` and relevant design docs, inspect the repository, work only on the next approved delivery, run tests, update documentation and propose the next delivery without implementing it automatically.
 
 ## Core success criterion
 

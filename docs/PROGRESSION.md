@@ -64,6 +64,8 @@ Research should unlock capabilities and choices, not only percentage bonuses.
 
 **M11 implementation note:** Ecology and circularity research adds Circular repair (Repair and recycling centre) and Renewable grid (Solar array); persistent ecological metrics and respectful extraction/recycling trade-offs support sustainable strategies. See D-045 to D-047 and `docs/PLAN_M11.md`.
 
+**M12 implementation note:** Federation cooperation unlocks through a federation council shared project; specialized member communities enable explicit resource exchange (food/wood/stone) and shared tool/seed projects, supporting network resilience without erasing local autonomy. See D-048 to D-050 and `docs/PLAN_M12.md`.
+
 ## 5. Milestones
 Examples:
 - Food security achieved.

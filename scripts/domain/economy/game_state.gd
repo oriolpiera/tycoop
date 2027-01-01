@@ -14,6 +14,7 @@ var events: Dictionary = {}
 var approaches: Dictionary = {}
 var researched: Dictionary = {}
 var ecology: Dictionary = {}
+var federation: Dictionary = {}
 
 
 static func create_initial(data: GameData) -> GameState:
@@ -33,6 +34,8 @@ static func create_initial(data: GameData) -> GameState:
 		for metric_id in data.ecology.metric_ids:
 			var metric: Dictionary = data.ecology.metrics[metric_id]
 			state.ecology[metric_id] = float(metric.get("starting_value", 0.0))
+	if data.federation != null:
+		state.federation = FederationSimulator.create_initial_state(data)
 	return state
 
 

@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "governance": {
+    "display_name": "Federation council",
+    "description": "Delegates coordinate shared projects and exchange; each community keeps ownership of its own stocks and local decisions."
+  },
+  "storage_capacity": 100.0,
+  "communities": [
+    {
+      "id": "riverside",
+      "display_name": "Riverside growers",
+      "role": "Food growers",
+      "description": "Smallholder cooperatives tending fertile riverside plots.",
+      "specialization": "food",
+      "production": {
+        "food": 0.04
+      },
+      "consumption": {
+        "tools": 0.002,
+        "energy": 0.001
+      },
+      "imports": [
+        "tools",
+        "energy"
+      ],
+      "starting_stocks": {
+        "food": 40.0,
+        "tools": 10.0,
+        "energy": 6.0
+      }
+    },
+    {
+      "id": "forest_coop",
+      "display_name": "Forest cooperative",
+      "role": "Woodland stewards",
+      "description": "Worker-owned woodland and carpentry cooperative.",
+      "specialization": "wood",
+      "production": {
+        "wood": 0.04
+      },
+      "consumption": {
+        "food": 0.004,
+        "tools": 0.002
+      },
+      "imports": [
+        "food",
+        "tools"
+      ],
+      "starting_stocks": {
+        "wood": 40.0,
+        "food": 12.0,
+        "tools": 8.0
+      }
+    },
+    {
+      "id": "quarry_commune",
+      "display_name": "Quarry commune",
+      "role": "Stone workers",
+      "description": "A self-managed commune working stone and shared infrastructure.",
+      "specialization": "stone",
+      "production": {
+        "stone": 0.03
+      },
+      "consumption": {
+        "food": 0.004,
+        "energy": 0.002
+      },
+      "imports": [
+        "food",
+        "energy"
+      ],
+      "starting_stocks": {
+        "stone": 35.0,
+        "food": 12.0,
+        "energy": 8.0
+      }
+    }
+  ],
+  "projects": [
+    {
+      "id": "federation_council",
+      "title": "Federation council",
+      "description": "Establish a delegate council to coordinate voluntary shared projects.",
+      "cost": {
+        "knowledge": 20,
+        "construction_materials": 8
+      },
+      "prerequisites": [],
+      "modifiers": {
+        "coordination_bonus": 0.05
+      },
+      "effects_summary": "Coordination +5%."
+    },
+    {
+      "id": "intercommunity_tool_library",
+      "title": "Inter-community tool library",
+      "description": "Share specialised tools and repair knowledge across communities.",
+      "cost": {
+        "tools": 10,
+        "construction_materials": 8
+      },
+      "prerequisites": [
+        "federation_council"
+      ],
+      "modifiers": {
+        "production_multiplier": 1.03
+      },
+      "effects_summary": "Production +3%."
+    },
+    {
+      "id": "shared_seed_bank",
+      "title": "Shared seed bank",
+      "description": "Pool seeds and growing knowledge so every community can plant resilient crops.",
+      "cost": {
+        "food": 20,
+        "knowledge": 15
+      },
+      "prerequisites": [
+        "federation_council"
+      ],
+      "modifiers": {
+        "food_consumption_multiplier": 0.97
+      },
+      "effects_summary": "Food use -3%."
+    }
+  ]
+}

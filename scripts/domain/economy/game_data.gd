@@ -26,6 +26,7 @@ var governance: GovernanceData = null
 var research: ResearchData = null
 var services: ServiceData = null
 var ecology: EcologyData = null
+var federation: FederationData = null
 
 
 static func load_from_file(path: String) -> GameData:
@@ -81,7 +82,34 @@ static func load_from_file(path: String) -> GameData:
 			push_error("Invalid ecology data in %s" % ecology_path)
 			return null
 		data.ecology = ecology
+	var federation_path := path.get_base_dir().path_join("federation.json")
+	if FileAccess.file_exists(federation_path):
+		var federation := FederationData.load_from_file(federation_path)
+		if federation == null or not _validate_federation(data, federation):
+			push_error("Invalid federation data in %s" % federation_path)
+			return null
+		data.federation = federation
 	return data
+
+
+static func _validate_federation(data: GameData, federation: FederationData) -> bool:
+	for community_id in federation.community_ids:
+		var community: Dictionary = federation.communities[community_id]
+		for rates_key in ["production", "consumption", "starting_stocks"]:
+			for resource_id in community.get(rates_key, {}):
+				if not data.resources.has(resource_id):
+					return false
+		for resource_id in community.get("imports", []):
+			if not data.resources.has(resource_id):
+				return false
+		if not data.resources.has(community.get("specialization", "")):
+			return false
+	for project_id in federation.project_ids:
+		var project: Dictionary = federation.projects[project_id]
+		for resource_id in project.get("cost", {}):
+			if not data.resources.has(resource_id):
+				return false
+	return true
 
 
 static func _validate_ecology(data: GameData, ecology: EcologyData) -> bool:

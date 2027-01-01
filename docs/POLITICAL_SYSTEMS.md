@@ -106,6 +106,8 @@ Policies should interact through defined modifiers and constraints. Avoid stacki
 
 **M7 (organizational approaches):** Composable institutional principles are modelled as adoptable/withdrawable approaches—democratic planning, worker cooperatives, self-management and federation, representative institutions—each with transparent positive/negative modifiers. Combining approaches beyond one applies coordination overhead (5% per extra), keeping coordination-heavy and participation-heavy combinations viable without a universal winner. See D-031 to D-034 and `docs/PLAN_M7.md`.
 
+**M12 (federation):** Three member communities keep independent stocks, production and decisions; cooperation happens through explicit transfers and voluntary shared projects coordinated by a federation council. Cooperation gives clear benefits while preserving local autonomy (no automatic pooling/extraction). See D-048 to D-050 and `docs/PLAN_M12.md`.
+
 ## 9. Educational content
 Optional short explainers can introduce concepts and historical examples. Keep these separate from fictional mechanics and cite sources in the game if factual historical content is included.
 

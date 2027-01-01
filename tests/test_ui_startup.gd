@@ -351,6 +351,40 @@ func test_ecology_ui_and_effect_text() -> void:
 	_cleanup()
 
 
+func test_federation_view_elements_exist() -> void:
+	_cleanup()
+	var scene: PackedScene = load("res://scenes/settlement/settlement_screen.tscn")
+	var screen: Control = scene.instantiate()
+	screen.set("save_path", TEST_SAVE_PATH)
+	screen.call("_ready")
+	var labels: Array[Node] = screen.find_children("*", "Label", true, false)
+	var joined := "\n".join(labels.map(func(label: Node) -> String: return (label as Label).text))
+	for needle in [
+		"Federation",
+		"Federation council",
+		"Member communities",
+		"Riverside growers",
+		"Food growers",
+		"Forest cooperative",
+		"Woodland stewards",
+		"Quarry commune",
+		"Stone workers",
+		"Shared projects",
+		"Inter-community tool library",
+		"Shared seed bank",
+	]:
+		assert_true(joined.contains(needle), "federation UI contains: %s" % needle)
+	var buttons: Array[Node] = screen.find_children("*", "Button", true, false)
+	var button_texts: Array[String] = []
+	for button in buttons:
+		button_texts.append((button as Button).text)
+	assert_true(button_texts.has("Send 5 tools"), "send transfer button present")
+	assert_true(button_texts.has("Request 5 food"), "request transfer button present")
+	assert_true(button_texts.has("Need resources"), "project action state present")
+	screen.free()
+	_cleanup()
+
+
 func test_screen_loads_backup_when_main_save_is_missing() -> void:
 	_cleanup()
 	var data := _make_data()

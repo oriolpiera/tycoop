@@ -2,7 +2,7 @@ class_name SaveManager
 extends RefCounted
 
 const DEFAULT_PATH := "user://savegame.json"
-const SCHEMA_VERSION := 8
+const SCHEMA_VERSION := 9
 const BACKUP_SUFFIX := ".bak"
 const TEMP_SUFFIX := ".tmp"
 const LEGACY_V1_RESOURCE_IDS := ["food", "wood", "stone", "energy"]
@@ -45,6 +45,7 @@ static func serialize(state: GameState, data: GameData) -> Dictionary:
 		"approaches": state.approaches.duplicate(),
 		"researched": state.researched.duplicate(),
 		"ecology": state.ecology.duplicate(),
+		"federation": state.federation.duplicate(true),
 	}
 
 
@@ -111,6 +112,21 @@ static func deserialize(payload: Variant, data: GameData) -> GameState:
 		if not _apply_research_state(raw, v7_state, data):
 			return null
 		return v7_state
+	if version == 8:
+		var v8_state := _deserialize_state_fields(raw, data, data.resource_ids)
+		if v8_state == null:
+			return null
+		if not _apply_timestamp(v8_state, raw):
+			return null
+		if not _apply_governance_state(raw, v8_state, data):
+			return null
+		if not _apply_approaches_state(raw, v8_state, data):
+			return null
+		if not _apply_research_state(raw, v8_state, data):
+			return null
+		if not _apply_ecology_state(raw, v8_state, data):
+			return null
+		return v8_state
 	if version != SCHEMA_VERSION:
 		return null
 
@@ -127,7 +143,64 @@ static func deserialize(payload: Variant, data: GameData) -> GameState:
 		return null
 	if not _apply_ecology_state(raw, state, data):
 		return null
+	if not _apply_federation_state(raw, state, data):
+		return null
 	return state
+
+
+static func _apply_federation_state(
+	raw: Dictionary,
+	state: GameState,
+	data: GameData
+) -> bool:
+	var federation_data := data.federation
+	if federation_data == null:
+		return true
+	var federation_value: Variant = raw.get("federation")
+	if not federation_value is Dictionary:
+		return false
+	var federation_raw: Dictionary = federation_value
+	var communities_value: Variant = federation_raw.get("communities")
+	if not communities_value is Dictionary:
+		return false
+	var communities_raw: Dictionary = communities_value
+	var cap := federation_data.storage_capacity
+	for community_id in federation_data.community_ids:
+		if not communities_raw.has(community_id):
+			return false
+		var community_value: Variant = communities_raw[community_id]
+		if not community_value is Dictionary:
+			return false
+		var community_raw: Dictionary = community_value
+		var stocks_value: Variant = community_raw.get("stocks")
+		if not stocks_value is Dictionary:
+			return false
+		var stocks_raw: Dictionary = stocks_value
+		for resource_id in data.resource_ids:
+			if not stocks_raw.has(resource_id):
+				return false
+			var stock_value: Variant = stocks_raw[resource_id]
+			if not (stock_value is int or stock_value is float):
+				return false
+			var stock_number := float(stock_value)
+			if not is_finite(stock_number) or stock_number < 0.0 or stock_number > cap:
+				return false
+			state.federation["communities"][community_id]["stocks"][resource_id] = stock_number
+	var projects_value: Variant = federation_raw.get("projects", {})
+	if not projects_value is Dictionary:
+		return false
+	var projects_raw: Dictionary = projects_value
+	for project_id in projects_raw:
+		if not project_id is String:
+			continue
+		if not federation_data.projects.has(project_id):
+			continue
+		var completed_value: Variant = projects_raw[project_id]
+		if not completed_value is bool:
+			return false
+		if bool(completed_value):
+			state.federation["projects"][project_id] = true
+	return true
 
 
 static func _apply_ecology_state(
@@ -355,6 +428,7 @@ static func _deserialize_state_fields(
 		return null
 	state.simulation_remainder = remainder_number
 	state.ecology = EcologySimulator.get_starting_values(data)
+	state.federation = FederationSimulator.create_initial_state(data)
 
 	return state
 

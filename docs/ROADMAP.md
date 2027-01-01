@@ -231,6 +231,8 @@ Acceptance:
 - Transfers are explicit and testable.
 - Cooperation offers benefits without making local autonomy meaningless.
 
+**Implementation note (M12 delivered):** `data/federation.json` v1 with three specialized communities (Riverside growers food, Forest cooperative wood, Quarry commune stone), independent partner stocks/production/needs; explicit validated transfers in GameSession; federation council + tool library + seed bank shared projects with prerequisites/costs/modifiers; Federation UI tab; save schema v9 with legacy defaults/validation. See D-048 to D-050 and `docs/PLAN_M12.md`.
+
 ## M13 — Content, polish and release preparation
 **Goal:** produce a coherent public release.
 
