@@ -39,8 +39,10 @@ var _notification_label: Label
 var _save_button: Button
 var _nav_settlement_button: Button
 var _nav_assembly_button: Button
+var _nav_research_button: Button
 var _settlement_view: VBoxContainer
 var _assembly_view: VBoxContainer
+var _research_view: VBoxContainer
 var _active_view := "settlement"
 var _participation_label: Label
 var _coordination_label: Label
@@ -51,6 +53,9 @@ var _policy_ui: Dictionary = {}
 var _approach_ui: Dictionary = {}
 var _proposal_ui: Dictionary = {}
 var _event_ui: Dictionary = {}
+var _research_ui: Dictionary = {}
+var _research_summary_label: Label
+var _research_effects_label: Label
 var _refresh_elapsed := 0.0
 var _autosave_elapsed := 0.0
 var _message_time := 0.0
@@ -189,6 +194,9 @@ func _build_ui() -> void:
 	_nav_assembly_button = _make_nav_button("Assembly")
 	_nav_assembly_button.pressed.connect(_show_view.bind("assembly"))
 	nav.add_child(_nav_assembly_button)
+	_nav_research_button = _make_nav_button("Research")
+	_nav_research_button.pressed.connect(_show_view.bind("research"))
+	nav.add_child(_nav_research_button)
 
 	_settlement_view = VBoxContainer.new()
 	_settlement_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -218,6 +226,12 @@ func _build_ui() -> void:
 	_assembly_view.visible = false
 	layout.add_child(_assembly_view)
 	_build_assembly_view()
+
+	_research_view = VBoxContainer.new()
+	_research_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_research_view.visible = false
+	layout.add_child(_research_view)
+	_build_research_view()
 	_show_view("settlement")
 
 
@@ -227,10 +241,14 @@ func _show_view(view_name: String) -> void:
 		_settlement_view.visible = view_name == "settlement"
 	if _assembly_view != null:
 		_assembly_view.visible = view_name == "assembly"
+	if _research_view != null:
+		_research_view.visible = view_name == "research"
 	if _nav_settlement_button != null:
 		_nav_settlement_button.disabled = view_name == "settlement"
 	if _nav_assembly_button != null:
 		_nav_assembly_button.disabled = view_name == "assembly"
+	if _nav_research_button != null:
+		_nav_research_button.disabled = view_name == "research"
 
 
 func _make_nav_button(text: String) -> Button:
@@ -790,6 +808,198 @@ func _format_signed_percent(value: float) -> String:
 	return "%d%%" % rounded
 
 
+func _build_research_view() -> void:
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_research_view.add_child(scroll)
+
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 16)
+	scroll.add_child(content)
+
+	content.add_child(_make_label("Research", 38, COLOR_TEXT))
+	content.add_child(_make_label("Shared learning unlocks new capabilities.", 24, COLOR_MUTED))
+
+	var research := _session.data.research
+	if research == null:
+		content.add_child(_make_label("Research data could not be loaded.", 24, COLOR_WARNING))
+		return
+
+	var summary_panel := PanelContainer.new()
+	summary_panel.add_theme_stylebox_override(
+		"panel",
+		_make_style(COLOR_PANEL, 20, 18, COLOR_BORDER, 1)
+	)
+	content.add_child(summary_panel)
+	var summary_box := VBoxContainer.new()
+	summary_box.add_theme_constant_override("separation", 6)
+	summary_panel.add_child(summary_box)
+	_research_summary_label = _make_label("", 24, COLOR_TEXT)
+	summary_box.add_child(_research_summary_label)
+	_research_effects_label = _make_label("", 22, COLOR_MUTED)
+	_research_effects_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	summary_box.add_child(_research_effects_label)
+
+	for category_id in research.category_ids:
+		var category: Dictionary = research.categories.get(category_id, {})
+		content.add_child(_make_label(str(category.get("display_name", category_id)), 30, COLOR_TEXT))
+		var category_description := _make_label(
+			str(category.get("description", "")),
+			22,
+			COLOR_MUTED
+		)
+		category_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		content.add_child(category_description)
+		for technology_id in research.technology_ids:
+			var technology: Dictionary = research.technologies.get(technology_id, {})
+			if str(technology.get("category", "")) != category_id:
+				continue
+			content.add_child(_build_research_card(technology))
+
+
+func _build_research_card(technology: Dictionary) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override(
+		"panel",
+		_make_style(COLOR_PANEL, 20, 18, COLOR_BORDER, 1)
+	)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 8)
+	card.add_child(content)
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override("separation", 12)
+	content.add_child(heading)
+	var title := _make_label(str(technology.get("display_name", "")), 28, COLOR_TEXT)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(title)
+	var status_label := _make_label("", 22, COLOR_MUTED)
+	status_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	heading.add_child(status_label)
+	var description := _make_label(str(technology.get("description", "")), 22, COLOR_MUTED)
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(description)
+	var effects := _make_label(
+		"Effects: %s" % str(technology.get("effects_summary", "")),
+		22,
+		COLOR_ACCENT_DARK
+	)
+	effects.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(effects)
+	var cost_label := _make_label(
+		"Cost: %s" % _format_cost(technology.get("cost", {})),
+		22,
+		COLOR_TEXT
+	)
+	content.add_child(cost_label)
+	var prerequisites: Array = technology.get("prerequisites", [])
+	if not prerequisites.is_empty():
+		var prerequisite_names: Array[String] = []
+		for prerequisite_id in prerequisites:
+			var prerequisite: Dictionary = _session.data.research.get_technology(
+				str(prerequisite_id)
+			)
+			prerequisite_names.append(
+				str(prerequisite.get("display_name", prerequisite_id))
+			)
+		var prereq_label := _make_label(
+			"Requires: %s" % ", ".join(prerequisite_names),
+			20,
+			COLOR_MUTED
+		)
+		prereq_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		content.add_child(prereq_label)
+	var missing_label := _make_label("", 22, COLOR_WARNING)
+	missing_label.custom_minimum_size = Vector2(0, 26)
+	content.add_child(missing_label)
+	var button := _make_choice_button("Research")
+	button.pressed.connect(
+		_on_research_tech_pressed.bind(str(technology.get("id", "")))
+	)
+	content.add_child(button)
+	var technology_id := str(technology.get("id", ""))
+	_research_ui[technology_id] = {
+		"card": card,
+		"status_label": status_label,
+		"missing_label": missing_label,
+		"button": button,
+	}
+	return card
+
+
+func _refresh_research_ui() -> void:
+	if _session == null or _research_view == null or _research_summary_label == null:
+		return
+	var research := _session.data.research
+	if research == null:
+		return
+	var completed := 0
+	for technology_id in research.technology_ids:
+		if _session.is_technology_researched(technology_id):
+			completed += 1
+	_research_summary_label.text = "Completed research: %d / %d" % [
+		completed,
+		research.technology_ids.size(),
+	]
+	var knowledge_stock := _session.state.get_stock("knowledge")
+	var knowledge_capacity := _session.get_storage_capacity("knowledge")
+	_research_effects_label.text = \
+		"Knowledge: %s / %s. Research effects apply immediately and combine with policies and organizational approaches." \
+		% [
+			_format_stock(knowledge_stock),
+			_format_stock(knowledge_capacity),
+		]
+
+	for technology_id in research.technology_ids:
+		var technology: Dictionary = research.technologies.get(technology_id, {})
+		var ui: Dictionary = _research_ui.get(technology_id, {})
+		if ui.is_empty():
+			continue
+		var status_label: Label = ui.status_label
+		var missing_label: Label = ui.missing_label
+		var button: Button = ui.button
+		if _session.is_technology_researched(technology_id):
+			status_label.text = "Completed"
+			status_label.add_theme_color_override("font_color", COLOR_ACCENT)
+			missing_label.text = ""
+			button.text = "Researched"
+			button.disabled = true
+			continue
+		var missing_prerequisites := ResearchSimulator.get_missing_prerequisites(
+			_session.data,
+			_session.state,
+			technology_id
+		)
+		if not missing_prerequisites.is_empty():
+			var prerequisite_names: Array[String] = []
+			for prerequisite_id in missing_prerequisites:
+				var prerequisite: Dictionary = research.get_technology(
+					str(prerequisite_id)
+				)
+				prerequisite_names.append(
+					str(prerequisite.get("display_name", prerequisite_id))
+				)
+			status_label.text = "Locked: requires %s" % ", ".join(prerequisite_names)
+			status_label.add_theme_color_override("font_color", COLOR_MUTED)
+			missing_label.text = ""
+			button.text = "Locked"
+			button.disabled = true
+			continue
+		status_label.text = "Available"
+		status_label.add_theme_color_override("font_color", COLOR_ACCENT_DARK)
+		var missing := _session.get_missing_for_cost(technology.get("cost", {}))
+		if missing.is_empty():
+			missing_label.text = ""
+			button.text = "Research"
+			button.disabled = false
+		else:
+			missing_label.text = "Missing: %s" % _format_missing(missing)
+			button.text = "Need resources"
+			button.disabled = true
+
+
 func _build_people_panel() -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override(
@@ -1108,6 +1318,28 @@ func _refresh_ui() -> void:
 		var missing_label: Label = ui.missing_label
 		var action_button: Button = ui.action_button
 
+		if not _session.is_building_unlocked(building_id) and level <= 0:
+			level_label.text = "Locked"
+			status_label.visible = true
+			status_label.text = "Requires research: %s" % \
+				_session.get_required_technology_name(building_id)
+			status_label.add_theme_color_override("font_color", COLOR_MUTED)
+			cost_label.text = "Build cost: %s" % _format_cost(
+				_session.get_next_cost(building_id)
+			)
+			cost_label.add_theme_color_override("font_color", COLOR_MUTED)
+			missing_label.text = ""
+			action_button.text = "Locked"
+			action_button.disabled = true
+			if definition.worker_capacity_per_level > 0:
+				var locked_workers_label: Label = ui.workers_label
+				var locked_minus_button: Button = ui.assign_minus_button
+				var locked_plus_button: Button = ui.assign_plus_button
+				locked_workers_label.text = "Workers: 0 / 0 (locked)"
+				locked_minus_button.disabled = true
+				locked_plus_button.disabled = true
+			continue
+
 		if level <= 0:
 			level_label.text = "Not built"
 			cost_label.text = "Build cost: %s" % _format_cost(_session.get_next_cost(building_id))
@@ -1178,6 +1410,7 @@ func _refresh_ui() -> void:
 			plus_button.disabled = level <= 0 or assigned >= capacity or unassigned <= 0
 
 	_refresh_assembly_ui()
+	_refresh_research_ui()
 
 
 func _describe_effect(definition: BuildingDefinition) -> String:
@@ -1345,6 +1578,12 @@ func _on_policy_option_pressed(policy_id: String, option_id: String) -> void:
 	if _session == null:
 		return
 	_handle_action_result(_session.set_policy_option(policy_id, option_id))
+
+
+func _on_research_tech_pressed(technology_id: String) -> void:
+	if _session == null:
+		return
+	_handle_action_result(_session.research_technology(technology_id))
 
 
 func _on_approach_toggle_pressed(approach_id: String) -> void:

@@ -16,10 +16,18 @@ func test_data_definitions_are_valid() -> void:
 	assert_true(data != null, "economy data must load")
 	if data == null:
 		return
-	assert_eq(data.data_version, 6, "data version")
+	assert_eq(data.data_version, 7, "data version")
 	assert_eq(
 		data.resource_ids,
-		["food", "wood", "stone", "energy", "tools", "construction_materials"],
+		[
+			"food",
+			"wood",
+			"stone",
+			"energy",
+			"tools",
+			"construction_materials",
+			"knowledge",
+		],
 		"resource order"
 	)
 	assert_eq(
@@ -33,10 +41,14 @@ func test_data_definitions_are_valid() -> void:
 			"housing",
 			"storehouse",
 			"assembly_hall",
+			"learning_centre",
+			"library",
+			"greenhouse",
 		],
 		"building order"
 	)
 	assert_true(data.governance != null, "governance data loaded")
+	assert_true(data.research != null, "research data loaded")
 	for resource_id in data.resource_ids:
 		var resource: ResourceDefinition = data.resources[resource_id]
 		assert_true(resource.storage_capacity > 0.0, "resource storage capacity positive")
@@ -66,6 +78,7 @@ func test_initial_state_matches_data() -> void:
 	assert_almost_eq(session.state.get_stock("energy"), 0.0)
 	assert_almost_eq(session.state.get_stock("tools"), 0.0)
 	assert_almost_eq(session.state.get_stock("construction_materials"), 0.0)
+	assert_almost_eq(session.state.get_stock("knowledge"), 0.0)
 	assert_eq(session.get_level("garden"), 1, "garden starts built")
 	assert_eq(session.get_level("housing"), 1, "housing starts built")
 	assert_eq(session.get_level("forestry"), 0, "forestry starts unbuilt")

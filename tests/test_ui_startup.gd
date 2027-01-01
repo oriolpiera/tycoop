@@ -199,6 +199,37 @@ func test_active_effects_include_approach_overhead() -> void:
 	_cleanup()
 
 
+func test_research_view_elements_exist() -> void:
+	_cleanup()
+	var scene: PackedScene = load("res://scenes/settlement/settlement_screen.tscn")
+	var screen: Control = scene.instantiate()
+	screen.set("save_path", TEST_SAVE_PATH)
+	screen.call("_ready")
+	var labels: Array[Node] = screen.find_children("*", "Label", true, false)
+	var joined := "\n".join(labels.map(func(label: Node) -> String: return (label as Label).text))
+	for needle in [
+		"Research",
+		"Completed research: 0 / 5",
+		"Food systems",
+		"Education and knowledge",
+		"Organization and coordination",
+		"Crop rotation",
+		"Public education",
+		"Season extension",
+		"Shared learning",
+		"Participatory planning",
+		"Learning centre",
+		"Community library",
+		"Greenhouse",
+		"Requires research: Public education",
+		"Requires research: Season extension",
+		"Missing: 25 more knowledge",
+	]:
+		assert_true(joined.contains(needle), "research UI contains: %s" % needle)
+	screen.free()
+	_cleanup()
+
+
 func test_screen_loads_backup_when_main_save_is_missing() -> void:
 	_cleanup()
 	var data := _make_data()

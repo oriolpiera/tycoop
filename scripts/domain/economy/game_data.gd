@@ -1,7 +1,7 @@
 class_name GameData
 extends RefCounted
 
-const SUPPORTED_DATA_VERSION := 6
+const SUPPORTED_DATA_VERSION := 7
 
 var data_version: int = 0
 var resource_ids: Array[String] = []
@@ -23,6 +23,7 @@ var stable_threshold: int = 70
 var strained_threshold: int = 45
 var offline_cap_seconds: float = 28800.0
 var governance: GovernanceData = null
+var research: ResearchData = null
 
 
 static func load_from_file(path: String) -> GameData:
@@ -47,7 +48,37 @@ static func load_from_file(path: String) -> GameData:
 			push_error("Invalid governance data in %s" % governance_path)
 			return null
 		data.governance = governance
+	var research_path := path.get_base_dir().path_join("research.json")
+	if FileAccess.file_exists(research_path):
+		var research := ResearchData.load_from_file(research_path)
+		if research == null or not _validate_research(data, research):
+			push_error("Invalid research data in %s" % research_path)
+			return null
+		data.research = research
+	if data.research == null:
+		for building_id in data.building_ids:
+			var building: BuildingDefinition = data.buildings[building_id]
+			if not building.required_technology.is_empty():
+				return null
 	return data
+
+
+static func _validate_research(data: GameData, research: ResearchData) -> bool:
+	for technology_id in research.technology_ids:
+		var technology: Dictionary = research.technologies[technology_id]
+		for resource_id in technology.get("cost", {}):
+			if not data.resources.has(resource_id):
+				return false
+		for building_id in technology.get("unlock_buildings", []):
+			if not data.buildings.has(building_id):
+				return false
+	for building_id in data.building_ids:
+		var building: BuildingDefinition = data.buildings[building_id]
+		if building.required_technology.is_empty():
+			continue
+		if not research.technologies.has(building.required_technology):
+			return false
+	return true
 
 
 static func _validate_governance(data: GameData, governance: GovernanceData) -> bool:

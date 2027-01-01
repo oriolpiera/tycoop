@@ -12,6 +12,7 @@ var policies: Dictionary = {}
 var proposals: Dictionary = {}
 var events: Dictionary = {}
 var approaches: Dictionary = {}
+var researched: Dictionary = {}
 
 
 static func create_initial(data: GameData) -> GameState:

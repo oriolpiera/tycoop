@@ -163,6 +163,8 @@ Acceptance:
 - No progression dead ends.
 - Technology data is maintainable.
 
+**Implementation note (M8 delivered):** `data/research.json` v1 with 3 categories and 5 technologies (costs/prerequisites/modifiers/unlocks); Knowledge resource from Learning centre and unlocked Community library; Greenhouse unlocked by Season extension; crop rotation/shared learning/participatory planning provide efficiency/capability modifiers; research tree validated acyclic/reachable; Research view and locked-building requirements in Settlement; save schema v7 persists researched techs with v1–v6 migration. See D-035 to D-038 and `docs/PLAN_M8.md`.
+
 ## M9 — Public services and social development
 **Goal:** expand beyond subsistence.
 

@@ -31,6 +31,8 @@ Population, housing, workforce, assignments, needs, services and leisure.
 ### Research
 Technology tree, research progress and unlocked capabilities.
 
+**M8 implementation note:** Research view lists 3 categories and 5 technologies from `data/research.json`; technologies cost stored Knowledge and materials, require prerequisites, apply efficiency/capability modifiers and unlock Community library and Greenhouse buildings. Learning centre produces Knowledge from the start; locked buildings remain visible with research requirements. See D-035 to D-038 and `docs/PLAN_M8.md`.
+
 ### Assembly
 Current proposals, decisions, policy settings and community priorities.
 

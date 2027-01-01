@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 7,
   "offline_progression": {
     "cap_seconds": 28800.0
   },
@@ -17,7 +17,8 @@
     "stone": 15.0,
     "energy": 0.0,
     "tools": 0.0,
-    "construction_materials": 0.0
+    "construction_materials": 0.0,
+    "knowledge": 0.0
   },
   "starting_buildings": {
     "garden": 1,
@@ -68,6 +69,12 @@
       "display_name": "Construction materials",
       "description": "Processed components for building and upgrades.",
       "storage_capacity": 100.0
+    },
+    {
+      "id": "knowledge",
+      "display_name": "Knowledge",
+      "description": "Shared learning and research capacity accumulated by the community.",
+      "storage_capacity": 200.0
     }
   ],
   "buildings": [
@@ -177,7 +184,8 @@
         "stone": 100,
         "energy": 100,
         "tools": 50,
-        "construction_materials": 50
+        "construction_materials": 50,
+        "knowledge": 50
       }
     },
     {
@@ -192,6 +200,56 @@
       },
       "cost_growth": 1.6,
       "worker_capacity_per_level": 0
+    },
+    {
+      "id": "learning_centre",
+      "display_name": "Learning centre",
+      "description": "A shared room for study, discussion and practical learning. Produces knowledge.",
+      "base_cost": {
+        "wood": 30,
+        "stone": 20
+      },
+      "cost_growth": 1.6,
+      "worker_capacity_per_level": 1,
+      "outputs": {
+        "knowledge": 0.06
+      }
+    },
+    {
+      "id": "library",
+      "display_name": "Community library",
+      "description": "A shared library and study space that produces knowledge faster.",
+      "base_cost": {
+        "wood": 50,
+        "stone": 30,
+        "tools": 5,
+        "construction_materials": 10
+      },
+      "cost_growth": 1.6,
+      "worker_capacity_per_level": 1,
+      "required_technology": "public_education",
+      "outputs": {
+        "knowledge": 0.11
+      }
+    },
+    {
+      "id": "greenhouse",
+      "display_name": "Greenhouse",
+      "description": "A season-extending greenhouse that turns a little energy into more food.",
+      "base_cost": {
+        "wood": 60,
+        "stone": 30,
+        "construction_materials": 12
+      },
+      "cost_growth": 1.6,
+      "worker_capacity_per_level": 1,
+      "required_technology": "season_extension",
+      "inputs": {
+        "energy": 0.04
+      },
+      "outputs": {
+        "food": 0.35
+      }
     }
   ]
 }

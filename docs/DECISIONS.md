@@ -2,6 +2,30 @@
 
 Record consequential decisions here. Newest entries go first.
 
+## D-038 — Save schema v7 for researched technologies
+**Status:** Accepted  
+**Decision:** Save schema v7 stores `researched` as an id→bool map validated against research definitions (non-boolean rejected, unknown IDs ignored). v1–v6 saves migrate with empty research; legacy stock parsing allows missing newly introduced `knowledge` resource while keeping prior required resources strict (v1–v3 require the original four, v4–v6 require the six M5 resources, v7 requires all seven).  
+**Context:** M8 adds persistent research state and a new stock while older saves must remain loadable.  
+**Consequences:** Existing saves remain compatible; invalid research state is rejected safely.
+
+## D-037 — Research modifiers share the governance modifier pipeline
+**Status:** Accepted  
+**Decision:** ResearchSimulator contributes active technology modifiers to GovernanceSimulator.get_active_modifiers so production, food use, storage and participation/coordination modifiers combine multiplicatively/additively with policies, proposals, events and approaches and are reflected in the active-effects summary.  
+**Context:** M8 efficiency/capability technologies must change real simulation values transparently.  
+**Consequences:** One modifier path for all governance/research effects; tests verify research changes consumption/coordination/indicators.
+
+## D-036 — Research-gated buildings and unlock lists
+**Status:** Accepted  
+**Decision:** BuildingDefinition supports optional `required_technology`; GameSession build/upgrade rejects locked buildings; technology definitions list `unlock_buildings`; locked buildings remain visible in Settlement with requirement text. Learning centre is available from the start; Community library is unlocked by Public education; Greenhouse by Season extension.  
+**Context:** M8 requires meaningful unlocks rather than only numeric bonuses.  
+**Consequences:** New options are visible and explained; cross-references are validated at load; unlocking makes buildings buildable/upgradable immediately.
+
+## D-035 — Knowledge resource and data-driven research tree
+**Status:** Accepted  
+**Decision:** Add Knowledge resource (storage 200) produced by worker-staffed Learning centre (0.06/s) and Community library (0.11/s); research content lives in separate `data/research.json` (version 1) with categories and one-time technologies having cost, prerequisites, modifiers, unlock_buildings and effects summary. Researching deducts costs immediately once prerequisites are met; graph must be acyclic and every technology reachable from the start.  
+**Context:** M8 requires research categories, unlocks, efficiency/capability technologies and education/knowledge systems with maintainable data and no dead ends.  
+**Consequences:** Content is editable without code changes; economy data version 7; Research view shows category/tech cards and actions; tests verify reachability and costs.
+
 ## D-034 — Save schema v6 for organizational approaches
 **Status:** Accepted  
 **Decision:** Save schema v6 persists active approaches as an id→bool map with validation (non-boolean rejected, unknown IDs ignored). v1–v5 saves migrate with empty approaches so defaults apply.  

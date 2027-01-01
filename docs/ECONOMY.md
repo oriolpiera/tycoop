@@ -178,3 +178,5 @@ Create unit tests for:
 **M6 implementation note:** governance policies, proposals and events apply data-driven modifiers to simulation: multiplicative production/food-consumption/storage modifiers and additive participation/coordination bonuses. Assembly hall gates decisions and raises participation/coordination indicators. See D-027 to D-030 and `docs/PLAN_M6.md`.
 
 **M7 implementation note:** four composable organizational approaches feed the same modifier pipeline with explicit trade-offs; combining approaches beyond the first applies data-driven coordination overhead (`approach_overhead_per_extra` 0.05). Active approach state persists in save schema v6. See D-031 to D-034 and `docs/PLAN_M7.md`.
+
+**M8 implementation note:** Knowledge resource is produced by Learning centre and unlocked Community library; data-driven research technologies cost stored resources, require prerequisites, unlock buildings (Community library, Greenhouse) and/or apply efficiency/capability modifiers through the shared modifier pipeline. Research modifiers combine with governance effects in production, food use, storage and indicators. See D-035 to D-038 and `docs/PLAN_M8.md`.

@@ -1,60 +1,63 @@
 # NEXT_STEPS — LA COMUNA
 
 ## Project status
-- Overall status: M7 implemented; M8 next.
-- Last completed milestone: M7 — Organizational approaches.
-- Current implementation status: Runnable Godot 4.8 Settlement + Assembly views with production chains, storage, population/workforce, wellbeing, policies, proposals, events, composable organizational approaches, offline progression and robust saves.
-- Current milestone: M8 — Research and technology (not started).
+- Overall status: M8 implemented; M9 next.
+- Last completed milestone: M8 — Research and technology.
+- Current implementation status: Runnable Godot 4.8 Settlement, Assembly and Research views with production chains, storage, population/workforce, wellbeing, governance, organizational approaches, research/knowledge systems, offline progression and robust saves.
+- Current milestone: M9 — Public services and social development (not started).
 
-## What M7 delivered
-- Four composable organizational approaches in `data/governance.json` (version 2), adoptable/withdrawable in the Assembly view once Assembly hall is built:
-  - Democratic planning: Production +4%, Storage +6%, Coordination +15%, Participation -8%.
-  - Worker cooperatives: Production +7%, Participation +10%, Coordination -10%.
-  - Self-management and federation: Participation +16%, Food use -5%, Production -6%, Coordination -6%.
-  - Representative institutions: Coordination +12%, Food use -3%, Storage +4%, Participation -6%.
-- Combination coordination overhead configurable via `approach_overhead_per_extra` (0.05 per additional approach beyond the first), subtracted from coordination.
-- Active approaches feed the existing modifier pipeline (production/food/storage multipliers, participation/coordination bonuses), so simulation, indicators and effect summaries update consistently.
-- Assembly UI section `Organizational approaches` with description, effects summary, status (Locked/Not adopted/Active) and Adopt/Withdraw/ Locked buttons; active effects summary and indicators update immediately.
-- No single approach dominates: tests verify all pairs are non-dominating and every approach has an explicit trade-off.
-- At least two viable combinations tested:
-  - Planning + Representative institutions: coordination-heavy (coordination 67%, participation 26%, production >1, storage boost).
-  - Worker cooperatives + Self-management: participation-heavy (participation 66%, coordination 24%, production >1, food demand reduced).
-- Adopting all four demonstrates overhead: coordination bonus +11% minus 15% overhead, producing a real trade-off vs coordination-heavy combos.
-- Save schema v6 persists active approaches; v1–v5 saves migrate with empty approaches; invalid v6 approach values rejected; unknown IDs ignored.
-- Docs updated: README, NEXT_STEPS, DECISIONS D-031–D-034, DEVELOPMENT, PLAN_M7, ROADMAP, GAME_DESIGN, ECONOMY, POLITICAL_SYSTEMS.
+## What M8 delivered
+- New resource **Knowledge** (storage capacity 200; Storehouse adds +50 knowledge capacity per level).
+- New buildings:
+  - **Learning centre:** base cost 30 wood + 20 stone; 1 worker slot per level; produces 0.06 knowledge/s; available from start.
+  - **Community library:** base cost 50 wood + 30 stone + 5 tools + 10 construction materials; 1 worker slot; produces 0.11 knowledge/s; requires research **Public education**.
+  - **Greenhouse:** base cost 60 wood + 30 stone + 12 construction materials; 1 worker slot; inputs 0.04 energy/s, outputs 0.35 food/s; requires research **Season extension**.
+- `data/research.json` (version 1) with 3 categories and 5 technologies:
+  - Food systems: **Crop rotation** (25 knowledge; Food use -5%), **Season extension** (60 knowledge + 4 tools + 8 construction materials; requires Crop rotation; unlocks Greenhouse).
+  - Education and knowledge: **Public education** (40 knowledge; unlocks Community library; Coordination +5%), **Shared learning** (70 knowledge; requires Public education; Coordination +5%, Participation +5%).
+  - Organization and coordination: **Participatory planning** (50 knowledge + 3 tools; requires Crop rotation; Production +3%, Coordination +5%).
+- Research is immediate on paying costs from stock; prerequisites must be researched; technology modifiers merge through existing governance modifier pipeline and combine with policies/approaches; unlocked buildings become buildable/upgradable.
+- Building definitions support `required_technology`; locked buildings show `Locked` / `Requires research: ...` in Settlement.
+- Research view/tab with summary, knowledge capacity, category sections, tech cards (description, effects, cost, prerequisites, status `Available`/`Locked`/`Completed`, missing resources, Research button), and navigation.
+- Technology graph validated acyclic; all techs reachable from start with renewable knowledge/resources (no dead ends).
+- Save schema v7 persists `researched` map with validation; v1–v6 migrations default to empty research and tolerate missing knowledge stock in older saves.
+- Economy data version 7.
+- Docs updated: README, NEXT_STEPS, DECISIONS D-035–D-038, DEVELOPMENT, PLAN_M8, ROADMAP, GAME_DESIGN, ECONOMY, PROGRESSION.
 
 ## Tests performed
-- `godot --headless --path . -s res://tests/run_tests.gd` → 72 tests, 0 failures.
-  - New M7 tests: approach require hall/toggle/modifiers, pairwise non-dominance and explicit downsides, two viable combinations with different strengths, all-four overhead, approach save round trip + v5 migration + invalid/unknown validation.
-  - All M1–M6 tests still pass.
+- `godot --headless --path . -s res://tests/run_tests.gd` → 80 tests, 0 failures.
+  - New M8 tests: research data/categories/techs; building locks; learning centre knowledge production; prerequisites/costs; crop rotation food modifier; season extension unlock + greenhouse rates; public education unlock/library + knowledge/modifier; reachability/no dead ends and reference validation; research save round trip/v6 migration/invalid/unknown validation; Research UI elements.
+  - All M1–M7 tests still pass.
 - `godot --headless --path . --quit-after 2` → main scene loads and exits 0.
-- Headless UI check: approach cards/effects render, after Assembly hall Adopt becomes enabled, adopting an approach updates indicators and active effects.
+- Headless UI check: Research nav switches view, categories/tech cards/locked building requirements render, research action increments completion to 1/5 and updates card state.
 
 ## Known limitations
-- Approaches are global modifier bundles; no per-sector/per-building institutional variation, weighted voting/deliberation mechanics, or inter-community federation yet.
-- Overhead applies uniformly to coordination; specific pairwise synergies/tensions are not yet modelled.
-- No research/technology (M8), public services (M9), automation/work time (M10), ecology (M11), federation (M12) or release polish (M13).
+- Research is instant upon paying costs rather than timed progress; no research queue/education levels or scholars yet.
+- Only 5 technologies/3 categories and 2 unlocked buildings; M9 expansion will add public services and deeper needs.
+- Building-level efficiency targeting and research speed modifiers are not modelled yet.
+- No public services (M9), automation/work time (M10), ecology (M11), federation (M12) or release polish (M13).
 - Android export still unverified end-to-end: only `android_release.apk` template installed, no release keystore, no device test.
 
-## Next task — M8: Research and technology
-Implement only after reviewing M8 acceptance with the user. Planned features from `ROADMAP.md`:
-- Research categories.
-- Unlocks.
-- Efficiency and capability technologies.
-- Education and knowledge systems.
+## Next task — M9: Public services and social development
+Implement only after reviewing M9 acceptance with the user. Planned features from `ROADMAP.md`:
+- Healthcare.
+- Education.
+- Culture.
+- Public transport or equivalent shared infrastructure.
+- More detailed needs and wellbeing.
 
 Acceptance:
-- Research unlocks meaningful new options.
-- No progression dead ends.
-- Technology data is maintainable.
+- Services improve identifiable needs.
+- Resource and labour costs are clear.
+- Quality of life is more than a single score.
 - Update documentation, `NEXT_STEPS.md` and `docs/DECISIONS.md`.
 
-Open M8 design questions to resolve before coding:
-- Research categories, points/resource model, and how education/knowledge systems are represented.
-- Which unlocks/technologies are meaningful capabilities vs simple percentage bonuses.
-- UI for research screen and progression visibility.
-- Save schema migration for research progress/unlocks.
-- How to avoid dead ends and keep technology data maintainable.
+Open M9 design questions to resolve before coding:
+- Which services (clinic, school/library, cultural centre, shared transport) and which needs they satisfy.
+- How needs and wellbeing become multi-dimensional beyond food security/housing access.
+- Service coverage/capacity and worker assignment model.
+- UI for services/needs and explanations.
+- Save schema migration for service state/needs.
 
 ## Decisions already established
 - Product: LA COMUNA, Android-first incremental/idle game.

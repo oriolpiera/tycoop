@@ -49,6 +49,7 @@ static func get_active_modifiers(data: GameData, state: GameState) -> Dictionary
 		if bool(state.approaches[approach_id]):
 			_merge_modifiers(modifiers, approach.get("modifiers", {}))
 
+	_merge_modifiers(modifiers, ResearchSimulator.get_active_modifiers(data, state))
 	return modifiers
 
 
