@@ -699,12 +699,24 @@ func _describe_effect(definition: BuildingDefinition) -> String:
 			_format_number(amount),
 			resource.display_name.to_lower(),
 		])
+	var storage_parts: Array[String] = []
+	for resource_id in definition.storage_capacity_per_level:
+		var amount := float(definition.storage_capacity_per_level[resource_id])
+		if amount > 0.0:
+			var resource: ResourceDefinition = _session.data.resources[resource_id]
+			storage_parts.append("+%s %s" % [
+				_format_number(amount),
+				resource.display_name.to_lower(),
+			])
 	var result := ""
 	if not output_parts.is_empty():
 		result = "Each level: %s" % ", ".join(output_parts)
 	if not input_parts.is_empty():
 		var input_text := "Uses %s" % ", ".join(input_parts)
 		result = input_text if result.is_empty() else "%s · %s" % [result, input_text]
+	if not storage_parts.is_empty():
+		var storage_text := "Storage per level: %s" % ", ".join(storage_parts)
+		result = storage_text if result.is_empty() else "%s · %s" % [result, storage_text]
 	if result.is_empty():
 		return "No effect yet."
 	if definition.worker_capacity_per_level > 0:
@@ -733,6 +745,19 @@ func _describe_contribution(
 		parts.append("+%d housing" % (
 			definition.housing_capacity_per_level * _level
 		))
+	if not definition.storage_capacity_per_level.is_empty():
+		var storage_parts: Array[String] = []
+		for resource_id in definition.storage_capacity_per_level:
+			var bonus := float(definition.storage_capacity_per_level[resource_id]) \
+				* float(_level)
+			if bonus > 0.0:
+				var resource: ResourceDefinition = _session.data.resources[resource_id]
+				storage_parts.append("+%s %s" % [
+					_format_number(bonus),
+					resource.display_name.to_lower(),
+				])
+		if not storage_parts.is_empty():
+			parts.append("storage: %s" % ", ".join(storage_parts))
 	if parts.is_empty():
 		if not definition.outputs.is_empty():
 			return "no output"

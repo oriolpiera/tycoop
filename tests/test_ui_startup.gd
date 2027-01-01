@@ -99,6 +99,33 @@ func test_screen_surfaces_save_failure_warning() -> void:
 	_cleanup_failure_paths()
 
 
+func test_storehouse_ui_describes_storage_bonuses() -> void:
+	_cleanup()
+	var data := _make_data()
+	if data == null:
+		return
+	var scene: PackedScene = load("res://scenes/settlement/settlement_screen.tscn")
+	var screen: Control = scene.instantiate()
+	screen.set("save_path", TEST_SAVE_PATH)
+	screen.call("_ready")
+	var labels: Array[Node] = screen.find_children("*", "Label", true, false)
+	var joined := "\n".join(labels.map(func(label: Node) -> String: return (label as Label).text))
+	assert_true(joined.contains("Storage per level:"), "storehouse per-level storage shown")
+	assert_true(joined.contains("+100 food"), "storehouse food bonus shown")
+	assert_true(joined.contains("+50 tools"), "storehouse tools bonus shown")
+	var contribution := str(screen.call(
+		"_describe_contribution",
+		data.buildings["storehouse"],
+		2,
+		{}
+	))
+	assert_true(contribution.contains("storage:"), "built storehouse contribution shown")
+	assert_true(contribution.contains("+200 food"), "doubled food storage bonus shown")
+	assert_true(contribution.contains("+100 tools"), "doubled tools storage bonus shown")
+	screen.free()
+	_cleanup()
+
+
 func test_screen_loads_backup_when_main_save_is_missing() -> void:
 	_cleanup()
 	var data := _make_data()
