@@ -75,7 +75,10 @@ func test_food_shortage_warning_and_recovery() -> void:
 	assert_true(not draining.is_empty(), "draining warning present")
 	assert_eq(str(draining.get("severity", "")), "warning", "draining severity")
 	assert_true(str(draining.get("message", "")).contains("Demand"), "cause shown")
-	assert_true(not str(draining.get("hint", "")).is_empty(), "remedy shown")
+	assert_true(
+		str(draining.get("hint", "")).contains("upgrade Community garden then assign another worker"),
+		"remedy explains upgrading alone is insufficient"
+	)
 
 	session.state.stocks["food"] = 0.2
 	session.advance(10.0)
@@ -120,13 +123,48 @@ func test_low_food_reserves_warning_and_recovery() -> void:
 	var low_warning := _find_warning(low_report, "low_food_reserves")
 	assert_true(not low_warning.is_empty(), "low reserves warning present")
 	assert_eq(str(low_warning.get("severity", "")), "warning")
-	assert_true(not str(low_warning.get("hint", "")).is_empty(), "remedy shown")
+	assert_true(
+		str(low_warning.get("hint", "")).contains("Keep food production staffed"),
+		"surplus production hint rebuilds reserves"
+	)
 
 	session.advance(15.0)
 	var recovered := session.get_wellbeing_report()
 	assert_eq(int(recovered.get("score", -1)), 100, "wellbeing recovers as reserves rebuild")
 	assert_true(_find_warning(recovered, "low_food_reserves").is_empty(),
 		"low reserves warning clears")
+
+
+func test_balanced_food_production_hint_requires_surplus() -> void:
+	var session := _make_session()
+	if session == null:
+		return
+	session.state.population = 20
+	session.state.stocks["food"] = 0.0
+	var empty_report := session.get_wellbeing_report()
+	var empty_warning := _find_warning(empty_report, "food_empty")
+	assert_true(not empty_warning.is_empty(), "empty reserves warning with balanced production")
+	assert_true(
+		str(empty_warning.get("message", "")).contains("matches demand"),
+		"balanced production message"
+	)
+	assert_true(
+		str(empty_warning.get("hint", "")).contains("above demand"),
+		"balanced production hint asks for surplus"
+	)
+
+	session.state.stocks["food"] = 1.0
+	var low_report := session.get_wellbeing_report()
+	var low_warning := _find_warning(low_report, "low_food_reserves")
+	assert_true(not low_warning.is_empty(), "low reserves warning with balanced production")
+	assert_true(
+		str(low_warning.get("hint", "")).contains("above demand"),
+		"balanced low reserves hint asks for surplus"
+	)
+	assert_true(
+		str(_find_factor(low_report, "food").get("summary", "")).contains("matches demand"),
+		"balanced production summary"
+	)
 
 
 func test_housing_overcrowding_warning_and_recovery() -> void:

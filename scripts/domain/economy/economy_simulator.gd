@@ -163,7 +163,10 @@ static func get_wellbeing_report(data: GameData, state: GameState) -> Dictionary
 		food_summary = "There are no food reserves and production is below demand."
 	elif food_stock <= 0.0:
 		food_status = "warning"
-		food_summary = "Food reserves are empty, though production covers demand."
+		if net_food > EPSILON:
+			food_summary = "Food reserves are empty, but production exceeds demand."
+		else:
+			food_summary = "Food reserves are empty and production only matches demand."
 	elif net_food < -EPSILON:
 		food_status = "warning"
 		food_summary = "Reserves are shrinking: demand is %s but production is %s." % [
@@ -172,7 +175,10 @@ static func get_wellbeing_report(data: GameData, state: GameState) -> Dictionary
 		]
 	elif food_security < 0.99:
 		food_status = "warning"
-		food_summary = "Production covers demand, but food reserves are still low."
+		if net_food > EPSILON:
+			food_summary = "Production exceeds demand, but food reserves are still low."
+		else:
+			food_summary = "Production only matches demand, and food reserves are still low."
 	else:
 		food_summary = "Production covers demand and food reserves are healthy."
 
@@ -230,13 +236,22 @@ static func get_wellbeing_report(data: GameData, state: GameState) -> Dictionary
 				"hint": "Assign workers to food production; if none are free, move one or upgrade Community garden then assign another worker.",
 			})
 		elif food_stock <= 0.0:
-			warnings.append({
-				"id": "food_empty",
-				"severity": "warning",
-				"title": "Food reserves empty",
-				"message": "Production covers demand, but there is no reserve.",
-				"hint": "Keep food production staffed so reserves can rebuild.",
-			})
+			if net_food > EPSILON:
+				warnings.append({
+					"id": "food_empty",
+					"severity": "warning",
+					"title": "Food reserves empty",
+					"message": "Production exceeds demand, but there is no reserve.",
+					"hint": "Keep food production staffed so reserves can rebuild.",
+				})
+			else:
+				warnings.append({
+					"id": "food_empty",
+					"severity": "warning",
+					"title": "Food reserves empty",
+					"message": "Production only matches demand, so reserves cannot rebuild.",
+					"hint": "Increase food production above demand to rebuild reserves.",
+				})
 		elif net_food < -EPSILON:
 			warnings.append({
 				"id": "food_draining",
@@ -250,6 +265,9 @@ static func get_wellbeing_report(data: GameData, state: GameState) -> Dictionary
 			})
 		elif food_security < 0.99:
 			var cover_seconds := int(floor(food_stock / consumption))
+			var reserve_hint := "Increase food production above demand to rebuild reserves."
+			if net_food > EPSILON:
+				reserve_hint = "Keep food production staffed so reserves can rebuild."
 			warnings.append({
 				"id": "low_food_reserves",
 				"severity": "warning",
@@ -258,7 +276,7 @@ static func get_wellbeing_report(data: GameData, state: GameState) -> Dictionary
 					cover_seconds,
 					int(round(data.food_cover_target_seconds)),
 				],
-				"hint": "Keep food production staffed so reserves can rebuild.",
+				"hint": reserve_hint,
 			})
 
 	if population > housing_capacity:
