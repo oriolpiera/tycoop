@@ -1,7 +1,7 @@
 class_name GovernanceData
 extends RefCounted
 
-const SUPPORTED_VERSION := 1
+const SUPPORTED_VERSION := 2
 const MODIFIER_KEYS := [
 	"production_multiplier",
 	"food_consumption_multiplier",
@@ -18,8 +18,11 @@ var coordination_base: float = 0.0
 var coordination_per_hall_level: float = 0.0
 var coordination_population_free: float = 0.0
 var coordination_population_penalty_per_person: float = 0.0
+var approach_overhead_per_extra: float = 0.0
 var policy_ids: Array[String] = []
 var policies: Dictionary = {}
+var approach_ids: Array[String] = []
+var approaches: Dictionary = {}
 var proposal_ids: Array[String] = []
 var proposals: Dictionary = {}
 var event_ids: Array[String] = []
@@ -69,6 +72,7 @@ static func from_dict(raw: Variant) -> GovernanceData:
 		"coordination_per_hall_level": "coordination_per_hall_level",
 		"coordination_population_free": "coordination_population_free",
 		"coordination_population_penalty_per_person": "coordination_population_penalty_per_person",
+		"approach_overhead_per_extra": "approach_overhead_per_extra",
 	}
 	for key in numeric_fields:
 		var value: Variant = indicators.get(key)
@@ -88,6 +92,16 @@ static func from_dict(raw: Variant) -> GovernanceData:
 			return null
 		data.policies[policy.id] = policy
 		data.policy_ids.append(policy.id)
+
+	var approaches_value: Variant = payload.get("approaches")
+	if not approaches_value is Array:
+		return null
+	for item in approaches_value:
+		var approach := _parse_approach(item)
+		if approach.is_empty() or data.approaches.has(approach.id):
+			return null
+		data.approaches[approach.id] = approach
+		data.approach_ids.append(approach.id)
 
 	var proposals_value: Variant = payload.get("proposals")
 	if not proposals_value is Array:
@@ -153,6 +167,39 @@ static func _parse_policy(raw: Variant) -> Dictionary:
 		"default_option": default_option,
 		"option_ids": option_ids,
 		"options": options,
+	}
+
+
+static func _parse_approach(raw: Variant) -> Dictionary:
+	if not raw is Dictionary:
+		return {}
+	var payload: Dictionary = raw
+	var approach_id: Variant = payload.get("id")
+	var display_name: Variant = payload.get("display_name")
+	var description: Variant = payload.get("description")
+	var effects_summary: Variant = payload.get("effects_summary", "")
+	var required_value: Variant = payload.get("required_hall_level", 1)
+	if not approach_id is String or approach_id.is_empty():
+		return {}
+	if not display_name is String or not description is String:
+		return {}
+	if not effects_summary is String:
+		return {}
+	if not (required_value is int or required_value is float):
+		return {}
+	var required_number := float(required_value)
+	if required_number < 0.0 or required_number != floorf(required_number):
+		return {}
+	var modifiers: Variant = _parse_modifiers(payload.get("modifiers", {}))
+	if modifiers == null:
+		return {}
+	return {
+		"id": approach_id,
+		"display_name": display_name,
+		"description": description,
+		"required_hall_level": int(required_number),
+		"effects_summary": effects_summary,
+		"modifiers": modifiers,
 	}
 
 
@@ -342,6 +389,10 @@ func get_policy_option(policy_id: String, option_id: String) -> Dictionary:
 		return {}
 	var options: Dictionary = policy.get("options", {})
 	return options.get(option_id, {})
+
+
+func get_approach(approach_id: String) -> Dictionary:
+	return approaches.get(approach_id, {})
 
 
 func get_proposal(proposal_id: String) -> Dictionary:

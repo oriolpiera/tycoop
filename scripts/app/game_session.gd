@@ -156,6 +156,46 @@ func resolve_event(event_id: String, choice_id: String) -> Dictionary:
 	}
 
 
+func is_approach_active(approach_id: String) -> bool:
+	return state.approaches.has(approach_id) and bool(state.approaches[approach_id])
+
+
+func set_approach_active(approach_id: String, active: bool) -> Dictionary:
+	if data.governance == null:
+		return _failure("No governance data available.")
+	var approach := data.governance.get_approach(approach_id)
+	if approach.is_empty():
+		return _failure("Unknown organizational approach.")
+	var display_name := str(approach.get("display_name", approach_id))
+	var currently_active := is_approach_active(approach_id)
+	if active:
+		var required_level := int(approach.get("required_hall_level", 0))
+		if GovernanceSimulator.get_hall_level(data, state) < required_level:
+			return _failure("Build %s first." % _assembly_building_name())
+		if currently_active:
+			return _failure("%s is already active." % display_name)
+		state.approaches[approach_id] = true
+		var message := "Approach adopted: %s." % display_name
+		var active_count := 0
+		for id in state.approaches:
+			if bool(state.approaches[id]) \
+					and not data.governance.get_approach(str(id)).is_empty():
+				active_count += 1
+		if active_count > 1 and data.governance.approach_overhead_per_extra > 0.0:
+			message += " Combining approaches adds %d%% coordination overhead." % int(round(
+				data.governance.approach_overhead_per_extra * 100.0
+			))
+		return {"ok": true, "message": message, "missing": {}}
+	if not currently_active:
+		return _failure("%s is not active." % display_name)
+	state.approaches.erase(approach_id)
+	return {
+		"ok": true,
+		"message": "Approach withdrawn: %s." % display_name,
+		"missing": {},
+	}
+
+
 func _apply_choice_costs_and_effects(choice: Dictionary) -> Dictionary:
 	var costs: Dictionary = choice.get("costs", {})
 	var missing := EconomySimulator.get_missing(state, costs)

@@ -48,6 +48,7 @@ var _modifiers_label: Label
 var _assembly_notice_label: Label
 var _events_empty_label: Label
 var _policy_ui: Dictionary = {}
+var _approach_ui: Dictionary = {}
 var _proposal_ui: Dictionary = {}
 var _event_ui: Dictionary = {}
 var _refresh_elapsed := 0.0
@@ -386,12 +387,13 @@ func _build_assembly_view() -> void:
 	_modifiers_label = _make_label("", 22, COLOR_MUTED)
 	_modifiers_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	indicators_box.add_child(_modifiers_label)
-	var explanation := _make_label(
+	var explanation_text := \
 		"Indicators rise with Assembly hall levels and active decisions; coordination falls beyond %d residents." \
-			% int(round(governance.coordination_population_free)),
-		20,
-		COLOR_MUTED
-	)
+		% int(round(governance.coordination_population_free))
+	if governance.approach_overhead_per_extra > 0.0:
+		explanation_text += " Each additional organizational approach adds %d%% coordination overhead." \
+			% int(round(governance.approach_overhead_per_extra * 100.0))
+	var explanation := _make_label(explanation_text, 20, COLOR_MUTED)
 	explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	indicators_box.add_child(explanation)
 
@@ -400,6 +402,12 @@ func _build_assembly_view() -> void:
 		var policy: Dictionary = governance.policies.get(policy_id, {})
 		if not policy.is_empty():
 			content.add_child(_build_policy_card(policy))
+
+	content.add_child(_make_label("Organizational approaches", 30, COLOR_TEXT))
+	for approach_id in governance.approach_ids:
+		var approach: Dictionary = governance.approaches.get(approach_id, {})
+		if not approach.is_empty():
+			content.add_child(_build_approach_card(approach))
 
 	content.add_child(_make_label("Proposals", 30, COLOR_TEXT))
 	for proposal_id in governance.proposal_ids:
@@ -460,6 +468,47 @@ func _build_policy_card(policy: Dictionary) -> PanelContainer:
 		row.add_child(button)
 		option_buttons[str(option_id)] = button
 	_policy_ui[policy_id] = {"card": card, "buttons": option_buttons}
+	return card
+
+
+func _build_approach_card(approach: Dictionary) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override(
+		"panel",
+		_make_style(COLOR_PANEL, 20, 18, COLOR_BORDER, 1)
+	)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 8)
+	card.add_child(content)
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override("separation", 12)
+	content.add_child(heading)
+	var title := _make_label(str(approach.get("display_name", "")), 28, COLOR_TEXT)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(title)
+	var status_label := _make_label("Not adopted", 22, COLOR_MUTED)
+	status_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	heading.add_child(status_label)
+	var description := _make_label(str(approach.get("description", "")), 22, COLOR_MUTED)
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(description)
+	var effects := _make_label(
+		"Effects: %s" % str(approach.get("effects_summary", "")),
+		22,
+		COLOR_ACCENT_DARK
+	)
+	effects.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(effects)
+	var button := _make_choice_button("Adopt")
+	button.pressed.connect(
+		_on_approach_toggle_pressed.bind(str(approach.get("id", "")))
+	)
+	content.add_child(button)
+	_approach_ui[str(approach.get("id", ""))] = {
+		"card": card,
+		"status_label": status_label,
+		"button": button,
+	}
 	return card
 
 
@@ -632,6 +681,31 @@ func _refresh_assembly_ui() -> void:
 			else:
 				button.text = "Choose"
 				button.disabled = false
+
+	for approach_id in governance.approach_ids:
+		var approach: Dictionary = governance.approaches.get(approach_id, {})
+		var ui: Dictionary = _approach_ui.get(approach_id, {})
+		var status_label: Label = ui.get("status_label")
+		var button: Button = ui.get("button")
+		if status_label == null or button == null:
+			continue
+		var active := _session.is_approach_active(approach_id)
+		var required_level := int(approach.get("required_hall_level", 0))
+		if active:
+			status_label.text = "Active"
+			status_label.add_theme_color_override("font_color", COLOR_ACCENT)
+			button.text = "Withdraw"
+			button.disabled = false
+		elif hall_level < required_level:
+			status_label.text = "Locked"
+			status_label.add_theme_color_override("font_color", COLOR_MUTED)
+			button.text = "Locked"
+			button.disabled = true
+		else:
+			status_label.text = "Not adopted"
+			status_label.add_theme_color_override("font_color", COLOR_MUTED)
+			button.text = "Adopt"
+			button.disabled = false
 
 	for proposal_id in governance.proposal_ids:
 		var proposal: Dictionary = governance.proposals.get(proposal_id, {})
@@ -1265,6 +1339,13 @@ func _on_policy_option_pressed(policy_id: String, option_id: String) -> void:
 	if _session == null:
 		return
 	_handle_action_result(_session.set_policy_option(policy_id, option_id))
+
+
+func _on_approach_toggle_pressed(approach_id: String) -> void:
+	if _session == null:
+		return
+	var active := _session.is_approach_active(approach_id)
+	_handle_action_result(_session.set_approach_active(approach_id, not active))
 
 
 func _on_proposal_choice_pressed(proposal_id: String, choice_id: String) -> void:

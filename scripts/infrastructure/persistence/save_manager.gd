@@ -2,7 +2,7 @@ class_name SaveManager
 extends RefCounted
 
 const DEFAULT_PATH := "user://savegame.json"
-const SCHEMA_VERSION := 5
+const SCHEMA_VERSION := 6
 const BACKUP_SUFFIX := ".bak"
 const TEMP_SUFFIX := ".tmp"
 const LEGACY_RESOURCE_IDS := ["food", "wood", "stone", "energy"]
@@ -34,6 +34,7 @@ static func serialize(state: GameState, data: GameData) -> Dictionary:
 		"policies": state.policies.duplicate(),
 		"proposals": state.proposals.duplicate(),
 		"events": state.events.duplicate(),
+		"approaches": state.approaches.duplicate(),
 	}
 
 
@@ -67,6 +68,15 @@ static func deserialize(payload: Variant, data: GameData) -> GameState:
 		if not _apply_timestamp(v4_state, raw):
 			return null
 		return v4_state
+	if version == 5:
+		var v5_state := _deserialize_state_fields(raw, data, false)
+		if v5_state == null:
+			return null
+		if not _apply_timestamp(v5_state, raw):
+			return null
+		if not _apply_governance_state(raw, v5_state, data):
+			return null
+		return v5_state
 	if version != SCHEMA_VERSION:
 		return null
 
@@ -77,7 +87,34 @@ static func deserialize(payload: Variant, data: GameData) -> GameState:
 		return null
 	if not _apply_governance_state(raw, state, data):
 		return null
+	if not _apply_approaches_state(raw, state, data):
+		return null
 	return state
+
+
+static func _apply_approaches_state(
+	raw: Dictionary,
+	state: GameState,
+	data: GameData
+) -> bool:
+	var governance := data.governance
+	if governance == null:
+		return true
+	var approaches_value: Variant = raw.get("approaches", {})
+	if not approaches_value is Dictionary:
+		return false
+	var approaches_raw: Dictionary = approaches_value
+	for approach_id in approaches_raw:
+		if not approach_id is String:
+			continue
+		if not governance.approaches.has(approach_id):
+			continue
+		var active_value: Variant = approaches_raw[approach_id]
+		if not active_value is bool:
+			return false
+		if bool(active_value):
+			state.approaches[approach_id] = true
+	return true
 
 
 static func _apply_governance_state(

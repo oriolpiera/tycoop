@@ -147,6 +147,8 @@ Acceptance:
 - No approach is universally dominant.
 - Effects are transparent and tested.
 
+**Implementation note (M7 delivered):** four composable approaches in governance data v2 (democratic planning, worker cooperatives, self-management/federation, representative institutions) with explicit non-dominant trade-offs; coordination overhead 5% per extra active approach; Assembly approach cards with Adopt/Withdraw and effects; save schema v6 persists approaches with v1–v5 migration. Tests cover pairwise non-dominance, two viable combinations (planning+representative vs worker+self-management) and all-four overhead. See D-031 to D-034 and `docs/PLAN_M7.md`.
+
 ## M8 — Research and technology
 **Goal:** provide medium- and long-term progression.
 

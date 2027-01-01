@@ -8,7 +8,7 @@ The game explores socialist and cooperative ideas through gameplay: collective o
 
 ## Current status
 
-**M6 — Assemblies and first governance policies implemented.** The Godot 4.8 project opens and runs on Settlement and Assembly views with resources, production chains, storage, population, workforce, food consumption, growth, wellbeing, warnings, assembly policies, proposals, events, participation/coordination indicators, offline progression and robust local saves.
+**M7 — Organizational approaches implemented.** The Godot 4.8 project opens and runs on Settlement and Assembly views with resources, production chains, storage, population/workforce, food consumption, growth, wellbeing, warnings, assembly policies/proposals/events, composable organizational approaches, indicators, offline progression and robust local saves.
 
 Implemented so far:
 - **M1:** resources, buildings, build/upgrade and production; local save/load.
@@ -16,13 +16,14 @@ Implemented so far:
 - **M3:** derived food security, housing access, wellbeing score/levels, explanations, warnings and recoverable shortages.
 - **M4:** timestamp-based offline progression with cap/summary, clock rollback handling, backup/recovery saves and pause/resume safety.
 - **M5:** Workshop production chain (wood + stone + energy → tools + construction materials), data-driven inputs/outputs, storage caps, Storehouse and bottleneck statuses.
-- **M6:** Assembly hall building unlocking governance; Assembly view with participation/coordination indicators; data-driven policy settings, proposals and first triggered events with costs/choices/modifiers affecting production, food use, storage and indicators; save schema v5 with legacy migration.
+- **M6:** Assembly hall, Assembly view, indicators, policies, proposals, triggered events and governance persistence.
+- **M7:** Composable organizational approaches (democratic planning, worker cooperatives, self-management and federation, representative institutions) with explicit non-dominant trade-offs, combination coordination overhead, Assembly UI adoption/withdrawal and save schema v6.
 
-Not yet implemented: multi-approach organizational systems (M7), research (M8), public services (M9), automation/work time (M10), ecology (M11), federation (M12), release polish (M13).
+Not yet implemented: research and technology (M8), public services (M9), automation/work time (M10), ecology (M11), federation networks (M12), release polish (M13).
 
 See:
 - `AGENTS.md` — permanent instructions for coding agents.
-- `NEXT_STEPS.md` — current task and immediate next action (M7).
+- `NEXT_STEPS.md` — current task and immediate next action (M8).
 - `docs/DEVELOPMENT.md` — verified environment, run/test/export commands and rules.
 - `docs/PLAN_M0_M1.md` — M0/M1 plan, completion evidence and resolved decisions.
 - `docs/PLAN_M2.md` — M2 implementation rules, verification and limitations.
@@ -30,6 +31,7 @@ See:
 - `docs/PLAN_M4.md` — M4 offline progression and persistence details.
 - `docs/PLAN_M5.md` — M5 production chains, storage limits and bottleneck details.
 - `docs/PLAN_M6.md` — M6 governance model, content, verification and limitations.
+- `docs/PLAN_M7.md` — M7 organizational approaches, trade-offs and verification.
 - `docs/VISION.md` — product vision and principles.
 - `docs/GAME_DESIGN.md` — gameplay systems.
 - `docs/ECONOMY.md` — resources, production and simulation rules.

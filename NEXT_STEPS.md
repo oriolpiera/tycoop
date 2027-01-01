@@ -1,62 +1,60 @@
 # NEXT_STEPS — LA COMUNA
 
 ## Project status
-- Overall status: M6 implemented; M7 next.
-- Last completed milestone: M6 — Assemblies and first governance policies.
-- Current implementation status: Runnable Godot 4.8 Settlement + Assembly views with production chains, storage, population/workforce, wellbeing, governance policies/proposals/events, offline progression and robust saves.
-- Current milestone: M7 — Organizational approaches (not started).
+- Overall status: M7 implemented; M8 next.
+- Last completed milestone: M7 — Organizational approaches.
+- Current implementation status: Runnable Godot 4.8 Settlement + Assembly views with production chains, storage, population/workforce, wellbeing, policies, proposals, events, composable organizational approaches, offline progression and robust saves.
+- Current milestone: M8 — Research and technology (not started).
 
-## What M6 delivered
-- Assembly hall building (cost wood 45, stone 30, tools 3, construction materials 8; no workers) unlocking policies, proposals and events and raising participation/coordination indicators by +30%/+35% per level.
-- Separate `data/governance.json` (version 1) with indicators config, 2 policies, 2 proposals and 2 triggered events; data version 6.
-- Governance indicators: participation and coordination (0–100%), with explanations and active modifiers display.
-- Policy settings (2 policies × 3 options) with meaningful trade-offs:
-  - Work organization: shared tasks (neutral), rotating duties (production -5%, participation +15%), specialized roles (production +8%, participation -10%).
-  - Food sharing: equal share (neutral), needs first (food use -10%, coordination -5%), reserve priority (storage +10%, participation -5%).
-- Proposals with choices, costs and modifiers:
-  - Workshop charter: worker management, community planning, shared rotation.
-  - Neighbour solidarity: send support (costs wood/tools), share knowledge, focus local.
-- First triggered events:
-  - First shared harvest (needs hall level 1 and population 4): festival (food cost, participation), store surplus (storage), work as usual.
-  - Storm damages the garden (needs hall level 1 and food ≥ 50): repair together (wood cost), accept food loss, ask neighbours (participation/coordination trade-off).
-- Domain applies active modifiers from policies/proposals/events: multiplicative production/food consumption/storage multipliers and additive participation/coordination bonuses; simulation rates reflect them.
-- Assembly view in the settlement screen with nav tabs, indicator panel, active effects summary, policy cards, proposal cards and event cards; locked/active/need-resources/resolved states; choices apply via GameSession commands and save immediately.
-- Save schema v5 persists policies/proposals/events with validation; v1-v4 saves migrate with empty governance defaults; invalid v5 governance choices rejected.
-- Docs updated: README, NEXT_STEPS, DECISIONS D-027–D-030, DEVELOPMENT, PLAN_M6, ROADMAP, GAME_DESIGN, ECONOMY, POLITICAL_SYSTEMS.
+## What M7 delivered
+- Four composable organizational approaches in `data/governance.json` (version 2), adoptable/withdrawable in the Assembly view once Assembly hall is built:
+  - Democratic planning: Production +4%, Storage +6%, Coordination +15%, Participation -8%.
+  - Worker cooperatives: Production +7%, Participation +10%, Coordination -10%.
+  - Self-management and federation: Participation +16%, Food use -5%, Production -6%, Coordination -6%.
+  - Representative institutions: Coordination +12%, Food use -3%, Storage +4%, Participation -6%.
+- Combination coordination overhead configurable via `approach_overhead_per_extra` (0.05 per additional approach beyond the first), subtracted from coordination.
+- Active approaches feed the existing modifier pipeline (production/food/storage multipliers, participation/coordination bonuses), so simulation, indicators and effect summaries update consistently.
+- Assembly UI section `Organizational approaches` with description, effects summary, status (Locked/Not adopted/Active) and Adopt/Withdraw/ Locked buttons; active effects summary and indicators update immediately.
+- No single approach dominates: tests verify all pairs are non-dominating and every approach has an explicit trade-off.
+- At least two viable combinations tested:
+  - Planning + Representative institutions: coordination-heavy (coordination 67%, participation 26%, production >1, storage boost).
+  - Worker cooperatives + Self-management: participation-heavy (participation 66%, coordination 24%, production >1, food demand reduced).
+- Adopting all four demonstrates overhead: coordination bonus +11% minus 15% overhead, producing a real trade-off vs coordination-heavy combos.
+- Save schema v6 persists active approaches; v1–v5 saves migrate with empty approaches; invalid v6 approach values rejected; unknown IDs ignored.
+- Docs updated: README, NEXT_STEPS, DECISIONS D-031–D-034, DEVELOPMENT, PLAN_M7, ROADMAP, GAME_DESIGN, ECONOMY, POLITICAL_SYSTEMS.
 
 ## Tests performed
-- `godot --headless --path . -s res://tests/run_tests.gd` → 65 tests, 0 failures.
-  - New M6 tests: governance data loading, assembly hall unlock/indicator changes, policies changing simulation/food/storage/indicators, proposal costs/modifiers/once-only/affordability, event triggers/costs/effects/once-only, population coordination penalty/clamping, governance save round trip and invalid choice validation.
-  - All M1–M5 tests still pass.
+- `godot --headless --path . -s res://tests/run_tests.gd` → 72 tests, 0 failures.
+  - New M7 tests: approach require hall/toggle/modifiers, pairwise non-dominance and explicit downsides, two viable combinations with different strengths, all-four overhead, approach save round trip + v5 migration + invalid/unknown validation.
+  - All M1–M6 tests still pass.
 - `godot --headless --path . --quit-after 2` → main scene loads and exits 0.
-- Headless UI check: Assembly nav switches views, indicators/policy/proposal/event labels render, building Assembly hall unlocks choices, selecting a choice changes active effects.
+- Headless UI check: approach cards/effects render, after Assembly hall Adopt becomes enabled, adopting an approach updates indicators and active effects.
 
 ## Known limitations
-- Governance has 2 policies, 2 proposals and 2 events; M7 will deepen composable organizational approaches (democratic planning, worker cooperatives, federation/self-management, representative institutions) with further trade-offs.
-- Modifiers are global production/food/storage and indicator bonuses; no per-building or per-resource policy targeting yet.
-- No research (M8), public services (M9), automation (M10), ecology (M11), federation (M12) or release polish (M13).
-- 8h offline benchmark ~1.1s headless with current planning/governance lookups.
+- Approaches are global modifier bundles; no per-sector/per-building institutional variation, weighted voting/deliberation mechanics, or inter-community federation yet.
+- Overhead applies uniformly to coordination; specific pairwise synergies/tensions are not yet modelled.
+- No research/technology (M8), public services (M9), automation/work time (M10), ecology (M11), federation (M12) or release polish (M13).
 - Android export still unverified end-to-end: only `android_release.apk` template installed, no release keystore, no device test.
 
-## Next task — M7: Organizational approaches
-Implement only after reviewing M7 acceptance with the user. Planned features from `ROADMAP.md`:
-- Democratic planning.
-- Worker cooperatives.
-- Self-management/federation.
-- Representative institutions.
-- Initial combinations and trade-offs.
+## Next task — M8: Research and technology
+Implement only after reviewing M8 acceptance with the user. Planned features from `ROADMAP.md`:
+- Research categories.
+- Unlocks.
+- Efficiency and capability technologies.
+- Education and knowledge systems.
 
 Acceptance:
-- At least two combinations are viable.
-- No approach is universally dominant.
-- Effects are transparent and tested.
+- Research unlocks meaningful new options.
+- No progression dead ends.
+- Technology data is maintainable.
 - Update documentation, `NEXT_STEPS.md` and `docs/DECISIONS.md`.
 
-Open M7 design questions to resolve before coding:
-- Which organizational approaches are selectable and how they combine (principles vs exclusive choices).
-- Which governance/economic values each approach modifies and trade-offs to keep options viable.
-- How participation/coordination and planning/worker autonomy indicators interact with existing wellbeing/economy.
-- UI for combinations and transparency of effects; save schema migration.
+Open M8 design questions to resolve before coding:
+- Research categories, points/resource model, and how education/knowledge systems are represented.
+- Which unlocks/technologies are meaningful capabilities vs simple percentage bonuses.
+- UI for research screen and progression visibility.
+- Save schema migration for research progress/unlocks.
+- How to avoid dead ends and keep technology data maintainable.
 
 ## Decisions already established
 - Product: LA COMUNA, Android-first incremental/idle game.

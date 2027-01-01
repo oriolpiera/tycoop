@@ -140,6 +140,12 @@ func test_assembly_view_elements_exist() -> void:
 	for needle in [
 		"Governance indicators",
 		"Policy settings",
+		"Organizational approaches",
+		"Democratic planning",
+		"Worker cooperatives",
+		"Self-management and federation",
+		"Representative institutions",
+		"Locked",
 		"Proposals",
 		"Events",
 		"Participation: 10%",
