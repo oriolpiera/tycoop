@@ -111,6 +111,63 @@ func test_recycling_transport_and_solar_improve_ecosystem() -> void:
 		"recycling/solar/transport improve biodiversity")
 
 
+func test_ecology_aggregates_before_clamping_and_is_step_independent() -> void:
+	var session := _make_session()
+	if session == null:
+		return
+	_set_stocks(session)
+	session.state.researched["circular_repair"] = true
+	assert_true(bool(session.build("forestry").get("ok", false)))
+	assert_true(bool(session.build("quarry").get("ok", false)))
+	assert_true(bool(session.build("recycling_centre").get("ok", false)))
+	assert_true(bool(session.assign_worker("forestry").get("ok", false)))
+	assert_true(bool(session.assign_worker("quarry").get("ok", false)))
+	assert_true(bool(session.assign_worker("recycling_centre").get("ok", false)))
+	# Combined biodiversity change is negative (-0.00048/s), so at zero it must
+	# stay zero even though recycling adds a positive term processed after quarry.
+	session.state.ecology["biodiversity"] = 0.0
+	session.advance(10.0)
+	assert_almost_eq(session.get_ecology_value("biodiversity"), 0.0, 0.0001,
+		"aggregate negative delta keeps zero lower bound")
+	# Combined positive biodiversity delta at upper bound must stay clamped at 1.
+	var upper := _make_session()
+	if upper == null:
+		return
+	_set_stocks(upper)
+	upper.state.researched["circular_repair"] = true
+	upper.state.researched["renewable_grid"] = true
+	assert_true(bool(upper.build("recycling_centre").get("ok", false)))
+	assert_true(bool(upper.build("solar_array").get("ok", false)))
+	assert_true(bool(upper.build("community_transport").get("ok", false)))
+	assert_true(bool(upper.assign_worker("recycling_centre").get("ok", false)))
+	assert_true(bool(upper.assign_worker("solar_array").get("ok", false)))
+	assert_true(bool(upper.assign_worker("community_transport").get("ok", false)))
+	upper.state.stocks["energy"] = 50.0
+	upper.state.ecology["biodiversity"] = 1.0
+	upper.advance(10.0)
+	assert_almost_eq(upper.get_ecology_value("biodiversity"), 1.0, 0.0001,
+		"aggregate positive delta clamps at upper bound")
+
+	var one_step := _make_session()
+	var many_steps := _make_session()
+	if one_step == null or many_steps == null:
+		return
+	for session_ref in [one_step, many_steps]:
+		_set_stocks(session_ref)
+		assert_true(bool(session_ref.build("forestry").get("ok", false)))
+		assert_true(bool(session_ref.assign_worker("forestry").get("ok", false)))
+	one_step.advance(70.0)
+	for index in range(700):
+		many_steps.advance(0.1)
+	for metric_id in one_step.data.ecology.metric_ids:
+		assert_almost_eq(
+			one_step.get_ecology_value(metric_id),
+			many_steps.get_ecology_value(metric_id),
+			0.0001,
+			"ecology step independence for %s" % metric_id
+		)
+
+
 func test_ecology_state_save_roundtrip_migration_validation() -> void:
 	_cleanup()
 	var data := GameData.load_from_file(DATA_PATH)

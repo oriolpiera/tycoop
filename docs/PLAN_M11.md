@@ -12,7 +12,7 @@
 - Docs updated: README, NEXT_STEPS, DECISIONS D-045–D-047, DEVELOPMENT, ROADMAP, GAME_DESIGN, ECONOMY, PROGRESSION.
 
 ## Verification
-- `godot --headless --path . -s res://tests/run_tests.gd` → 97 tests, 0 failures (5 new M11 tests plus all M1–M10 tests).
+- `godot --headless --path . -s res://tests/run_tests.gd` → 98 tests, 0 failures (M11 tests including aggregate-before-clamp/step-independence + all M1–M10 tests).
 - `godot --headless --path . --quit-after 2` → exits 0.
 
 ## Known limitations

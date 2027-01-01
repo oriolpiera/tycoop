@@ -39,11 +39,12 @@ static func advance(data: GameData, state: GameState, delta_seconds: float) -> v
 	if data.ecology == null or delta_seconds <= 0.0:
 		return
 	ensure_state(data, state)
+	var totals: Dictionary = {}
 	for metric_id in data.ecology.metric_ids:
 		var metric: Dictionary = data.ecology.metrics[metric_id]
 		var value := float(state.ecology.get(metric_id, metric.get("starting_value", 0.0)))
-		value += float(metric.get("regeneration_per_second", 0.0)) * delta_seconds
-		state.ecology[metric_id] = clampf(value, 0.0, 1.0)
+		totals[metric_id] = value \
+			+ float(metric.get("regeneration_per_second", 0.0)) * delta_seconds
 
 	for building_id in data.building_ids:
 		if not data.ecology.building_impacts.has(building_id):
@@ -63,9 +64,11 @@ static func advance(data: GameData, state: GameState, delta_seconds: float) -> v
 		for metric_id in impacts:
 			if not data.ecology.metrics.has(metric_id):
 				continue
-			var value := float(state.ecology.get(metric_id, 0.0))
-			value += float(impacts[metric_id]) * impact_factor * delta_seconds
-			state.ecology[metric_id] = clampf(value, 0.0, 1.0)
+			totals[metric_id] = float(totals.get(metric_id, 0.0)) \
+				+ float(impacts[metric_id]) * impact_factor * delta_seconds
+
+	for metric_id in data.ecology.metric_ids:
+		state.ecology[metric_id] = clampf(float(totals.get(metric_id, 0.0)), 0.0, 1.0)
 
 
 static func compute_report(data: GameData, state: GameState) -> Dictionary:
