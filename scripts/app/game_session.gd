@@ -79,12 +79,22 @@ func set_policy_option(policy_id: String, option_id: String) -> Dictionary:
 	if get_policy_option(policy_id) == option_id:
 		return _failure("%s is already active." % str(option.get("display_name", option_id)))
 	state.policies[policy_id] = option_id
+	var message := "Policy set: %s — %s." % [
+		str(policy.get("display_name", policy_id)),
+		str(option.get("display_name", option_id)),
+	]
+	var over_capacity: Array[String] = []
+	for resource_id in data.resource_ids:
+		var capacity := EconomySimulator.get_storage_capacity(data, state, resource_id)
+		if state.get_stock(resource_id) > capacity + EconomySimulator.EPSILON:
+			var resource: ResourceDefinition = data.resources[resource_id]
+			over_capacity.append(resource.display_name.to_lower())
+	if not over_capacity.is_empty():
+		message += " Existing stock above the new storage limit is preserved until used: %s." \
+			% ", ".join(over_capacity)
 	return {
 		"ok": true,
-		"message": "Policy set: %s — %s." % [
-			str(policy.get("display_name", policy_id)),
-			str(option.get("display_name", option_id)),
-		],
+		"message": message,
 		"missing": {},
 	}
 

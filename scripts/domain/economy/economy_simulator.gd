@@ -280,7 +280,9 @@ static func can_population_grow(data: GameData, state: GameState) -> bool:
 
 
 static func compute_food_security(data: GameData, state: GameState) -> float:
-	var consumption_per_second := float(state.population) * data.food_consumption_per_person
+	var consumption_per_second := float(
+		compute_consumption_rates(data, state).get("food", 0.0)
+	)
 	if consumption_per_second <= 0.0:
 		return 1.0
 	var stock := state.get_stock("food")
@@ -698,9 +700,13 @@ static func _step(data: GameData, state: GameState, delta_seconds: float) -> voi
 			resource_id,
 			storage_multiplier
 		)
-		var amount := state.get_stock(resource_id) \
+		var current_stock := state.get_stock(resource_id)
+		var amount := current_stock \
 			+ float(net_rates.get(resource_id, 0.0)) * delta_seconds
-		state.stocks[resource_id] = clampf(amount, 0.0, capacity)
+		# Preserve existing stock if capacity dropped below current stock;
+		# stop further accumulation until consumption brings it back under cap.
+		var upper_bound := maxf(capacity, current_stock)
+		state.stocks[resource_id] = clampf(amount, 0.0, upper_bound)
 
 	var block_reason := _growth_block_reason_from_net(data, state, net_rates)
 	if block_reason.is_empty():

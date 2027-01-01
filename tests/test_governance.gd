@@ -131,6 +131,66 @@ func test_policy_settings_change_simulation_and_indicators() -> void:
 		.get("ok", true)))
 
 
+func test_policy_switch_preserves_stock_above_new_storage_cap() -> void:
+	var session := _make_session()
+	if session == null:
+		return
+	_build_assembly(session)
+	assert_true(bool(session.set_policy_option("food_policy", "reserve_priority")
+		.get("ok", false)))
+	assert_almost_eq(session.get_storage_capacity("food"), 330.0, 0.0001)
+	session.state.stocks["food"] = 330.0
+
+	var result := session.set_policy_option("food_policy", "needs_first")
+	assert_true(bool(result.get("ok", false)), "policy switched to lower storage cap")
+	assert_almost_eq(session.get_storage_capacity("food"), 300.0, 0.0001)
+	assert_true(
+		str(result.get("message", "")).contains("preserved"),
+		"message explains existing stock is preserved"
+	)
+	assert_almost_eq(session.state.get_stock("food"), 330.0, 0.0001,
+		"switching policy does not instantly discard stock")
+	session.advance(1.0)
+	assert_true(session.state.get_stock("food") > 329.0,
+		"excess stock is preserved and only decreases through consumption")
+	assert_true(session.state.get_stock("food") < 330.0,
+		"consumption draws down preserved excess stock")
+
+
+func test_food_wellbeing_uses_policy_adjusted_consumption() -> void:
+	var session := _make_session()
+	if session == null:
+		return
+	_build_assembly(session)
+	assert_true(bool(session.set_policy_option("food_policy", "needs_first")
+		.get("ok", false)))
+	session.state.population = 21
+	session.state.stocks["food"] = 100.0
+	# Production 0.20/s; adjusted consumption 21 * 0.01 * 0.9 = 0.189/s.
+	assert_almost_eq(
+		float(session.get_consumption_rates().get("food", 0.0)),
+		0.189,
+		0.000001
+	)
+	assert_almost_eq(float(session.get_rates().get("food", 0.0)), 0.011, 0.000001)
+	assert_almost_eq(session.get_food_security(), 1.0, 0.000001,
+		"food security uses adjusted demand")
+	var report := session.get_wellbeing_report()
+	var food_factor := {}
+	for factor in report.get("factors", []):
+		if str(factor.get("id", "")) == "food":
+			food_factor = factor
+	assert_eq(str(food_factor.get("status", "")), "positive",
+		"food factor positive with adjusted demand")
+	var food_warning_found := false
+	for warning in report.get("warnings", []):
+		if str(warning.get("id", "")) in ["food_draining", "food_shortage", "food_empty"]:
+			food_warning_found = true
+	assert_true(not food_warning_found,
+		"no shrinking/shortage warning when adjusted production covers demand")
+	assert_almost_eq(float(food_factor.get("score", 0.0)), 1.0, 0.000001)
+
+
 func test_proposal_costs_modifiers_and_once_only() -> void:
 	var session := _make_session()
 	if session == null:
