@@ -13,7 +13,7 @@
 - Docs updated: README, NEXT_STEPS, DECISIONS D-042–D-044, DEVELOPMENT, ROADMAP, GAME_DESIGN, ECONOMY, PROGRESSION.
 
 ## Verification
-- `godot --headless --path . -s res://tests/run_tests.gd` → 91 tests, 0 failures (4 new M10 tests + all M1–M9 tests).
+- `godot --headless --path . -s res://tests/run_tests.gd` → 92 tests, 0 failures (M10 tests including UI service-card capacity multiplier consistency + all M1–M9 tests).
 - `godot --headless --path . --quit-after 2` → exits 0.
 
 ## Known limitations

@@ -1617,8 +1617,11 @@ func _describe_contribution(
 				0.0,
 				1.0
 			)
+		var service_multiplier := float(
+			_session.get_active_modifiers().get("service_capacity_multiplier", 1.0)
+		)
 		var coverage_people := definition.service_capacity_per_level \
-			* float(_level) * staffing
+			* float(_level) * staffing * service_multiplier
 		parts.append("%s coverage: %s people" % [
 			service_name,
 			_format_number(coverage_people),
