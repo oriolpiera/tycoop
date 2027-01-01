@@ -17,6 +17,9 @@ var ecology: Dictionary = {}
 var federation: Dictionary = {}
 var community_spirit: float = 0.0
 var claimed_goals: Dictionary = {}
+var constructions: Dictionary = {}
+var collection_progress: Dictionary = {}
+var collection_ready: Dictionary = {}
 
 
 static func create_initial(data: GameData) -> GameState:
@@ -65,3 +68,36 @@ func set_assigned(building_id: String, count: int) -> void:
 		assignments.erase(building_id)
 	else:
 		assignments[building_id] = count
+
+
+func has_construction(building_id: String) -> bool:
+	return constructions.has(building_id)
+
+
+func get_construction(building_id: String) -> Dictionary:
+	var value: Variant = constructions.get(building_id)
+	if value is Dictionary:
+		return value
+	return {}
+
+
+func get_collection_progress(building_id: String) -> float:
+	return float(collection_progress.get(building_id, 0.0))
+
+
+func set_collection_progress(building_id: String, progress: float) -> void:
+	if progress <= 0.0:
+		collection_progress.erase(building_id)
+	else:
+		collection_progress[building_id] = progress
+
+
+func get_collection_ready(building_id: String) -> int:
+	return int(collection_ready.get(building_id, 0))
+
+
+func set_collection_ready(building_id: String, count: int) -> void:
+	if count <= 0:
+		collection_ready.erase(building_id)
+	else:
+		collection_ready[building_id] = count

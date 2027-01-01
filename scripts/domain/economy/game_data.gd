@@ -1,7 +1,7 @@
 class_name GameData
 extends RefCounted
 
-const SUPPORTED_DATA_VERSION := 10
+const SUPPORTED_DATA_VERSION := 11
 
 var data_version: int = 0
 var resource_ids: Array[String] = []
@@ -22,6 +22,9 @@ var thriving_threshold: int = 90
 var stable_threshold: int = 70
 var strained_threshold: int = 45
 var offline_cap_seconds: float = 28800.0
+var collect_interval_seconds: float = 25.0
+var collect_bonus_seconds: float = 4.0
+var max_collect_baskets: int = 2
 var governance: GovernanceData = null
 var research: ResearchData = null
 var services: ServiceData = null
@@ -436,5 +439,32 @@ static func from_dict(raw: Variant) -> GameData:
 	if cap_number <= 0.0 or not is_finite(cap_number):
 		return null
 	data.offline_cap_seconds = cap_number
+
+	var collection_value: Variant = payload.get("active_collection")
+	if not collection_value is Dictionary:
+		return null
+	var collection_raw: Dictionary = collection_value
+	var interval_value: Variant = collection_raw.get("interval_seconds")
+	var bonus_value: Variant = collection_raw.get("bonus_seconds")
+	var baskets_value: Variant = collection_raw.get("max_baskets")
+	if not (interval_value is int or interval_value is float):
+		return null
+	if not (bonus_value is int or bonus_value is float):
+		return null
+	if not (baskets_value is int or baskets_value is float):
+		return null
+	var interval_number := float(interval_value)
+	var bonus_number := float(bonus_value)
+	var baskets_number := float(baskets_value)
+	if interval_number <= 0.0 or not is_finite(interval_number):
+		return null
+	if bonus_number <= 0.0 or not is_finite(bonus_number):
+		return null
+	if baskets_number < 1.0 or baskets_number != floorf(baskets_number) \
+			or not is_finite(baskets_number):
+		return null
+	data.collect_interval_seconds = interval_number
+	data.collect_bonus_seconds = bonus_number
+	data.max_collect_baskets = int(baskets_number)
 
 	return data

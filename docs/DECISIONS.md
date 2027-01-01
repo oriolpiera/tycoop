@@ -2,6 +2,12 @@
 
 Record consequential decisions here. Newest entries go first.
 
+## D-056 — Timed construction and tap-to-collect harvest baskets
+**Status:** Accepted  
+**Decision:** Player-facing build/upgrade commands (`GameSession.start_build`/`start_upgrade`, used by the settlement UI) spend cost up front and schedule construction in `GameState.constructions` with a data-driven duration (`building.construction_seconds`, ×(1+0.5×level) for upgrades); the previous level keeps operating during upgrades. `EconomySimulator._step` advances construction progress so offline progression completes buildings predictably. Producing buildings (staffed, with inputs available) also accrue up to `active_collection.max_baskets` harvest baskets every `interval_seconds` (configured in `data/economy.json` v11); tapping a building marker (or its Collect button) adds each ready basket's bonus equal to `bonus_seconds` of base output and resets progress. Save schema v12 persists `constructions` and `collectables`; v1–v11 migrate with both empty. Legacy `build`/`upgrade` immediate helpers remain for existing tests/tools.  
+**Context:** Player feedback asked for Township-like active play: direct collection from buildings, visible progress/timers and upgrades that feel tangible.  
+**Consequences:** Active tapping gives a modest optional production bonus (no punishment for idle play, no energy/pay mechanics); map markers show countdown/progress rings, ready bubbles, pulses and floating gain text; invalid save entries for timers/baskets are rejected defensively.
+
 ## D-055 — Guided goals, resource HUD and focused tabs
 **Status:** Accepted  
 **Decision:** Add data-driven guided goals (`data/goals.json`, `GoalsData`) evaluated from game state with sequential claimable resource rewards persisted in save schema v11 (`claimed_goals`; v1–v10 migrate empty). Settlement view leads with a resource HUD (stock/cap/net rate), the settlement map, the active goal card and buildings. People, wellbeing, services, ecology, resources and the onboarding checklist move to a Community tab; Assembly, Research, Federation and Settings remain separate tabs.  

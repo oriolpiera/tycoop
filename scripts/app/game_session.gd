@@ -574,6 +574,121 @@ func research_technology(technology_id: String) -> Dictionary:
 	return {"ok": true, "message": message, "missing": {}}
 
 
+func start_build(building_id: String) -> Dictionary:
+	if not data.buildings.has(building_id):
+		return _failure("Unknown building.")
+	var definition: BuildingDefinition = data.buildings[building_id]
+	if state.has_construction(building_id):
+		return _failure("%s is already under construction." % definition.display_name)
+	if state.get_level(building_id) > 0:
+		return _failure("%s is already built." % definition.display_name)
+	if not is_building_unlocked(building_id):
+		return _failure("Research %s first." % get_required_technology_name(building_id))
+	return _start_construction(building_id, 1, 0, "building")
+
+
+func start_upgrade(building_id: String) -> Dictionary:
+	if not data.buildings.has(building_id):
+		return _failure("Unknown building.")
+	var definition: BuildingDefinition = data.buildings[building_id]
+	if state.has_construction(building_id):
+		return _failure("%s is already under construction." % definition.display_name)
+	var level := state.get_level(building_id)
+	if level <= 0:
+		return _failure("Build %s first." % definition.display_name)
+	if not is_building_unlocked(building_id):
+		return _failure("Research %s first." % get_required_technology_name(building_id))
+	return _start_construction(building_id, level + 1, level, "upgrading")
+
+
+func has_construction(building_id: String) -> bool:
+	return state.has_construction(building_id)
+
+
+func get_construction_info(building_id: String) -> Dictionary:
+	var entry := state.get_construction(building_id)
+	if entry.is_empty():
+		return {}
+	var total := float(entry.get("total", 0.0))
+	var remaining := float(entry.get("remaining", 0.0))
+	var fraction := 1.0
+	if total > 0.0:
+		fraction = clampf(1.0 - remaining / total, 0.0, 1.0)
+	return {
+		"target_level": int(entry.get("target_level", 1)),
+		"remaining": maxf(0.0, remaining),
+		"total": total,
+		"fraction": fraction,
+	}
+
+
+func get_collection_info(building_id: String) -> Dictionary:
+	return EconomySimulator.get_collection_info(data, state, building_id)
+
+
+func get_collection_ready(building_id: String) -> int:
+	return state.get_collection_ready(building_id)
+
+
+func collect_building(building_id: String) -> Dictionary:
+	if not data.buildings.has(building_id):
+		return _failure("Unknown building.")
+	var definition: BuildingDefinition = data.buildings[building_id]
+	if state.get_level(building_id) <= 0:
+		return _failure("Build %s first." % definition.display_name)
+	var ready := state.get_collection_ready(building_id)
+	if ready <= 0:
+		return _failure("No harvest ready at %s yet." % definition.display_name)
+	var info := EconomySimulator.get_collection_info(data, state, building_id)
+	var bonus: Dictionary = info.get("bonus", {})
+	var collected: Dictionary = {}
+	var reward_parts: Array[String] = []
+	var lost_parts: Array[String] = []
+	for resource_id in bonus:
+		var resource_id_string := str(resource_id)
+		var amount := float(bonus[resource_id]) * float(ready)
+		var capacity := EconomySimulator.get_storage_capacity(
+			data,
+			state,
+			resource_id_string
+		)
+		var current := state.get_stock(resource_id_string)
+		var added := minf(amount, maxf(0.0, capacity - current))
+		var lost := amount - added
+		if added > 0.0:
+			state.stocks[resource_id_string] = current + added
+			collected[resource_id_string] = added
+			var resource: ResourceDefinition = data.resources[resource_id_string]
+			reward_parts.append("+%s %s" % [
+				_format_quantity(added),
+				resource.display_name.to_lower(),
+			])
+		if lost > 0.0:
+			var lost_resource: ResourceDefinition = data.resources[resource_id_string]
+			lost_parts.append("%s %s" % [
+				_format_quantity(lost),
+				lost_resource.display_name.to_lower(),
+			])
+	if collected.is_empty():
+		return _failure("Storage is full for %s's harvest." % definition.display_name)
+	state.set_collection_ready(building_id, 0)
+	state.set_collection_progress(building_id, 0.0)
+	var message := "Collected %s from %s." % [
+		", ".join(reward_parts),
+		definition.display_name,
+	]
+	if not lost_parts.is_empty():
+		message += " Storage full, lost: %s." % ", ".join(lost_parts)
+	return {
+		"ok": true,
+		"message": message,
+		"missing": {},
+		"collected": collected,
+	}
+
+
+# Immediate build helper used by legacy tests/tools. The settlement UI uses
+# start_build/start_upgrade so construction takes time on the map.
 func build(building_id: String) -> Dictionary:
 	if not data.buildings.has(building_id):
 		return _failure("Unknown building.")
@@ -586,6 +701,7 @@ func build(building_id: String) -> Dictionary:
 	return _try_change_level(building_id, 0, 1, "%s built." % definition.display_name)
 
 
+# Immediate upgrade helper used by legacy tests/tools. See start_upgrade.
 func upgrade(building_id: String) -> Dictionary:
 	if not data.buildings.has(building_id):
 		return _failure("Unknown building.")
@@ -832,6 +948,50 @@ func _resolve_now(now_unix: float) -> float:
 	if now_unix >= 0.0:
 		return now_unix
 	return TimeService.now_unix()
+
+
+func _start_construction(
+	building_id: String,
+	target_level: int,
+	current_level: int,
+	verb: String
+) -> Dictionary:
+	var definition: BuildingDefinition = data.buildings[building_id]
+	var cost := EconomySimulator.get_cost(data, building_id, current_level)
+	var missing := EconomySimulator.get_missing(state, cost)
+	if not missing.is_empty():
+		return {
+			"ok": false,
+			"message": _missing_message(missing),
+			"missing": missing,
+		}
+	var duration := EconomySimulator.get_construction_duration(
+		data,
+		building_id,
+		current_level
+	)
+	EconomySimulator.deduct_cost(state, cost)
+	state.constructions[building_id] = {
+		"target_level": target_level,
+		"remaining": duration,
+		"total": duration,
+	}
+	var seconds := int(ceilf(duration))
+	var message := ""
+	if current_level <= 0:
+		message = "Started %s %s (%ds)." % [
+			verb,
+			definition.display_name,
+			seconds,
+		]
+	else:
+		message = "Started %s %s to level %d (%ds)." % [
+			verb,
+			definition.display_name,
+			target_level,
+			seconds,
+		]
+	return {"ok": true, "message": message, "missing": {}}
 
 
 func _try_change_level(

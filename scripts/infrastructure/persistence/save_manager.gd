@@ -2,7 +2,7 @@ class_name SaveManager
 extends RefCounted
 
 const DEFAULT_PATH := "user://savegame.json"
-const SCHEMA_VERSION := 11
+const SCHEMA_VERSION := 12
 const BACKUP_SUFFIX := ".bak"
 const TEMP_SUFFIX := ".tmp"
 const LEGACY_V1_RESOURCE_IDS := ["food", "wood", "stone", "energy"]
@@ -30,6 +30,15 @@ static func serialize(state: GameState, data: GameData) -> Dictionary:
 		var assigned := state.get_assigned(building_id)
 		if assigned > 0:
 			assignments[building_id] = assigned
+	var collectables: Dictionary = {}
+	for building_id in data.building_ids:
+		var progress := state.get_collection_progress(building_id)
+		var ready := state.get_collection_ready(building_id)
+		if progress > 0.0 or ready > 0:
+			collectables[building_id] = {
+				"progress": progress,
+				"ready": ready,
+			}
 	return {
 		"schema_version": SCHEMA_VERSION,
 		"last_saved_unix_time": state.last_saved_unix_time,
@@ -48,6 +57,8 @@ static func serialize(state: GameState, data: GameData) -> Dictionary:
 		"federation": state.federation.duplicate(true),
 		"community_spirit": state.community_spirit,
 		"claimed_goals": state.claimed_goals.duplicate(),
+		"constructions": state.constructions.duplicate(true),
+		"collectables": collectables,
 	}
 
 
@@ -165,6 +176,27 @@ static func deserialize(payload: Variant, data: GameData) -> GameState:
 		if not _apply_community_spirit_state(raw, v10_state):
 			return null
 		return v10_state
+	if version == 11:
+		var v11_state := _deserialize_state_fields(raw, data, data.resource_ids)
+		if v11_state == null:
+			return null
+		if not _apply_timestamp(v11_state, raw):
+			return null
+		if not _apply_governance_state(raw, v11_state, data):
+			return null
+		if not _apply_approaches_state(raw, v11_state, data):
+			return null
+		if not _apply_research_state(raw, v11_state, data):
+			return null
+		if not _apply_ecology_state(raw, v11_state, data):
+			return null
+		if not _apply_federation_state(raw, v11_state, data):
+			return null
+		if not _apply_community_spirit_state(raw, v11_state):
+			return null
+		if not _apply_claimed_goals_state(raw, v11_state, data):
+			return null
+		return v11_state
 	if version != SCHEMA_VERSION:
 		return null
 
@@ -186,6 +218,10 @@ static func deserialize(payload: Variant, data: GameData) -> GameState:
 	if not _apply_community_spirit_state(raw, state):
 		return null
 	if not _apply_claimed_goals_state(raw, state, data):
+		return null
+	if not _apply_constructions_state(raw, state, data):
+		return null
+	if not _apply_collection_state(raw, state, data):
 		return null
 	return state
 
@@ -221,6 +257,98 @@ static func _apply_claimed_goals_state(
 			return false
 		if bool(claimed_flag):
 			state.claimed_goals[goal_id] = true
+	return true
+
+
+static func _apply_constructions_state(
+	raw: Dictionary,
+	state: GameState,
+	data: GameData
+) -> bool:
+	var constructions_value: Variant = raw.get("constructions")
+	if not constructions_value is Dictionary:
+		return false
+	var constructions_raw: Dictionary = constructions_value
+	for building_id in constructions_raw:
+		if not building_id is String:
+			return false
+		if not data.buildings.has(building_id):
+			continue
+		var entry_value: Variant = constructions_raw[building_id]
+		if not entry_value is Dictionary:
+			return false
+		var entry: Dictionary = entry_value
+		var target_value: Variant = entry.get("target_level")
+		var remaining_value: Variant = entry.get("remaining")
+		var total_value: Variant = entry.get("total")
+		if not (target_value is int or target_value is float):
+			return false
+		if not (remaining_value is int or remaining_value is float):
+			return false
+		if not (total_value is int or total_value is float):
+			return false
+		var target_number := float(target_value)
+		var remaining_number := float(remaining_value)
+		var total_number := float(total_value)
+		if target_number < 1.0 or target_number != floorf(target_number):
+			return false
+		if not is_finite(remaining_number) or not is_finite(total_number):
+			return false
+		if total_number <= 0.0 or remaining_number < 0.0:
+			return false
+		if remaining_number > total_number + 0.001:
+			return false
+		if int(target_number) <= state.get_level(building_id):
+			return false
+		state.constructions[building_id] = {
+			"target_level": int(target_number),
+			"remaining": minf(remaining_number, total_number),
+			"total": total_number,
+		}
+	return true
+
+
+static func _apply_collection_state(
+	raw: Dictionary,
+	state: GameState,
+	data: GameData
+) -> bool:
+	var collectables_value: Variant = raw.get("collectables")
+	if not collectables_value is Dictionary:
+		return false
+	var collectables_raw: Dictionary = collectables_value
+	var interval := maxf(0.001, data.collect_interval_seconds)
+	for building_id in collectables_raw:
+		if not building_id is String:
+			return false
+		if not data.buildings.has(building_id):
+			continue
+		var entry_value: Variant = collectables_raw[building_id]
+		if not entry_value is Dictionary:
+			return false
+		var entry: Dictionary = entry_value
+		var progress_value: Variant = entry.get("progress", 0.0)
+		var ready_value: Variant = entry.get("ready", 0)
+		if not (progress_value is int or progress_value is float):
+			return false
+		if not (ready_value is int or ready_value is float):
+			return false
+		var progress_number := float(progress_value)
+		var ready_number := float(ready_value)
+		if not is_finite(progress_number) or progress_number < 0.0:
+			return false
+		if progress_number > interval + 0.01:
+			return false
+		if not is_finite(ready_number) or ready_number < 0.0 \
+				or ready_number != floorf(ready_number):
+			return false
+		var ready_int := int(ready_number)
+		if ready_int > data.max_collect_baskets:
+			return false
+		if ready_int > 0:
+			state.collection_ready[building_id] = ready_int
+		if progress_number > 0.0:
+			state.collection_progress[building_id] = progress_number
 	return true
 
 

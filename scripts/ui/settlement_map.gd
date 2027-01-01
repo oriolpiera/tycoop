@@ -14,6 +14,12 @@ const LOCKED_OUTLINE := Color(0.72, 0.67, 0.58, 0.8)
 const SELECTED_OUTLINE := Color(1.0, 0.82, 0.28, 1.0)
 const TEXT_LIGHT := Color(0.99, 0.96, 0.88, 1.0)
 const TEXT_MUTED := Color(0.86, 0.82, 0.73, 0.95)
+const CONSTRUCTION_COLOR := Color(1.0, 0.72, 0.25, 0.96)
+const CONSTRUCTION_BG := Color(0.08, 0.07, 0.05, 0.68)
+const COLLECT_ARC_COLOR := Color(0.45, 0.85, 0.55, 0.85)
+const COLLECT_READY_FILL := Color(1.0, 0.85, 0.25, 1.0)
+const COLLECT_READY_TEXT := Color(0.14, 0.11, 0.04, 1.0)
+const FLOATING_SECONDS := 1.2
 const MARKER_POSITIONS := {
 	"housing": Vector2(0.08, 0.27),
 	"assembly_hall": Vector2(0.20, 0.19),
@@ -65,6 +71,8 @@ var _session: GameSession
 var _selected_building_id := ""
 var _background: Texture2D
 var _time := 0.0
+var _floating_texts: Array[Dictionary] = []
+var _pulses: Dictionary = {}
 
 
 func _ready() -> void:
@@ -86,7 +94,31 @@ func set_selected_building(building_id: String) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	for index in range(_floating_texts.size() - 1, -1, -1):
+		var entry: Dictionary = _floating_texts[index]
+		entry["age"] = float(entry.get("age", 0.0)) + delta
+		if float(entry["age"]) >= FLOATING_SECONDS:
+			_floating_texts.remove_at(index)
+	for building_id in _pulses.keys():
+		var value := float(_pulses[building_id]) - delta / 0.7
+		if value <= 0.0:
+			_pulses.erase(building_id)
+		else:
+			_pulses[building_id] = value
 	queue_redraw()
+
+
+func spawn_floating_text(building_id: String, text: String, color: Color) -> void:
+	_floating_texts.append({
+		"building_id": building_id,
+		"text": text,
+		"color": color,
+		"age": 0.0,
+	})
+
+
+func pulse_building(building_id: String) -> void:
+	_pulses[building_id] = 1.0
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -125,19 +157,38 @@ func _draw() -> void:
 		var built := level > 0
 		var unlocked := _session.is_building_unlocked(building_id)
 		var position := _marker_position(building_id)
+		var construction := _session.get_construction_info(building_id)
+		var collection := _session.get_collection_info(building_id)
 		var fill := BUILT_FILL if built else (UNBUILT_FILL if unlocked else LOCKED_FILL)
 		var outline := OUTLINE if (built or unlocked) else LOCKED_OUTLINE
+		if not construction.is_empty():
+			fill = Color(0.34, 0.25, 0.12, 0.94) if built else Color(0.30, 0.24, 0.14, 0.80)
+			outline = CONSTRUCTION_COLOR
 		draw_circle(position, MARKER_RADIUS, fill)
 		draw_arc(position, MARKER_RADIUS, 0.0, TAU, 32, outline, 2.0, true)
+		var pulse_value: float = float(_pulses.get(building_id, 0.0))
+		if pulse_value > 0.0:
+			var pulse_radius := MARKER_RADIUS + 8.0 + (1.0 - pulse_value) * 22.0
+			var pulse_color := Color(
+				SELECTED_OUTLINE.r,
+				SELECTED_OUTLINE.g,
+				SELECTED_OUTLINE.b,
+				pulse_value * 0.8
+			)
+			draw_arc(position, pulse_radius, 0.0, TAU, 40, pulse_color, 3.5, true)
 		if building_id == _selected_building_id:
 			draw_arc(position, MARKER_RADIUS + 6.0, 0.0, TAU, 40, SELECTED_OUTLINE, 3.0, true)
 		var badge := str(level) if built else "+"
+		var badge_size := 20 if built else 24
+		if not construction.is_empty():
+			badge = str(int(ceilf(float(construction.get("remaining", 0.0)))))
+			badge_size = 18
 		_draw_text_centered(
 			font,
 			position.x,
 			position.y + 6.0,
 			badge,
-			20 if built else 24,
+			badge_size,
 			TEXT_LIGHT if (built or unlocked) else TEXT_MUTED
 		)
 		var label := str(SHORT_LABELS.get(building_id, definition.display_name))
@@ -149,7 +200,90 @@ func _draw() -> void:
 			13,
 			TEXT_LIGHT if (built or unlocked) else TEXT_MUTED
 		)
+		if not construction.is_empty():
+			var fraction := float(construction.get("fraction", 0.0))
+			draw_arc(
+				position,
+				MARKER_RADIUS + 10.0,
+				0.0,
+				TAU,
+				40,
+				CONSTRUCTION_BG,
+				5.0,
+				true
+			)
+			draw_arc(
+				position,
+				MARKER_RADIUS + 10.0,
+				-PI * 0.5,
+				-PI * 0.5 + TAU * fraction,
+				40,
+				CONSTRUCTION_COLOR,
+				5.0,
+				true
+			)
+		if built and bool(collection.get("eligible", false)):
+			var ready := int(collection.get("ready", 0))
+			if ready > 0:
+				var bubble_center := position + Vector2(17.0, -17.0)
+				var bubble_radius := 11.5 + sin(_time * 5.0) * 1.2
+				draw_circle(bubble_center, bubble_radius, COLLECT_READY_FILL)
+				draw_arc(
+					bubble_center,
+					bubble_radius,
+					0.0,
+					TAU,
+					24,
+					Color(0.28, 0.20, 0.05, 0.95),
+					2.0,
+					true
+				)
+				_draw_text_centered(
+					font,
+					bubble_center.x,
+					bubble_center.y + 5.0,
+					str(ready),
+					14,
+					COLLECT_READY_TEXT
+				)
+			else:
+				var progress := float(collection.get("progress", 0.0))
+				var interval := maxf(0.001, float(collection.get("interval", 1.0)))
+				var progress_fraction := clampf(progress / interval, 0.0, 1.0)
+				if progress_fraction > 0.001:
+					draw_arc(
+						position,
+						MARKER_RADIUS - 5.0,
+						-PI * 0.5,
+						-PI * 0.5 + TAU * progress_fraction,
+						28,
+						COLLECT_ARC_COLOR,
+						2.5,
+						true
+					)
 	_draw_people(font)
+	_draw_floating_texts(font)
+
+
+func _draw_floating_texts(font: Font) -> void:
+	for entry in _floating_texts:
+		var building_id := str(entry.get("building_id", ""))
+		var age := float(entry.get("age", 0.0))
+		var base_color: Color = entry.get("color", TEXT_LIGHT)
+		var alpha := clampf(1.0 - age / FLOATING_SECONDS, 0.0, 1.0)
+		var position := _marker_position(building_id) + Vector2(
+			0.0,
+			-MARKER_RADIUS - 12.0 - age * 24.0
+		)
+		var color := Color(base_color.r, base_color.g, base_color.b, alpha)
+		_draw_text_centered(
+			font,
+			position.x,
+			position.y,
+			str(entry.get("text", "")),
+			18,
+			color
+		)
 
 
 func _draw_cover_texture() -> void:
