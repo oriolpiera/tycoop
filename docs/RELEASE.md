@@ -30,8 +30,10 @@
 - [x] Art pass via ComfyUI integrated and documented/licenced.
 - [x] GitHub Actions tests + Android release workflow copied/adapted from playtycoon; tests workflow green.
 - [x] Local signed Android release APK built/verified.
-- [ ] First tagged release published with build artefacts/notes.
+- [x] First tagged release published with build artefacts/notes: `v0.1.0` — APK `tycoop-v0.1.0-b1-4f99470.apk` attached; Tests and Android Release workflows green.
 - [ ] Android build verified on a real device.
+
+First release: https://github.com/oriolpiera/tycoop/releases/tag/v0.1.0
 
 ## Licensing and art provenance
 - Code and documentation: project repository licence to be confirmed by owner.

@@ -15,7 +15,9 @@ Implemented milestones:
 - **M12:** member communities, explicit transfers, federation governance and shared projects.
 - **M13:** Getting started onboarding checklist, Settings tab (text scale, sound feedback chime, haptics, checklist toggle), privacy/accessibility/release docs, balance review.
 
-Release deliverables included: ComfyUI-generated original art in `assets/ui/` (icon, splash, settlement banner, launcher icon derivatives), GitHub Actions test/Android release workflows adapted from playtycoon, and signed release build configuration. Remaining post-release verification is tracked in `docs/RELEASE.md` (real-device Android testing/store review).
+Release deliverables included: ComfyUI-generated original art in `assets/ui/` (icon, splash, settlement banner, launcher icon derivatives), GitHub Actions test/Android release workflows adapted from playtycoon, and signed release build configuration.
+
+**First release:** [v0.1.0](https://github.com/oriolpiera/tycoop/releases/tag/v0.1.0) with signed APK artifact; Tests and Android Release workflows green. Remaining post-release verification is tracked in `docs/RELEASE.md` (real-device Android testing/store review).
 
 See `AGENTS.md`, `NEXT_STEPS.md`, `docs/DEVELOPMENT.md`, `docs/RELEASE.md`, `docs/PLAN_M0_M1.md` … `docs/PLAN_M13.md`, design docs and `docs/DECISIONS.md`.
 
