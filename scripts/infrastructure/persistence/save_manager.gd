@@ -2,7 +2,9 @@ class_name SaveManager
 extends RefCounted
 
 const DEFAULT_PATH := "user://savegame.json"
-const SCHEMA_VERSION := 2
+const SCHEMA_VERSION := 3
+const BACKUP_SUFFIX := ".bak"
+const TEMP_SUFFIX := ".tmp"
 
 
 static func serialize(state: GameState, data: GameData) -> Dictionary:
@@ -21,6 +23,7 @@ static func serialize(state: GameState, data: GameData) -> Dictionary:
 			assignments[building_id] = assigned
 	return {
 		"schema_version": SCHEMA_VERSION,
+		"last_saved_unix_time": state.last_saved_unix_time,
 		"stocks": stocks,
 		"buildings": buildings,
 		"population": state.population,
@@ -44,12 +47,25 @@ static func deserialize(payload: Variant, data: GameData) -> GameState:
 	var version := int(version_number)
 	if version == 1:
 		return _migrate_v1(raw, data)
+	if version == 2:
+		return _deserialize_state_fields(raw, data)
 	if version != SCHEMA_VERSION:
 		return null
-	return _deserialize_v2(raw, data)
+
+	var state := _deserialize_state_fields(raw, data)
+	if state == null:
+		return null
+	var timestamp_value: Variant = raw.get("last_saved_unix_time")
+	if not (timestamp_value is int or timestamp_value is float):
+		return null
+	var timestamp_number := float(timestamp_value)
+	if timestamp_number < 0.0 or not is_finite(timestamp_number):
+		return null
+	state.last_saved_unix_time = timestamp_number
+	return state
 
 
-static func _deserialize_v2(raw: Dictionary, data: GameData) -> GameState:
+static func _deserialize_state_fields(raw: Dictionary, data: GameData) -> GameState:
 	var stocks_value: Variant = _parse_stocks(raw.get("stocks"), data)
 	if not stocks_value is Dictionary:
 		return null
@@ -156,6 +172,7 @@ static func _migrate_v1(raw: Dictionary, data: GameData) -> GameState:
 		state.assignments = {}
 	state.growth_progress = 0.0
 	state.simulation_remainder = 0.0
+	state.last_saved_unix_time = -1.0
 	return state
 
 
@@ -197,9 +214,21 @@ static func _parse_buildings(raw_value: Variant, data: GameData) -> Variant:
 	return buildings
 
 
-static func save_to_file(path: String, state: GameState, data: GameData) -> bool:
+static func save_to_file(
+	path: String,
+	state: GameState,
+	data: GameData,
+	now_unix: float = -1.0
+) -> bool:
+	var resolved_now := now_unix
+	if resolved_now < 0.0:
+		resolved_now = TimeService.now_unix()
+	if not is_finite(resolved_now) or resolved_now < 0.0:
+		return false
+	state.last_saved_unix_time = resolved_now
 	var payload := serialize(state, data)
-	var tmp_path := path + ".tmp"
+	var tmp_path := path + TEMP_SUFFIX
+	var backup_path := path + BACKUP_SUFFIX
 	if not path.begins_with("user://") and not path.begins_with("res://"):
 		var directory := path.get_base_dir()
 		if not directory.is_empty():
@@ -214,10 +243,28 @@ static func save_to_file(path: String, state: GameState, data: GameData) -> bool
 	file.close()
 
 	if FileAccess.file_exists(path):
-		var remove_error := DirAccess.remove_absolute(path)
-		if remove_error != OK:
+		var existing_valid := _read_state(path, data) != null
+		if existing_valid:
+			if FileAccess.file_exists(backup_path):
+				var backup_remove_error := DirAccess.remove_absolute(backup_path)
+				if backup_remove_error != OK:
+					DirAccess.remove_absolute(tmp_path)
+					return false
+			var move_backup_error := DirAccess.rename_absolute(path, backup_path)
+			if move_backup_error != OK:
+				DirAccess.remove_absolute(tmp_path)
+				return false
+			var replace_error := DirAccess.rename_absolute(tmp_path, path)
+			if replace_error != OK:
+				DirAccess.rename_absolute(backup_path, path)
+				DirAccess.remove_absolute(tmp_path)
+				return false
+			return true
+		var remove_invalid_error := DirAccess.remove_absolute(path)
+		if remove_invalid_error != OK:
 			DirAccess.remove_absolute(tmp_path)
 			return false
+
 	var rename_error := DirAccess.rename_absolute(tmp_path, path)
 	if rename_error != OK:
 		DirAccess.remove_absolute(tmp_path)
@@ -226,6 +273,16 @@ static func save_to_file(path: String, state: GameState, data: GameData) -> bool
 
 
 static func load_from_file(path: String, data: GameData) -> GameState:
+	var primary_state := _read_state(path, data)
+	if primary_state != null:
+		return primary_state
+	var backup_state := _read_state(path + BACKUP_SUFFIX, data)
+	if backup_state != null:
+		return backup_state
+	return null
+
+
+static func _read_state(path: String, data: GameData) -> GameState:
 	if not FileAccess.file_exists(path):
 		return null
 	var text := FileAccess.get_file_as_string(path)

@@ -16,7 +16,7 @@ func test_data_definitions_are_valid() -> void:
 	assert_true(data != null, "economy data must load")
 	if data == null:
 		return
-	assert_eq(data.data_version, 3, "data version")
+	assert_eq(data.data_version, 4, "data version")
 	assert_eq(data.resource_ids, ["food", "wood", "stone", "energy"], "resource order")
 	assert_eq(
 		data.building_ids,
@@ -36,6 +36,7 @@ func test_data_definitions_are_valid() -> void:
 	assert_true(data.food_cover_target_seconds > 0.0, "food cover target must be positive")
 	assert_true(data.strained_threshold < data.stable_threshold, "thresholds ordered")
 	assert_true(data.stable_threshold < data.thriving_threshold, "thresholds ordered")
+	assert_true(data.offline_cap_seconds > 0.0, "offline cap must be positive")
 
 
 func test_initial_state_matches_data() -> void:

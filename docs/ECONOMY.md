@@ -158,6 +158,8 @@ Prefer aggregate simulation over per-frame loops:
 
 Document any simplifications. Test edge cases: zero workers, missing inputs, full storage, app closed for longer than cap, clock moving backwards and save version changes.
 
+**M4 implementation note:** offline progress is timestamp-based (`last_saved_unix_time`), capped by `offline_progression.cap_seconds` (default 8h), simulated deterministically with 1.0s coarse steps plus 0.1s remainder, and applied once on load/resume with an immediate save of the updated timestamp. Negative/zero/non-finite elapsed applies nothing; clock rollback resets timestamp. Summary reports applied/capped duration, resource changes and population growth. Save schema v3 adds backup/recovery (`.bak`). See D-020 to D-022 and `docs/PLAN_M4.md`.
+
 ## 13. Testing
 Create unit tests for:
 - Production rates.

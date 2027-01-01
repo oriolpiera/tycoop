@@ -28,7 +28,9 @@ res://
       game_state.gd                   Authoritative stocks and building levels
       economy_simulator.gd            Rates, costs and delta-time advancement
     infrastructure/persistence/
-      save_manager.gd                 Versioned validated local save/load
+      save_manager.gd                 Versioned validated local save/load with .bak recovery
+    infrastructure/time/
+      time_service.gd                 Unix time source for offline progression
     ui/settlement_screen.gd           Presentation only; sends actions to GameSession
   tests/
     run_tests.gd                      Headless test runner
@@ -57,7 +59,7 @@ Headless smoke check (loads the main scene and quits):
 godot --headless --path . --quit-after 2
 ```
 
-Saves are written to `user://savegame.json` (on Linux typically under `~/.local/share/godot/app_userdata/LA COMUNA/`). The current save schema is version 2; version 1 saves are migrated on load.
+Saves are written to `user://savegame.json` (on Linux typically under `~/.local/share/godot/app_userdata/LA COMUNA/`). The current save schema is version 3; version 1 and version 2 saves are migrated on load. A valid previous save is rotated to `savegame.json.bak` and used for recovery if the main save is missing or invalid.
 
 ## Simulation rules (M2)
 
@@ -77,7 +79,16 @@ The test approach is a lightweight project-native GDScript harness stored in `te
 
 ## Economy data
 
-All resource and building definitions, costs, growth factors, outputs, starting stocks, starting buildings, population rules and wellbeing configuration live in `data/economy.json` (`version: 3`). The loader validates IDs, references and numeric ranges. Do not scatter balance values into UI scripts. The Android export preset includes `data/*.json` explicitly.
+All resource and building definitions, costs, growth factors, outputs, starting stocks, starting buildings, population rules, wellbeing configuration and offline cap live in `data/economy.json` (`version: 4`). The loader validates IDs, references and numeric ranges. Do not scatter balance values into UI scripts. The Android export preset includes `data/*.json` explicitly.
+
+## Offline progression and persistence (M4)
+
+- Save schema v3 stores `last_saved_unix_time`; invalid timestamps are rejected, v1/v2 saves migrate without offline timestamp.
+- On load/resume, elapsed = `now - last_saved_unix_time`, clamped to `[0, offline_progression.cap_seconds]` and applied deterministically (1.0s coarse steps plus 0.1s remainder); negative/zero/non-finite elapsed applies nothing.
+- After applying, the updated timestamp is saved immediately so offline progress is never applied twice.
+- `GameSession.save_to_file(path, now_unix)` and `load_from_file(path, now_unix)` accept explicit timestamps for deterministic tests; UI uses `TimeService.now_unix()` by default.
+- `SaveManager.save_to_file` writes temp, rotates valid existing save to `.bak`, replaces main, and restores on failure; `load_from_file` falls back to `.bak` if main is invalid/missing. UI startup also attempts load when only `.bak` exists.
+- Save failures are exposed via `GameSession.last_save_failed`; the settlement screen shows a persistent warning until a save succeeds.
 
 ## Wellbeing rules (M3)
 

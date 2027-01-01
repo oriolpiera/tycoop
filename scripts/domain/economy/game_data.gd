@@ -1,7 +1,7 @@
 class_name GameData
 extends RefCounted
 
-const SUPPORTED_DATA_VERSION := 3
+const SUPPORTED_DATA_VERSION := 4
 
 var data_version: int = 0
 var resource_ids: Array[String] = []
@@ -21,6 +21,7 @@ var food_cover_target_seconds: float = 60.0
 var thriving_threshold: int = 90
 var stable_threshold: int = 70
 var strained_threshold: int = 45
+var offline_cap_seconds: float = 28800.0
 
 
 static func load_from_file(path: String) -> GameData:
@@ -229,5 +230,17 @@ static func from_dict(raw: Variant) -> GameData:
 	if not (data.strained_threshold < data.stable_threshold \
 			and data.stable_threshold < data.thriving_threshold):
 		return null
+
+	var offline_value: Variant = payload.get("offline_progression")
+	if not offline_value is Dictionary:
+		return null
+	var offline_raw: Dictionary = offline_value
+	var cap_value: Variant = offline_raw.get("cap_seconds")
+	if not (cap_value is int or cap_value is float):
+		return null
+	var cap_number := float(cap_value)
+	if cap_number <= 0.0 or not is_finite(cap_number):
+		return null
+	data.offline_cap_seconds = cap_number
 
 	return data

@@ -17,6 +17,7 @@ const COLOR_WARNING := Color(0.706, 0.325, 0.165, 1.0)
 const COLOR_DISABLED_BG := Color(0.81, 0.77, 0.71, 1.0)
 const COLOR_WHITE := Color(1.0, 1.0, 1.0, 1.0)
 
+var save_path: String = SAVE_PATH
 var _session: GameSession
 var _resource_stock_labels: Dictionary = {}
 var _resource_rate_labels: Dictionary = {}
@@ -30,6 +31,10 @@ var _wellbeing_score_label: Label
 var _wellbeing_food_label: Label
 var _wellbeing_housing_label: Label
 var _warnings_label: Label
+var _offline_summary_panel: PanelContainer
+var _offline_summary_title: Label
+var _offline_summary_label: Label
+var _offline_summary_button: Button
 var _notification_label: Label
 var _save_button: Button
 var _refresh_elapsed := 0.0
@@ -37,6 +42,7 @@ var _autosave_elapsed := 0.0
 var _message_time := 0.0
 var _pending_message := ""
 var _pending_message_color := COLOR_ACCENT
+var _save_failure_reported := false
 
 
 func _ready() -> void:
@@ -45,6 +51,8 @@ func _ready() -> void:
 	if not _pending_message.is_empty():
 		_show_message(_pending_message, _pending_message_color)
 	_refresh_ui()
+	if _session != null:
+		_present_offline_summary(_session.last_offline_summary)
 
 
 func _load_session() -> void:
@@ -53,10 +61,19 @@ func _load_session() -> void:
 		push_error("Unable to load game data from %s" % DATA_PATH)
 		return
 	_session = GameSession.new(data)
-	if FileAccess.file_exists(SAVE_PATH):
-		if _session.load_from_file(SAVE_PATH):
-			_pending_message = "Saved settlement loaded."
-			_pending_message_color = COLOR_ACCENT
+	_save_failure_reported = false
+	var has_main := FileAccess.file_exists(save_path)
+	var has_backup := FileAccess.file_exists(save_path + SaveManager.BACKUP_SUFFIX)
+	if has_main or has_backup:
+		if _session.load_from_file(save_path):
+			if _session.last_save_failed:
+				_pending_message = \
+					"Settlement loaded, but saving failed. Recent changes may be lost."
+				_pending_message_color = COLOR_WARNING
+				_save_failure_reported = true
+			else:
+				_pending_message = "Saved settlement loaded."
+				_pending_message_color = COLOR_ACCENT
 		else:
 			_pending_message = "Save file was invalid. Starting a new settlement."
 			_pending_message_color = COLOR_WARNING
@@ -66,28 +83,40 @@ func _process(delta: float) -> void:
 	if _session == null:
 		return
 
-	_session.advance(delta)
+	var active_delta := clampf(delta, 0.0, 0.5)
+	_session.advance(active_delta)
 
-	_autosave_elapsed += delta
+	_autosave_elapsed += active_delta
 	if _autosave_elapsed >= AUTOSAVE_INTERVAL:
 		_autosave_elapsed = 0.0
 		_save_game(false)
 
-	_refresh_elapsed += delta
+	_refresh_elapsed += active_delta
 	if _refresh_elapsed >= REFRESH_INTERVAL:
 		_refresh_elapsed = 0.0
 		_refresh_ui()
 
 	if _message_time > 0.0:
-		_message_time -= delta
+		_message_time -= active_delta
 		if _message_time <= 0.0 and _notification_label != null:
-			_notification_label.text = ""
+			if _save_failure_reported:
+				_notification_label.text = \
+					"Saving failed. Recent changes may be lost."
+				_notification_label.add_theme_color_override("font_color", COLOR_WARNING)
+			else:
+				_notification_label.text = ""
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		if _session != null:
-			_session.save_to_file(SAVE_PATH)
+			_save_game(false)
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		if _session != null:
+			var summary := _session.apply_offline_progress()
+			_save_game(false)
+			_present_offline_summary(summary)
+			_refresh_ui()
 
 
 func _build_ui() -> void:
@@ -134,6 +163,9 @@ func _build_ui() -> void:
 		layout.add_child(_make_label("Game data could not be loaded.", 28, COLOR_WARNING))
 		return
 
+	_offline_summary_panel = _build_offline_summary_panel()
+	layout.add_child(_offline_summary_panel)
+
 	layout.add_child(_build_people_panel())
 	layout.add_child(_build_wellbeing_panel())
 	layout.add_child(_build_resources_panel())
@@ -152,6 +184,112 @@ func _build_ui() -> void:
 
 	for building_id in _session.data.building_ids:
 		buildings_list.add_child(_build_building_card(building_id))
+
+
+func _build_offline_summary_panel() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override(
+		"panel",
+		_make_style(COLOR_CARD, 20, 18, COLOR_ACCENT, 2)
+	)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 8)
+	panel.add_child(content)
+
+	_offline_summary_title = _make_label("Welcome back", 28, COLOR_ACCENT_DARK)
+	content.add_child(_offline_summary_title)
+	_offline_summary_label = _make_label("", 22, COLOR_TEXT)
+	_offline_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(_offline_summary_label)
+	_offline_summary_button = _make_button("Continue")
+	_offline_summary_button.custom_minimum_size = Vector2(0, 60)
+	_offline_summary_button.pressed.connect(_on_offline_summary_dismiss)
+	content.add_child(_offline_summary_button)
+	panel.visible = false
+	return panel
+
+
+func _present_offline_summary(summary: Dictionary) -> void:
+	if _offline_summary_panel == null:
+		return
+	if summary.is_empty():
+		_offline_summary_panel.visible = false
+		return
+
+	if bool(summary.get("clock_moved_backwards", false)):
+		_offline_summary_title.text = "Clock moved backwards"
+		_offline_summary_label.text = \
+			"The device clock moved backwards, so no offline progress was applied."
+		_offline_summary_panel.visible = true
+		return
+
+	var applied_seconds := float(summary.get("applied_seconds", 0.0))
+	if not bool(summary.get("applied", false)) or applied_seconds < 1.0:
+		_offline_summary_panel.visible = false
+		return
+
+	var raw_seconds := float(summary.get("raw_elapsed_seconds", applied_seconds))
+	var capped := bool(summary.get("capped", false))
+	var lines: Array[String] = []
+	if capped:
+		_offline_summary_title.text = "Welcome back — offline cap applied"
+		lines.append("You were away for %s; offline progress was capped at %s." % [
+			_format_duration(raw_seconds),
+			_format_duration(applied_seconds),
+		])
+	else:
+		_offline_summary_title.text = "Welcome back"
+		lines.append("You were away for %s; offline progress applied." % _format_duration(applied_seconds))
+
+	var changes: Dictionary = summary.get("resource_changes", {})
+	var change_parts: Array[String] = []
+	for resource_id in _session.data.resource_ids:
+		var delta := float(changes.get(resource_id, 0.0))
+		if absf(delta) < 0.05:
+			continue
+		var resource: ResourceDefinition = _session.data.resources[resource_id]
+		var sign_prefix := "+" if delta > 0.0 else ""
+		change_parts.append("%s%s %s" % [
+			sign_prefix,
+			_format_number(delta),
+			resource.display_name.to_lower(),
+		])
+	if change_parts.is_empty():
+		lines.append("Resources: no change.")
+	else:
+		lines.append("Resources: %s." % ", ".join(change_parts))
+
+	var population_gained := int(summary.get("population_gained", 0))
+	if population_gained > 0:
+		lines.append("Population grew by %d (now %d)." % [
+			population_gained,
+			int(summary.get("population_after", 0)),
+		])
+
+	_offline_summary_label.text = "\n".join(lines)
+	_offline_summary_panel.visible = true
+
+
+func _on_offline_summary_dismiss() -> void:
+	if _offline_summary_panel != null:
+		_offline_summary_panel.visible = false
+
+
+func _format_duration(seconds: float) -> String:
+	var total := int(round(maxf(0.0, seconds)))
+	if total < 60:
+		return "%ds" % total
+	var minutes := int(total / 60)
+	var secs := total % 60
+	if minutes < 60:
+		return "%dm %ds" % [minutes, secs] if secs > 0 else "%dm" % minutes
+	var hours := int(minutes / 60)
+	minutes = minutes % 60
+	if hours < 24:
+		return "%dh %dm" % [hours, minutes] if minutes > 0 else "%dh" % hours
+	var days := int(hours / 24)
+	hours = hours % 24
+	return "%dd %dh" % [days, hours] if hours > 0 else "%dd" % days
 
 
 func _build_people_panel() -> PanelContainer:
@@ -632,9 +770,17 @@ func _on_save_pressed() -> void:
 func _save_game(show_error: bool) -> bool:
 	if _session == null:
 		return false
-	var saved := _session.save_to_file(SAVE_PATH)
-	if not saved and show_error:
-		_show_message("Could not save the settlement.", COLOR_WARNING)
+	var was_reported := _save_failure_reported
+	var saved := _session.save_to_file(save_path)
+	if saved:
+		_save_failure_reported = false
+	else:
+		_save_failure_reported = true
+		if show_error or not was_reported:
+			_show_message(
+				"Could not save the settlement. Recent changes may be lost.",
+				COLOR_WARNING
+			)
 	return saved
 
 

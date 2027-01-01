@@ -15,6 +15,8 @@ func _cleanup(path: String) -> void:
 		DirAccess.remove_absolute(path)
 	if FileAccess.file_exists(path + ".tmp"):
 		DirAccess.remove_absolute(path + ".tmp")
+	if FileAccess.file_exists(path + ".bak"):
+		DirAccess.remove_absolute(path + ".bak")
 
 
 func _write_text(path: String, text: String) -> void:
@@ -48,11 +50,11 @@ func test_save_load_round_trip() -> void:
 	assert_true(bool(original.assign_worker("forestry").get("ok", false)))
 	original.advance(12.55)
 
-	assert_true(original.save_to_file(TEST_SAVE_PATH), "save must succeed")
+	assert_true(original.save_to_file(TEST_SAVE_PATH, 1000.0), "save must succeed")
 	assert_true(not FileAccess.file_exists(TEST_SAVE_PATH + ".tmp"), "temp file cleaned")
 
 	var restored := GameSession.new(data)
-	assert_true(restored.load_from_file(TEST_SAVE_PATH), "load must succeed")
+	assert_true(restored.load_from_file(TEST_SAVE_PATH, 1000.0), "load must succeed")
 	assert_eq(restored.get_level("garden"), original.get_level("garden"))
 	assert_eq(restored.get_level("forestry"), original.get_level("forestry"))
 	assert_eq(restored.get_population(), original.get_population())
@@ -202,6 +204,66 @@ func test_invalid_population_and_assignments_are_rejected() -> void:
 	var bad_remainder := _valid_payload()
 	bad_remainder["simulation_remainder"] = 0.5
 	assert_true(SaveManager.deserialize(bad_remainder, data) == null)
+
+
+func test_v3_timestamp_is_validated() -> void:
+	var data := _make_data()
+	if data == null:
+		return
+	var payload := _valid_payload()
+	payload["schema_version"] = 3
+	payload["last_saved_unix_time"] = 1234.5
+	var state := SaveManager.deserialize(payload, data)
+	assert_true(state != null, "v3 payload with timestamp accepted")
+	if state != null:
+		assert_almost_eq(state.last_saved_unix_time, 1234.5, 0.000001)
+
+	var missing_timestamp := payload.duplicate(true)
+	missing_timestamp.erase("last_saved_unix_time")
+	assert_true(SaveManager.deserialize(missing_timestamp, data) == null,
+		"v3 missing timestamp rejected")
+
+	var negative_timestamp := payload.duplicate(true)
+	negative_timestamp["last_saved_unix_time"] = -1.0
+	assert_true(SaveManager.deserialize(negative_timestamp, data) == null,
+		"v3 negative timestamp rejected")
+
+	var text_timestamp := payload.duplicate(true)
+	text_timestamp["last_saved_unix_time"] = "now"
+	assert_true(SaveManager.deserialize(text_timestamp, data) == null,
+		"v3 non-numeric timestamp rejected")
+
+
+func test_backup_recovery_preserves_previous_valid_save() -> void:
+	_cleanup(TEST_SAVE_PATH)
+	var data := _make_data()
+	if data == null:
+		return
+	var session := GameSession.new(data)
+	session.state.stocks["food"] = 50.0
+	assert_true(session.save_to_file(TEST_SAVE_PATH, 1000.0))
+	session.state.stocks["food"] = 60.0
+	assert_true(session.save_to_file(TEST_SAVE_PATH, 1010.0))
+	assert_true(FileAccess.file_exists(TEST_SAVE_PATH + ".bak"), "backup created")
+
+	_write_text(TEST_SAVE_PATH, "{corrupted")
+	var recovered := SaveManager.load_from_file(TEST_SAVE_PATH, data)
+	assert_true(recovered != null, "backup used when main save is corrupt")
+	if recovered != null:
+		assert_almost_eq(recovered.get_stock("food"), 50.0, 0.000001)
+		assert_almost_eq(recovered.last_saved_unix_time, 1000.0, 0.000001)
+
+	session.state.stocks["food"] = 70.0
+	assert_true(session.save_to_file(TEST_SAVE_PATH, 1020.0))
+	var main_state := SaveManager.load_from_file(TEST_SAVE_PATH, data)
+	assert_true(main_state != null, "new main save valid")
+	if main_state != null:
+		assert_almost_eq(main_state.get_stock("food"), 70.0, 0.000001)
+	var backup_state := SaveManager._read_state(TEST_SAVE_PATH + ".bak", data)
+	assert_true(backup_state != null, "good backup not overwritten by corrupt main")
+	if backup_state != null:
+		assert_almost_eq(backup_state.get_stock("food"), 50.0, 0.000001)
+	_cleanup(TEST_SAVE_PATH)
 
 
 func test_file_load_handles_invalid_payload() -> void:

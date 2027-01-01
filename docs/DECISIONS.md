@@ -2,6 +2,24 @@
 
 Record consequential decisions here. Newest entries go first.
 
+## D-022 — Save schema version 3 with timestamp and backup recovery
+**Status:** Accepted  
+**Decision:** Bump save schema to 3 with required `last_saved_unix_time`; migrate v1/v2 saves keeping data with no offline timestamp (so no bogus offline). Writes remain temp-file based, rotate a validated existing save to `.bak` before replacing, recover from `.bak` if main is invalid/missing, and never overwrite a good backup with a corrupt main. Loading a valid save applies offline and immediately rewrites with the updated timestamp.  
+**Context:** M4 requires robust persistence, versioning, validation and applied-once offline behaviour.  
+**Consequences:** Invalid v3 timestamps are rejected; older saves remain loadable safely; recovery falls back to last valid backup.
+
+## D-021 — Offline progression model and app lifecycle
+**Status:** Accepted  
+**Decision:** Apply elapsed time from `last_saved_unix_time` on load/resume, capped by `offline_progression.cap_seconds` in data (default 28800s). Simulate offline with deterministic 1.0s coarse steps plus existing 0.1s remainder to bound work; return a summary with raw/applied seconds, cap/capped, resource changes and population before/after. Negative/zero/non-finite elapsed applies nothing; clock rollback resets timestamp. Save on pause/close; resume applies offline once and UI clamps active frame delta to 0.5s.  
+**Context:** M4 idle loop must work across app restarts/pauses without unbounded catch-up loops or double application.  
+**Consequences:** Offline boundary events may differ within one second from active play; summary reveals gains/caps; applied-once is enforced by immediately saving the new timestamp.
+
+## D-020 — Welcome-back offline summary panel
+**Status:** Accepted  
+**Decision:** Show a dismissible Wellbeing-style panel titled `Welcome back` when offline progress is at least 1 second or when the clock moved backwards; list applied/capped duration, resource changes and population growth.  
+**Context:** M4 requires a return summary and clear feedback after time away.  
+**Consequences:** Short sub-second gaps do not interrupt play; capped and clock-rollback states are explained in the UI.
+
 ## D-019 — Recoverable shortages with actionable warnings
 **Status:** Accepted  
 **Decision:** M3 has no starvation deaths or irreversible failure. Warnings expose cause and remedy for food reserves, overcrowding, unstaffed buildings, full housing and unassigned workers; recovery happens by reassigning workers or upgrading housing.  
