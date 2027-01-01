@@ -199,6 +199,83 @@ func test_housing_overcrowding_warning_and_recovery() -> void:
 	assert_almost_eq(session.get_housing_access(), 1.0, 0.000001)
 
 
+func test_wellbeing_weights_are_applied() -> void:
+	var data_food_heavy := GameData.load_from_file(DATA_PATH)
+	assert_true(data_food_heavy != null, "data must load")
+	if data_food_heavy == null:
+		return
+	data_food_heavy.wellbeing_food_weight = 0.8
+	data_food_heavy.wellbeing_housing_weight = 0.2
+	var food_heavy := GameSession.new(data_food_heavy)
+	food_heavy.state.population = 8
+	assert_eq(food_heavy.get_wellbeing_score(), 90, "80/20 weights favor food security")
+	assert_almost_eq(food_heavy.get_food_security(), 1.0, 0.000001)
+	assert_almost_eq(food_heavy.get_housing_access(), 0.5, 0.000001)
+
+	var data_housing_heavy := GameData.load_from_file(DATA_PATH)
+	assert_true(data_housing_heavy != null, "data must load")
+	if data_housing_heavy == null:
+		return
+	data_housing_heavy.wellbeing_food_weight = 0.2
+	data_housing_heavy.wellbeing_housing_weight = 0.8
+	var housing_heavy := GameSession.new(data_housing_heavy)
+	housing_heavy.state.population = 8
+	assert_eq(housing_heavy.get_wellbeing_score(), 60, "20/80 weights favor housing access")
+
+	var report := food_heavy.get_wellbeing_report()
+	assert_almost_eq(float(_find_factor(report, "food").get("weight", 0.0)), 0.8, 0.000001)
+	assert_almost_eq(float(_find_factor(report, "housing").get("weight", 0.0)), 0.2, 0.000001)
+
+
+func test_wellbeing_level_threshold_boundaries() -> void:
+	var data := GameData.load_from_file(DATA_PATH)
+	assert_true(data != null, "data must load")
+	if data == null:
+		return
+	assert_eq(
+		EconomySimulator.get_wellbeing_level(data, data.thriving_threshold),
+		"Thriving",
+		"at thriving threshold"
+	)
+	assert_eq(
+		EconomySimulator.get_wellbeing_level(data, data.thriving_threshold - 1),
+		"Stable",
+		"just below thriving threshold"
+	)
+	assert_eq(
+		EconomySimulator.get_wellbeing_level(data, data.stable_threshold),
+		"Stable",
+		"at stable threshold"
+	)
+	assert_eq(
+		EconomySimulator.get_wellbeing_level(data, data.stable_threshold - 1),
+		"Strained",
+		"just below stable threshold"
+	)
+	assert_eq(
+		EconomySimulator.get_wellbeing_level(data, data.strained_threshold),
+		"Strained",
+		"at strained threshold"
+	)
+	assert_eq(
+		EconomySimulator.get_wellbeing_level(data, data.strained_threshold - 1),
+		"Critical",
+		"just below strained threshold"
+	)
+	assert_eq(EconomySimulator.get_wellbeing_level(data, 100), "Thriving", "maximum score")
+	assert_eq(EconomySimulator.get_wellbeing_level(data, 0), "Critical", "minimum score")
+
+	data.thriving_threshold = 85
+	data.stable_threshold = 65
+	data.strained_threshold = 40
+	assert_eq(EconomySimulator.get_wellbeing_level(data, 85), "Thriving", "custom thriving")
+	assert_eq(EconomySimulator.get_wellbeing_level(data, 84), "Stable", "below custom thriving")
+	assert_eq(EconomySimulator.get_wellbeing_level(data, 65), "Stable", "custom stable")
+	assert_eq(EconomySimulator.get_wellbeing_level(data, 64), "Strained", "below custom stable")
+	assert_eq(EconomySimulator.get_wellbeing_level(data, 40), "Strained", "custom strained")
+	assert_eq(EconomySimulator.get_wellbeing_level(data, 39), "Critical", "below custom strained")
+
+
 func test_warnings_explain_causes_and_remedies() -> void:
 	var session := _make_session()
 	if session == null:
