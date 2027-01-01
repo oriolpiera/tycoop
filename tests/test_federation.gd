@@ -184,12 +184,61 @@ func test_shared_projects_governance_costs_and_modifiers() -> void:
 
 	var poor := _make_session()
 	if poor != null:
+		_set_stocks(poor)
 		poor.state.stocks["knowledge"] = 5.0
+		var poor_knowledge_before := poor.state.get_stock("knowledge")
+		var poor_mats_before := poor.state.get_stock("construction_materials")
 		var failed := poor.complete_federation_project("federation_council")
 		assert_true(not bool(failed.get("ok", true)), "missing project resources rejected")
-		assert_true(poor.state.get_stock("construction_materials") <= 15.0 or true)
+		assert_almost_eq(poor.state.get_stock("knowledge"), poor_knowledge_before, 0.0001,
+			"failed project does not spend knowledge")
+		assert_almost_eq(poor.state.get_stock("construction_materials"), poor_mats_before, 0.0001,
+			"failed project does not spend construction materials")
 		assert_true(not poor.is_federation_project_completed("federation_council"))
 	assert_true(not bool(session.complete_federation_project("unknown").get("ok", true)))
+
+
+func test_transfer_clamps_tolerated_overflow_and_save_remains_valid() -> void:
+	_cleanup()
+	var data := GameData.load_from_file(DATA_PATH)
+	if data == null:
+		return
+	var session := GameSession.new(data)
+	_set_stocks(session)
+	session.state.stocks["wood"] = 150.0
+	session.state.federation["communities"]["riverside"]["stocks"]["wood"] = 0.0
+	# Within EPSILON tolerance of capacity: must clamp stored amount and remove
+	# exactly the same amount from home so save validation stays valid.
+	var sent := session.transfer_to_community("riverside", "wood", 100.0000005)
+	assert_true(bool(sent.get("ok", false)), "tolerated near-full transfer handled")
+	assert_almost_eq(session.get_community_stock("riverside", "wood"), 100.0, 0.0001)
+	assert_almost_eq(session.state.get_stock("wood"), 50.0, 0.0001)
+	assert_true(session.save_to_file(TEST_SAVE_PATH, 1000.0))
+	var restored := GameSession.new(data)
+	assert_true(restored.load_from_file(TEST_SAVE_PATH, 1000.0),
+		"clamped transfer state reloads safely")
+	assert_almost_eq(restored.get_community_stock("riverside", "wood"), 100.0, 0.0001)
+	_cleanup()
+
+
+func test_full_partner_does_not_waste_inputs() -> void:
+	var session := _make_session()
+	if session == null:
+		return
+	session.state.federation["communities"]["riverside"]["stocks"]["food"] = 99.9
+	session.state.federation["communities"]["riverside"]["stocks"]["tools"] = 10.0
+	session.state.federation["communities"]["riverside"]["stocks"]["energy"] = 6.0
+	session.advance(100.0)
+	# Only 0.1 food fits, so production factor is 0.1/4.0 = 0.025 and inputs
+	# scale by the same factor (tools -0.005, energy -0.0025).
+	assert_almost_eq(session.get_community_stock("riverside", "food"), 100.0, 0.0001)
+	assert_almost_eq(session.get_community_stock("riverside", "tools"), 9.995, 0.0001)
+	assert_almost_eq(session.get_community_stock("riverside", "energy"), 5.9975, 0.0001)
+	# Once full, further time consumes no inputs and produces no output.
+	session.advance(100.0)
+	assert_almost_eq(session.get_community_stock("riverside", "food"), 100.0, 0.0001)
+	assert_almost_eq(session.get_community_stock("riverside", "tools"), 9.995, 0.0001)
+	assert_almost_eq(session.get_community_stock("riverside", "energy"), 5.9975, 0.0001)
 
 
 func test_federation_save_roundtrip_migration_validation() -> void:

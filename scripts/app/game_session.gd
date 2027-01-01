@@ -301,12 +301,18 @@ func transfer_to_community(
 			str(community.get("display_name", community_id)),
 			data.resources[resource_id].display_name.to_lower(),
 		])
-	state.stocks[resource_id] = maxf(0.0, available - amount)
-	state.federation["communities"][community_id]["stocks"][resource_id] = current + amount
+	var actual_amount := minf(amount, maxf(0.0, cap - current))
+	if actual_amount <= 0.0:
+		return _failure("%s cannot store that much %s." % [
+			str(community.get("display_name", community_id)),
+			data.resources[resource_id].display_name.to_lower(),
+		])
+	state.stocks[resource_id] = maxf(0.0, available - actual_amount)
+	state.federation["communities"][community_id]["stocks"][resource_id] = current + actual_amount
 	return {
 		"ok": true,
 		"message": "Sent %s %s to %s." % [
-			_format_quantity(amount),
+			_format_quantity(actual_amount),
 			data.resources[resource_id].display_name.to_lower(),
 			str(community.get("display_name", community_id)),
 		],
@@ -339,15 +345,18 @@ func transfer_from_community(
 	var home_cap := EconomySimulator.get_storage_capacity(data, state, resource_id)
 	if home_stock + amount > home_cap + EconomySimulator.EPSILON:
 		return _failure("Storage is full for %s." % data.resources[resource_id].display_name.to_lower())
+	var actual_amount := minf(amount, maxf(0.0, home_cap - home_stock))
+	if actual_amount <= 0.0:
+		return _failure("Storage is full for %s." % data.resources[resource_id].display_name.to_lower())
 	state.federation["communities"][community_id]["stocks"][resource_id] = maxf(
 		0.0,
-		current - amount
+		current - actual_amount
 	)
-	state.stocks[resource_id] = home_stock + amount
+	state.stocks[resource_id] = home_stock + actual_amount
 	return {
 		"ok": true,
 		"message": "Received %s %s from %s." % [
-			_format_quantity(amount),
+			_format_quantity(actual_amount),
 			data.resources[resource_id].display_name.to_lower(),
 			str(community.get("display_name", community_id)),
 		],

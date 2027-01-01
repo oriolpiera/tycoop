@@ -13,7 +13,7 @@
 - Docs updated: README, NEXT_STEPS, DECISIONS D-048–D-050, DEVELOPMENT, ROADMAP, GAME_DESIGN, ECONOMY, POLITICAL_SYSTEMS, PROGRESSION.
 
 ## Verification
-- `godot --headless --path . -s res://tests/run_tests.gd` → 104 tests, 0 failures (6 new M12 tests + all M1–M11 tests).
+- `godot --headless --path . -s res://tests/run_tests.gd` → 106 tests, 0 failures (M12 tests including overflow-safe transfer clamp, partner full-storage input scaling and failed-project resource preservation + all M1–M11 tests).
 - `godot --headless --path . --quit-after 2` → exits 0.
 
 ## Known limitations

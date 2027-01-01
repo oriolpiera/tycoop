@@ -59,20 +59,30 @@ static func advance(data: GameData, state: GameState, delta_seconds: float) -> v
 		var definition: Dictionary = data.federation.communities[community_id]
 		var stocks: Dictionary = state.federation["communities"][community_id]["stocks"]
 		var consumption: Dictionary = definition.get("consumption", {})
+		var production: Dictionary = definition.get("production", {})
+		var production_factor := 1.0
+		for resource_id in production:
+			var desired_output := float(production[resource_id]) * delta_seconds
+			if desired_output <= 0.000001:
+				continue
+			var headroom := maxf(0.0, cap - float(stocks.get(resource_id, 0.0)))
+			production_factor = minf(production_factor, headroom / desired_output)
+		production_factor = clampf(production_factor, 0.0, 1.0)
+		if production_factor <= 0.000001:
+			continue
 		var can_produce := true
 		for resource_id in consumption:
-			var need := float(consumption[resource_id]) * delta_seconds
+			var need := float(consumption[resource_id]) * delta_seconds * production_factor
 			if float(stocks.get(resource_id, 0.0)) + 0.000001 < need:
 				can_produce = false
 				break
 		if not can_produce:
 			continue
 		for resource_id in consumption:
-			var need := float(consumption[resource_id]) * delta_seconds
+			var need := float(consumption[resource_id]) * delta_seconds * production_factor
 			stocks[resource_id] = maxf(0.0, float(stocks.get(resource_id, 0.0)) - need)
-		var production: Dictionary = definition.get("production", {})
 		for resource_id in production:
-			var amount := float(production[resource_id]) * delta_seconds
+			var amount := float(production[resource_id]) * delta_seconds * production_factor
 			stocks[resource_id] = clampf(
 				float(stocks.get(resource_id, 0.0)) + amount,
 				0.0,
