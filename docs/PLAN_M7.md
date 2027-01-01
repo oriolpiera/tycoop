@@ -25,9 +25,9 @@ Viable combinations:
 - **All four:** participation +12%, coordination +11% minus 15% overhead -> 52% participation / 41% coordination, showing combination trade-off.
 
 ## Verification
-- `godot --headless --path . -s res://tests/run_tests.gd` → 72 tests, 0 failures (5 new M7 tests plus all M1–M6 tests).
+- `godot --headless --path . -s res://tests/run_tests.gd` → 73 tests, 0 failures (5 new M7 tests plus UI overhead-summary regression test and all M1–M6 tests).
 - `godot --headless --path . --quit-after 2` → exits 0.
-- Headless UI check: approach cards/effects render, Adopt enabled after Assembly hall, adopting updates indicators and active effects.
+- Headless UI check: approach cards/effects render, Adopt enabled after Assembly hall, adopting updates indicators and active effects; Active effects shows net coordination including combination overhead (all four: Coordination -4% including 15% overhead).
 
 ## Known limitations
 - Approaches are global modifier bundles; no sector/building-level institutional variation, deliberation/voting mechanics or federation networks yet.
