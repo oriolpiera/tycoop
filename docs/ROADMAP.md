@@ -78,6 +78,8 @@ Acceptance:
 - UI explains major positive and negative factors.
 - Ordinary shortages do not create irreversible failure.
 
+**Implementation note (M3 delivered):** derived 0–100 wellbeing from food security (50%) and housing access (50%); data-configurable weights/thresholds; actionable warnings with cause and hint; recoverable shortages with no deaths; Wellbeing UI panel; data version 3, save schema unchanged. See D-017 to D-019 and `docs/PLAN_M3.md`.
+
 ## M4 — Offline progression and robust persistence
 **Goal:** make the idle loop reliable.
 

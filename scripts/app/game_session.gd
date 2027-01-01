@@ -64,6 +64,26 @@ func get_growth_status() -> Dictionary:
 	}
 
 
+func get_food_security() -> float:
+	return EconomySimulator.compute_food_security(data, state)
+
+
+func get_housing_access() -> float:
+	return EconomySimulator.compute_housing_access(data, state)
+
+
+func get_wellbeing_score() -> int:
+	return EconomySimulator.compute_wellbeing_score(data, state)
+
+
+func get_wellbeing_report() -> Dictionary:
+	return EconomySimulator.get_wellbeing_report(data, state)
+
+
+func get_warnings() -> Array:
+	return EconomySimulator.get_wellbeing_report(data, state).get("warnings", [])
+
+
 func get_level(building_id: String) -> int:
 	return state.get_level(building_id)
 

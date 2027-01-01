@@ -1,7 +1,7 @@
 class_name GameData
 extends RefCounted
 
-const SUPPORTED_DATA_VERSION := 2
+const SUPPORTED_DATA_VERSION := 3
 
 var data_version: int = 0
 var resource_ids: Array[String] = []
@@ -15,6 +15,12 @@ var starting_population: int = 0
 var workforce_ratio: float = 1.0
 var food_consumption_per_person: float = 0.0
 var growth_interval_seconds: float = 1.0
+var wellbeing_food_weight: float = 0.5
+var wellbeing_housing_weight: float = 0.5
+var food_cover_target_seconds: float = 60.0
+var thriving_threshold: int = 90
+var stable_threshold: int = 70
+var strained_threshold: int = 45
 
 
 static func load_from_file(path: String) -> GameData:
@@ -170,6 +176,58 @@ static func from_dict(raw: Variant) -> GameData:
 
 	var workforce := int(floor(float(data.starting_population) * data.workforce_ratio + 0.000001))
 	if assigned_total > workforce:
+		return null
+
+	var wellbeing_value: Variant = payload.get("wellbeing")
+	if not wellbeing_value is Dictionary:
+		return null
+	var wellbeing_raw: Dictionary = wellbeing_value
+	var food_weight_value: Variant = wellbeing_raw.get("food_weight")
+	var housing_weight_value: Variant = wellbeing_raw.get("housing_weight")
+	if not (food_weight_value is int or food_weight_value is float):
+		return null
+	if not (housing_weight_value is int or housing_weight_value is float):
+		return null
+	var food_weight_number := float(food_weight_value)
+	var housing_weight_number := float(housing_weight_value)
+	if food_weight_number < 0.0 or housing_weight_number < 0.0:
+		return null
+	if not is_finite(food_weight_number) or not is_finite(housing_weight_number):
+		return null
+	if food_weight_number + housing_weight_number <= 0.0:
+		return null
+	data.wellbeing_food_weight = food_weight_number
+	data.wellbeing_housing_weight = housing_weight_number
+
+	var cover_value: Variant = wellbeing_raw.get("food_cover_target_seconds")
+	if not (cover_value is int or cover_value is float):
+		return null
+	var cover_number := float(cover_value)
+	if cover_number <= 0.0 or not is_finite(cover_number):
+		return null
+	data.food_cover_target_seconds = cover_number
+
+	var thresholds := {
+		"thriving_threshold": "thriving_threshold",
+		"stable_threshold": "stable_threshold",
+		"strained_threshold": "strained_threshold",
+	}
+	var parsed_thresholds: Dictionary = {}
+	for key in thresholds:
+		var raw_threshold: Variant = wellbeing_raw.get(key)
+		if not (raw_threshold is int or raw_threshold is float):
+			return null
+		var threshold_number := float(raw_threshold)
+		if threshold_number < 0.0 or threshold_number > 100.0:
+			return null
+		if threshold_number != floorf(threshold_number):
+			return null
+		parsed_thresholds[key] = int(threshold_number)
+	data.strained_threshold = int(parsed_thresholds["strained_threshold"])
+	data.stable_threshold = int(parsed_thresholds["stable_threshold"])
+	data.thriving_threshold = int(parsed_thresholds["thriving_threshold"])
+	if not (data.strained_threshold < data.stable_threshold \
+			and data.stable_threshold < data.thriving_threshold):
 		return null
 
 	return data

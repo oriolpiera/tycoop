@@ -8,20 +8,22 @@ The game explores socialist and cooperative ideas through gameplay: collective o
 
 ## Current status
 
-**M2 — Population and labour implemented.** The Godot 4.8 project opens and runs on a single settlement screen with resources, buildings, population, workforce assignment, food consumption and basic growth, plus FPS-independent production and validated local save/load.
+**M3 — Needs and wellbeing implemented.** The Godot 4.8 project opens and runs on a single settlement screen with resources, buildings, population, workforce assignment, food consumption, growth, derived wellbeing, actionable warnings and validated local save/load.
 
 Implemented so far:
 - **M1:** food, wood, stone and energy; five data-driven buildings (Community garden, Forestry, Quarry, Community energy, Housing); build/upgrade costs and production; local save/load.
 - **M2:** population and housing capacity; workforce pool with unassigned count; worker assignment per building; production scaled by staffing; food demand per person; growth every 20s when housing and food allow, with pause reasons; fixed 0.1s simulation step; save schema v2 with v1 migration.
+- **M3:** derived food security (reserve coverage + sustainable production), housing access, 0–100 wellbeing score with levels; transparent factor explanations; warnings with causes and remedies (food shortage/draining/low reserves, overcrowding, unstaffed buildings, full housing, unassigned workers); recoverable shortages with no irreversible failure; UI Wellbeing panel.
 
-Not yet implemented: wellbeing and needs warnings (M3), offline progression (M4), production chains and storage limits (M5), governance (M6), research, ecology, multiple communities and final art.
+Not yet implemented: offline progression (M4), production chains and storage limits (M5), governance (M6), research, ecology, multiple communities and final art.
 
 See:
 - `AGENTS.md` — permanent instructions for coding agents.
-- `NEXT_STEPS.md` — current task and immediate next action (M3).
+- `NEXT_STEPS.md` — current task and immediate next action (M4).
 - `docs/DEVELOPMENT.md` — verified environment, run/test/export commands and simulation notes.
 - `docs/PLAN_M0_M1.md` — M0/M1 plan, completion evidence and resolved decisions.
 - `docs/PLAN_M2.md` — M2 implementation rules, verification and limitations.
+- `docs/PLAN_M3.md` — M3 wellbeing model, warnings, verification and limitations.
 - `docs/VISION.md` — product vision and principles.
 - `docs/GAME_DESIGN.md` — gameplay systems.
 - `docs/ECONOMY.md` — resources, production and simulation rules.
