@@ -2,10 +2,18 @@ class_name SaveManager
 extends RefCounted
 
 const DEFAULT_PATH := "user://savegame.json"
-const SCHEMA_VERSION := 6
+const SCHEMA_VERSION := 7
 const BACKUP_SUFFIX := ".bak"
 const TEMP_SUFFIX := ".tmp"
-const LEGACY_RESOURCE_IDS := ["food", "wood", "stone", "energy"]
+const LEGACY_V1_RESOURCE_IDS := ["food", "wood", "stone", "energy"]
+const LEGACY_V4_RESOURCE_IDS := [
+	"food",
+	"wood",
+	"stone",
+	"energy",
+	"tools",
+	"construction_materials",
+]
 
 
 static func serialize(state: GameState, data: GameData) -> Dictionary:
@@ -35,6 +43,7 @@ static func serialize(state: GameState, data: GameData) -> Dictionary:
 		"proposals": state.proposals.duplicate(),
 		"events": state.events.duplicate(),
 		"approaches": state.approaches.duplicate(),
+		"researched": state.researched.duplicate(),
 	}
 
 
@@ -53,23 +62,23 @@ static func deserialize(payload: Variant, data: GameData) -> GameState:
 	if version == 1:
 		return _migrate_v1(raw, data)
 	if version == 2:
-		return _deserialize_state_fields(raw, data, true)
+		return _deserialize_state_fields(raw, data, LEGACY_V1_RESOURCE_IDS)
 	if version == 3:
-		var legacy_state := _deserialize_state_fields(raw, data, true)
+		var legacy_state := _deserialize_state_fields(raw, data, LEGACY_V1_RESOURCE_IDS)
 		if legacy_state == null:
 			return null
 		if not _apply_timestamp(legacy_state, raw):
 			return null
 		return legacy_state
 	if version == 4:
-		var v4_state := _deserialize_state_fields(raw, data, false)
+		var v4_state := _deserialize_state_fields(raw, data, LEGACY_V4_RESOURCE_IDS)
 		if v4_state == null:
 			return null
 		if not _apply_timestamp(v4_state, raw):
 			return null
 		return v4_state
 	if version == 5:
-		var v5_state := _deserialize_state_fields(raw, data, false)
+		var v5_state := _deserialize_state_fields(raw, data, LEGACY_V4_RESOURCE_IDS)
 		if v5_state == null:
 			return null
 		if not _apply_timestamp(v5_state, raw):
@@ -77,10 +86,21 @@ static func deserialize(payload: Variant, data: GameData) -> GameState:
 		if not _apply_governance_state(raw, v5_state, data):
 			return null
 		return v5_state
+	if version == 6:
+		var v6_state := _deserialize_state_fields(raw, data, LEGACY_V4_RESOURCE_IDS)
+		if v6_state == null:
+			return null
+		if not _apply_timestamp(v6_state, raw):
+			return null
+		if not _apply_governance_state(raw, v6_state, data):
+			return null
+		if not _apply_approaches_state(raw, v6_state, data):
+			return null
+		return v6_state
 	if version != SCHEMA_VERSION:
 		return null
 
-	var state := _deserialize_state_fields(raw, data, false)
+	var state := _deserialize_state_fields(raw, data, data.resource_ids)
 	if state == null:
 		return null
 	if not _apply_timestamp(state, raw):
@@ -88,6 +108,8 @@ static func deserialize(payload: Variant, data: GameData) -> GameState:
 	if not _apply_governance_state(raw, state, data):
 		return null
 	if not _apply_approaches_state(raw, state, data):
+		return null
+	if not _apply_research_state(raw, state, data):
 		return null
 	return state
 
@@ -114,6 +136,31 @@ static func _apply_approaches_state(
 			return false
 		if bool(active_value):
 			state.approaches[approach_id] = true
+	return true
+
+
+static func _apply_research_state(
+	raw: Dictionary,
+	state: GameState,
+	data: GameData
+) -> bool:
+	var research := data.research
+	if research == null:
+		return true
+	var researched_value: Variant = raw.get("researched", {})
+	if not researched_value is Dictionary:
+		return false
+	var researched_raw: Dictionary = researched_value
+	for technology_id in researched_raw:
+		if not technology_id is String:
+			continue
+		if not research.technologies.has(technology_id):
+			continue
+		var researched_flag: Variant = researched_raw[technology_id]
+		if not researched_flag is bool:
+			return false
+		if bool(researched_flag):
+			state.researched[technology_id] = true
 	return true
 
 
@@ -192,9 +239,13 @@ static func _apply_timestamp(state: GameState, raw: Dictionary) -> bool:
 static func _deserialize_state_fields(
 	raw: Dictionary,
 	data: GameData,
-	legacy_resources: bool
+	required_resource_ids: Array
 ) -> GameState:
-	var stocks_value: Variant = _parse_stocks(raw.get("stocks"), data, legacy_resources)
+	var stocks_value: Variant = _parse_stocks(
+		raw.get("stocks"),
+		data,
+		required_resource_ids
+	)
 	if not stocks_value is Dictionary:
 		return null
 	var buildings_value: Variant = _parse_buildings(raw.get("buildings"), data)
@@ -267,7 +318,11 @@ static func _deserialize_state_fields(
 
 
 static func _migrate_v1(raw: Dictionary, data: GameData) -> GameState:
-	var stocks_value: Variant = _parse_stocks(raw.get("stocks"), data, true)
+	var stocks_value: Variant = _parse_stocks(
+		raw.get("stocks"),
+		data,
+		LEGACY_V1_RESOURCE_IDS
+	)
 	if not stocks_value is Dictionary:
 		return null
 	var buildings_value: Variant = _parse_buildings(raw.get("buildings"), data)
@@ -307,7 +362,7 @@ static func _migrate_v1(raw: Dictionary, data: GameData) -> GameState:
 static func _parse_stocks(
 	raw_value: Variant,
 	data: GameData,
-	legacy_resources: bool
+	required_resource_ids: Array
 ) -> Variant:
 	if not raw_value is Dictionary:
 		return null
@@ -315,7 +370,7 @@ static func _parse_stocks(
 	var stocks: Dictionary = {}
 	for resource_id in data.resource_ids:
 		if not source.has(resource_id):
-			if legacy_resources and not LEGACY_RESOURCE_IDS.has(resource_id):
+			if not required_resource_ids.has(resource_id):
 				stocks[resource_id] = float(data.starting_stocks.get(resource_id, 0.0))
 				continue
 			return null

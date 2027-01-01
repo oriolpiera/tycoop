@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "categories": [
+    {
+      "id": "food_systems",
+      "display_name": "Food systems",
+      "description": "Growing, preserving and sharing food with less waste."
+    },
+    {
+      "id": "education",
+      "display_name": "Education and knowledge",
+      "description": "Learning institutions and shared knowledge."
+    },
+    {
+      "id": "organization",
+      "display_name": "Organization and coordination",
+      "description": "How work and decisions are coordinated across the community."
+    }
+  ],
+  "technologies": [
+    {
+      "id": "crop_rotation",
+      "display_name": "Crop rotation",
+      "description": "Diverse planting and better use of harvests reduce food waste.",
+      "category": "food_systems",
+      "cost": {
+        "knowledge": 25
+      },
+      "prerequisites": [],
+      "unlock_buildings": [],
+      "modifiers": {
+        "food_consumption_multiplier": 0.95
+      },
+      "effects_summary": "Food use -5%."
+    },
+    {
+      "id": "season_extension",
+      "display_name": "Season extension",
+      "description": "Enclosed growing extends the season and adds a new food building.",
+      "category": "food_systems",
+      "cost": {
+        "knowledge": 60,
+        "tools": 4,
+        "construction_materials": 8
+      },
+      "prerequisites": [
+        "crop_rotation"
+      ],
+      "unlock_buildings": [
+        "greenhouse"
+      ],
+      "modifiers": {},
+      "effects_summary": "Unlocks Greenhouse."
+    },
+    {
+      "id": "public_education",
+      "display_name": "Public education",
+      "description": "A shared library and study space open to everyone.",
+      "category": "education",
+      "cost": {
+        "knowledge": 40
+      },
+      "prerequisites": [],
+      "unlock_buildings": [
+        "library"
+      ],
+      "modifiers": {
+        "coordination_bonus": 0.05
+      },
+      "effects_summary": "Unlocks Community library; Coordination +5%."
+    },
+    {
+      "id": "shared_learning",
+      "display_name": "Shared learning",
+      "description": "Study circles and peer teaching spread skills across the community.",
+      "category": "education",
+      "cost": {
+        "knowledge": 70
+      },
+      "prerequisites": [
+        "public_education"
+      ],
+      "unlock_buildings": [],
+      "modifiers": {
+        "coordination_bonus": 0.05,
+        "participation_bonus": 0.05
+      },
+      "effects_summary": "Coordination +5%, Participation +5%."
+    },
+    {
+      "id": "participatory_planning",
+      "display_name": "Participatory planning",
+      "description": "Shared planning routines coordinate work and improve outcomes.",
+      "category": "organization",
+      "cost": {
+        "knowledge": 50,
+        "tools": 3
+      },
+      "prerequisites": [
+        "crop_rotation"
+      ],
+      "unlock_buildings": [],
+      "modifiers": {
+        "production_multiplier": 1.03,
+        "coordination_bonus": 0.05
+      },
+      "effects_summary": "Production +3%, Coordination +5%."
+    }
+  ]
+}

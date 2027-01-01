@@ -56,6 +56,8 @@ Research categories:
 
 Research should unlock capabilities and choices, not only percentage bonuses.
 
+**M8 implementation note:** initial data-driven research tree has 3 categories and 5 technologies: Crop rotation (Food use -5%), Season extension (unlocks Greenhouse), Public education (unlocks Community library; Coordination +5%), Shared learning (Coordination +5%, Participation +5%) and Participatory planning (Production +3%, Coordination +5%). Knowledge is produced by Learning centre/Library; prerequisites are acyclic and every technology is reachable from the start. See D-035 to D-038 and `docs/PLAN_M8.md`.
+
 ## 5. Milestones
 Examples:
 - Food security achieved.

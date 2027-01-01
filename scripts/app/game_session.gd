@@ -298,6 +298,78 @@ func get_missing_for_cost(cost: Dictionary) -> Dictionary:
 	return EconomySimulator.get_missing(state, cost)
 
 
+func is_technology_researched(technology_id: String) -> bool:
+	return ResearchSimulator.is_researched(state, technology_id)
+
+
+func is_building_unlocked(building_id: String) -> bool:
+	var definition: BuildingDefinition = data.buildings.get(building_id)
+	if definition == null:
+		return false
+	if definition.required_technology.is_empty():
+		return true
+	return is_technology_researched(definition.required_technology)
+
+
+func get_required_technology_name(building_id: String) -> String:
+	var definition: BuildingDefinition = data.buildings.get(building_id)
+	if definition == null or definition.required_technology.is_empty():
+		return ""
+	if data.research == null:
+		return definition.required_technology
+	var technology := data.research.get_technology(definition.required_technology)
+	if technology.is_empty():
+		return definition.required_technology
+	return str(technology.get("display_name", definition.required_technology))
+
+
+func get_research_cost(technology_id: String) -> Dictionary:
+	if data.research == null:
+		return {}
+	var technology := data.research.get_technology(technology_id)
+	if technology.is_empty():
+		return {}
+	var cost: Dictionary = technology.get("cost", {})
+	return cost.duplicate()
+
+
+func research_technology(technology_id: String) -> Dictionary:
+	if data.research == null:
+		return _failure("No research data available.")
+	var technology := data.research.get_technology(technology_id)
+	if technology.is_empty():
+		return _failure("Unknown technology.")
+	var display_name := str(technology.get("display_name", technology_id))
+	if is_technology_researched(technology_id):
+		return _failure("%s is already researched." % display_name)
+	var missing_prerequisites := ResearchSimulator.get_missing_prerequisites(
+		data,
+		state,
+		technology_id
+	)
+	if not missing_prerequisites.is_empty():
+		var prerequisite_names: Array[String] = []
+		for prerequisite_id in missing_prerequisites:
+			var prerequisite := data.research.get_technology(prerequisite_id)
+			prerequisite_names.append(str(prerequisite.get("display_name", prerequisite_id)))
+		return _failure("Requires research: %s." % ", ".join(prerequisite_names))
+	var cost: Dictionary = technology.get("cost", {})
+	var missing := EconomySimulator.get_missing(state, cost)
+	if not missing.is_empty():
+		return {
+			"ok": false,
+			"message": _missing_message(missing),
+			"missing": missing,
+		}
+	EconomySimulator.deduct_cost(state, cost)
+	state.researched[technology_id] = true
+	var message := "Researched %s." % display_name
+	var effects_summary := str(technology.get("effects_summary", ""))
+	if not effects_summary.is_empty():
+		message += " " + effects_summary
+	return {"ok": true, "message": message, "missing": {}}
+
+
 func build(building_id: String) -> Dictionary:
 	if not data.buildings.has(building_id):
 		return _failure("Unknown building.")
@@ -305,6 +377,8 @@ func build(building_id: String) -> Dictionary:
 	var level := state.get_level(building_id)
 	if level > 0:
 		return _failure("%s is already built." % definition.display_name)
+	if not is_building_unlocked(building_id):
+		return _failure("Research %s first." % get_required_technology_name(building_id))
 	return _try_change_level(building_id, 0, 1, "%s built." % definition.display_name)
 
 
@@ -315,6 +389,8 @@ func upgrade(building_id: String) -> Dictionary:
 	var level := state.get_level(building_id)
 	if level <= 0:
 		return _failure("Build %s first." % definition.display_name)
+	if not is_building_unlocked(building_id):
+		return _failure("Research %s first." % get_required_technology_name(building_id))
 	return _try_change_level(
 		building_id,
 		level,

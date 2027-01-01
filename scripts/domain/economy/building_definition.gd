@@ -7,6 +7,7 @@ var description: String = ""
 var base_cost: Dictionary = {}
 var cost_growth: float = 1.0
 var worker_capacity_per_level: int = 0
+var required_technology: String = ""
 var inputs: Dictionary = {}
 var outputs: Dictionary = {}
 var housing_capacity_per_level: int = 0
@@ -58,6 +59,14 @@ static func from_dict(raw: Variant) -> BuildingDefinition:
 	if worker_capacity_number < 0.0 or worker_capacity_number != floorf(worker_capacity_number):
 		return null
 	definition.worker_capacity_per_level = int(worker_capacity_number)
+
+	var required_tech_value: Variant = data.get("required_technology", "")
+	if required_tech_value is String:
+		definition.required_technology = required_tech_value
+	elif required_tech_value == null:
+		definition.required_technology = ""
+	else:
+		return null
 
 	var inputs_value: Variant = data.get("inputs", {})
 	if not inputs_value is Dictionary:

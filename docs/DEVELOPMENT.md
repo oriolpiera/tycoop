@@ -17,7 +17,8 @@ res://
   export_presets.cfg                  Android export preset (includes data/*.json)
   data/
     economy.json                      Versioned resources, buildings and starting state
-    governance.json                   Policies, proposals, events and indicators config
+    governance.json                   Policies, approaches, proposals, events and indicators config
+    research.json                     Research categories, technologies, costs and unlocks
   scenes/settlement/
     settlement_screen.tscn            Single settlement screen (main scene)
   scripts/
@@ -31,6 +32,9 @@ res://
     domain/governance/
       governance_data.gd              Governance content parser/validator
       governance_simulator.gd         Modifiers, indicators and event triggers
+    domain/research/
+      research_data.gd                Research tree parser/validator (acyclic)
+      research_simulator.gd           Research modifiers and prerequisite checks
     infrastructure/persistence/
       save_manager.gd                 Versioned validated local save/load with .bak recovery
     infrastructure/time/
@@ -63,7 +67,7 @@ Headless smoke check (loads the main scene and quits):
 godot --headless --path . --quit-after 2
 ```
 
-Saves are written to `user://savegame.json` (on Linux typically under `~/.local/share/godot/app_userdata/LA COMUNA/`). The current save schema is version 6; version 1–5 saves are migrated on load (new M5 resources default to 0, governance/approach state defaults empty). A valid previous save is rotated to `savegame.json.bak` and used for recovery if the main save is missing or invalid.
+Saves are written to `user://savegame.json` (on Linux typically under `~/.local/share/godot/app_userdata/LA COMUNA/`). The current save schema is version 7; version 1–6 saves are migrated on load (new resources default to 0 or starting values, governance/approach/research state defaults empty; legacy stock validation requires their original resource sets). A valid previous save is rotated to `savegame.json.bak` and used for recovery if the main save is missing or invalid.
 
 ## Simulation rules (M2)
 
@@ -83,7 +87,15 @@ The test approach is a lightweight project-native GDScript harness stored in `te
 
 ## Economy data
 
-All resource and building definitions, storage capacities, costs, growth factors, inputs, outputs, starting stocks, starting buildings, population rules, wellbeing configuration and offline cap live in `data/economy.json` (`version: 6`). Governance content (indicators config, policies, approaches, proposals, events) lives in `data/governance.json` (`version: 2`). The loader validates IDs, references and numeric ranges across both files. Do not scatter balance values into UI scripts. The Android export preset includes `data/*.json` explicitly.
+All resource and building definitions, storage capacities, costs, growth factors, inputs, outputs, starting stocks, starting buildings, population rules, wellbeing configuration and offline cap live in `data/economy.json` (`version: 7`). Governance content (indicators config, policies, approaches, proposals, events) lives in `data/governance.json` (`version: 2`). Research content (categories, technologies, costs, prerequisites, modifiers, building unlocks) lives in `data/research.json` (`version: 1`). The loader validates IDs, references and numeric ranges across all files. Do not scatter balance values into UI scripts. The Android export preset includes `data/*.json` explicitly.
+
+## Research rules (M8)
+
+- Knowledge resource is produced by worker-staffed Learning centre (0.06/s) and unlocked Community library (0.11/s); storage cap 200 (+50 per Storehouse level).
+- Technologies are one-time research paid immediately from stored resources; prerequisites must be researched first; research graph is validated acyclic.
+- Active research modifiers merge into the same modifier pipeline as governance (multiplicative production/food/storage; additive participation/coordination) and show in active effects.
+- Buildings may declare `required_technology`; build/upgrade rejects locked buildings until the technology is researched; locked buildings remain visible with requirement text.
+- Save schema v7 stores `researched` bool map; unknown IDs ignored, non-boolean rejected; v1–v6 migrations default empty.
 
 ## Governance rules (M6/M7)
 
