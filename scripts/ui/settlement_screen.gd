@@ -72,6 +72,7 @@ var _selected_building_id := "garden"
 var _map_detail_label: Label
 var _map_spirit_label: Label
 var _map_action_button: Button
+var _map_collect_button: Button
 var _map_minus_button: Button
 var _map_plus_button: Button
 var _meal_button: Button
@@ -102,6 +103,7 @@ var _message_time := 0.0
 var _pending_message := ""
 var _pending_message_color := COLOR_ACCENT
 var _save_failure_reported := false
+var _known_constructions: Dictionary = {}
 
 
 func _ready() -> void:
@@ -1584,6 +1586,11 @@ func _build_settlement_map_panel() -> PanelContainer:
 	_map_detail_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_map_detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	detail_row.add_child(_map_detail_label)
+	_map_collect_button = _make_choice_button("Collect")
+	_map_collect_button.add_theme_font_size_override("font_size", 18)
+	_map_collect_button.custom_minimum_size = Vector2(118, 48)
+	_map_collect_button.pressed.connect(_on_map_collect_pressed)
+	detail_row.add_child(_map_collect_button)
 	_map_minus_button = _make_choice_button("-")
 	_map_minus_button.custom_minimum_size = Vector2(58, 48)
 	_map_minus_button.pressed.connect(_on_map_unassign_pressed)
@@ -1645,23 +1652,49 @@ func _refresh_settlement_map_ui() -> void:
 	var unlocked := _session.is_building_unlocked(_selected_building_id)
 	var cost := _session.get_next_cost(_selected_building_id)
 	var missing := _session.get_missing_for_cost(cost)
+	var construction := _session.get_construction_info(_selected_building_id)
+	var collection := _session.get_collection_info(_selected_building_id)
 	var detail_parts: Array[String] = [definition.display_name]
 	if not unlocked:
 		detail_parts.append("Locked (needs %s)" % \
 			_session.get_required_technology_name(_selected_building_id))
+	elif not construction.is_empty():
+		var remaining := int(ceilf(float(construction.get("remaining", 0.0))))
+		if level <= 0:
+			detail_parts.append("Building: %ds left" % remaining)
+		else:
+			detail_parts.append("Upgrading to Lv %d: %ds left" % [
+				int(construction.get("target_level", level + 1)),
+				remaining,
+			])
 	elif level <= 0:
 		detail_parts.append("Not built")
 	else:
 		detail_parts.append("Level %d" % level)
-	if definition.worker_capacity_per_level > 0 and unlocked:
+	if definition.worker_capacity_per_level > 0 and unlocked and level > 0:
 		var capacity := _session.get_worker_capacity(_selected_building_id)
 		var assigned := _session.get_assigned(_selected_building_id)
 		detail_parts.append("Workers %d/%d" % [assigned, capacity])
-	detail_parts.append("Cost: %s" % _format_cost(cost))
-	if not missing.is_empty():
-		detail_parts.append("Missing: %s" % _format_missing(missing))
+	var ready_count := int(collection.get("ready", 0))
+	if bool(collection.get("eligible", false)) and level > 0 and construction.is_empty():
+		if ready_count > 0:
+			detail_parts.append("Harvest ready x%d" % ready_count)
+		else:
+			detail_parts.append("Next harvest %ds" % int(ceilf(
+				float(collection.get("seconds_remaining", 0.0))
+			)))
+	if construction.is_empty() and unlocked:
+		detail_parts.append("Cost: %s" % _format_cost(cost))
+		if not missing.is_empty():
+			detail_parts.append("Missing: %s" % _format_missing(missing))
 	_map_detail_label.text = " · ".join(detail_parts)
-	if not unlocked:
+	if not construction.is_empty():
+		if level <= 0:
+			_map_action_button.text = "Building..."
+		else:
+			_map_action_button.text = "Upgrading..."
+		_map_action_button.disabled = true
+	elif not unlocked:
 		_map_action_button.text = "Locked"
 		_map_action_button.disabled = true
 	elif not missing.is_empty():
@@ -1673,6 +1706,9 @@ func _refresh_settlement_map_ui() -> void:
 	else:
 		_map_action_button.text = "Upgrade to Lv %d" % (level + 1)
 		_map_action_button.disabled = false
+	_map_collect_button.visible = ready_count > 0 and level > 0
+	_map_collect_button.text = "Collect x%d" % ready_count
+	_map_collect_button.disabled = ready_count <= 0
 	var has_workers := definition.worker_capacity_per_level > 0 and unlocked
 	_map_minus_button.visible = has_workers
 	_map_plus_button.visible = has_workers
@@ -1687,17 +1723,48 @@ func _refresh_settlement_map_ui() -> void:
 func _on_map_building_clicked(building_id: String) -> void:
 	_selected_building_id = building_id
 	_settlement_map.set_selected_building(building_id)
-	_refresh_ui()
+	if _session != null and _session.get_collection_ready(building_id) > 0:
+		_on_map_collect_pressed()
+	else:
+		_refresh_ui()
 
 
 func _on_map_action_pressed() -> void:
 	if _session == null:
 		return
+	if _session.has_construction(_selected_building_id):
+		return
 	var level := _session.get_level(_selected_building_id)
 	if level <= 0:
-		_handle_action_result(_session.build(_selected_building_id))
+		_handle_action_result(_session.start_build(_selected_building_id))
 	else:
-		_handle_action_result(_session.upgrade(_selected_building_id))
+		_handle_action_result(_session.start_upgrade(_selected_building_id))
+
+
+func _on_map_collect_pressed() -> void:
+	if _session == null:
+		return
+	var result := _session.collect_building(_selected_building_id)
+	if bool(result.get("ok", false)) and _settlement_map != null:
+		var collected: Dictionary = result.get("collected", {})
+		var parts: Array[String] = []
+		for resource_id in collected:
+			var resource: ResourceDefinition = _session.data.resources.get(resource_id)
+			var display_name := str(resource_id)
+			if resource != null:
+				display_name = resource.display_name.to_lower()
+			parts.append("+%s %s" % [
+				_format_stock(float(collected[resource_id])),
+				display_name,
+			])
+		if not parts.is_empty():
+			_settlement_map.spawn_floating_text(
+				_selected_building_id,
+				" ".join(parts),
+				COLOR_ACCENT
+			)
+		_settlement_map.pulse_building(_selected_building_id)
+	_handle_action_result(result)
 
 
 func _on_map_assign_pressed() -> void:
@@ -2174,9 +2241,37 @@ func _build_building_card(building_id: String) -> PanelContainer:
 	return card
 
 
+func _sync_construction_feedback() -> void:
+	if _session == null:
+		return
+	var finished: Array[String] = []
+	for building_id in _known_constructions.keys():
+		if not _session.state.constructions.has(str(building_id)):
+			finished.append(str(building_id))
+	for building_id in finished:
+		_known_constructions.erase(building_id)
+		if not _session.data.buildings.has(building_id):
+			continue
+		var definition: BuildingDefinition = _session.data.buildings[building_id]
+		var level := _session.get_level(building_id)
+		var message := "%s built! Tap its marker to collect harvests." \
+			% definition.display_name
+		if level > 1:
+			message = "%s upgraded to level %d." % [definition.display_name, level]
+		_show_message(message, COLOR_ACCENT)
+		_play_feedback()
+		if _settlement_map != null:
+			_settlement_map.pulse_building(building_id)
+			_settlement_map.spawn_floating_text(building_id, "Done!", COLOR_ACCENT)
+		_save_game(false)
+	for building_id in _session.state.constructions.keys():
+		_known_constructions[str(building_id)] = true
+
+
 func _refresh_ui() -> void:
 	if _session == null:
 		return
+	_sync_construction_feedback()
 
 	var net_rates := _session.get_rates()
 	for resource_id in _session.data.resource_ids:
@@ -2369,62 +2464,94 @@ func _refresh_ui() -> void:
 				locked_plus_button.disabled = true
 			continue
 
-		if level <= 0:
-			level_label.text = "Not built"
-			cost_label.text = "Build cost: %s" % _format_cost(_session.get_next_cost(building_id))
-			action_button.text = "Build"
-		else:
-			var output_rates: Dictionary = _session.get_building_rates(building_id).get(
-				"outputs",
-				{}
-			)
-			level_label.text = "Level %d · %s" % [
-				level,
-				_describe_contribution(definition, level, output_rates),
-			]
-			cost_label.text = "Upgrade to level %d: %s" % [
-				level + 1,
-				_format_cost(_session.get_next_cost(building_id)),
-			]
-			action_button.text = "Upgrade to level %d" % (level + 1)
-
-		var status := _session.get_building_status(building_id)
-		var status_state := str(status.get("state", ""))
-		if level <= 0 or status_state == "passive":
-			status_label.visible = false
-			status_label.text = ""
-		else:
-			status_label.visible = true
-			var reason_parts: Array[String] = []
-			for reason in status.get("reasons", []):
-				reason_parts.append(str(reason))
-			var reasons_text := " ".join(reason_parts)
-			if status_state == "stopped":
-				status_label.text = "Stopped — %s" % (
-					reasons_text if not reasons_text.is_empty() else "Production halted."
-				)
-				status_label.add_theme_color_override("font_color", COLOR_WARNING)
-			elif status_state == "reduced":
-				status_label.text = "Reduced — %s" % (
-					reasons_text if not reasons_text.is_empty() else "Production reduced."
-				)
-				status_label.add_theme_color_override("font_color", COLOR_WARNING)
+		var construction := _session.get_construction_info(building_id)
+		var has_construction := not construction.is_empty()
+		var construction_remaining := int(ceilf(
+			float(construction.get("remaining", 0.0))
+		))
+		var construction_target := int(construction.get(
+			"target_level",
+			level + 1
+		))
+		if has_construction:
+			if level <= 0:
+				level_label.text = "Under construction"
+				cost_label.text = "Building: %ds left" % construction_remaining
+				action_button.text = "Constructing..."
+				status_label.visible = true
+				status_label.text = "Workers can be assigned once construction finishes."
 			else:
-				status_label.text = "Producing"
-				if not reasons_text.is_empty():
-					status_label.text += " — " + reasons_text
-				status_label.add_theme_color_override("font_color", COLOR_ACCENT)
-
-		var cost := _session.get_next_cost(building_id)
-		var missing := _session.get_missing_for_cost(cost)
-		var affordable := missing.is_empty()
-		action_button.disabled = not affordable
-		if affordable:
+				level_label.text = "Level %d -> %d (upgrading)" % [
+					level,
+					construction_target,
+				]
+				cost_label.text = "Upgrading: %ds left" % construction_remaining
+				action_button.text = "Upgrading..."
+				status_label.visible = true
+				status_label.text = "Upgrade in progress — current level keeps producing."
+			status_label.add_theme_color_override("font_color", COLOR_ACCENT_DARK)
+			action_button.disabled = true
 			missing_label.text = ""
-			cost_label.add_theme_color_override("font_color", COLOR_TEXT)
+			cost_label.add_theme_color_override("font_color", COLOR_ACCENT_DARK)
 		else:
-			missing_label.text = "Missing: %s" % _format_missing(missing)
-			cost_label.add_theme_color_override("font_color", COLOR_WARNING)
+			if level <= 0:
+				level_label.text = "Not built"
+				cost_label.text = "Build cost: %s" % _format_cost(
+					_session.get_next_cost(building_id)
+				)
+				action_button.text = "Build"
+			else:
+				var output_rates: Dictionary = _session.get_building_rates(building_id).get(
+					"outputs",
+					{}
+				)
+				level_label.text = "Level %d · %s" % [
+					level,
+					_describe_contribution(definition, level, output_rates),
+				]
+				cost_label.text = "Upgrade to level %d: %s" % [
+					level + 1,
+					_format_cost(_session.get_next_cost(building_id)),
+				]
+				action_button.text = "Upgrade to level %d" % (level + 1)
+
+			var status := _session.get_building_status(building_id)
+			var status_state := str(status.get("state", ""))
+			if level <= 0 or status_state == "passive":
+				status_label.visible = false
+				status_label.text = ""
+			else:
+				status_label.visible = true
+				var reason_parts: Array[String] = []
+				for reason in status.get("reasons", []):
+					reason_parts.append(str(reason))
+				var reasons_text := " ".join(reason_parts)
+				if status_state == "stopped":
+					status_label.text = "Stopped — %s" % (
+						reasons_text if not reasons_text.is_empty() else "Production halted."
+					)
+					status_label.add_theme_color_override("font_color", COLOR_WARNING)
+				elif status_state == "reduced":
+					status_label.text = "Reduced — %s" % (
+						reasons_text if not reasons_text.is_empty() else "Production reduced."
+					)
+					status_label.add_theme_color_override("font_color", COLOR_WARNING)
+				else:
+					status_label.text = "Producing"
+					if not reasons_text.is_empty():
+						status_label.text += " — " + reasons_text
+					status_label.add_theme_color_override("font_color", COLOR_ACCENT)
+
+			var cost := _session.get_next_cost(building_id)
+			var missing := _session.get_missing_for_cost(cost)
+			var affordable := missing.is_empty()
+			action_button.disabled = not affordable
+			if affordable:
+				missing_label.text = ""
+				cost_label.add_theme_color_override("font_color", COLOR_TEXT)
+			else:
+				missing_label.text = "Missing: %s" % _format_missing(missing)
+				cost_label.add_theme_color_override("font_color", COLOR_WARNING)
 
 		if definition.worker_capacity_per_level > 0:
 			var workers_label: Label = ui.workers_label
@@ -2746,12 +2873,14 @@ func _on_event_choice_pressed(event_id: String, choice_id: String) -> void:
 func _on_building_action(building_id: String) -> void:
 	if _session == null:
 		return
+	if _session.has_construction(building_id):
+		return
 	var level := _session.get_level(building_id)
 	var result: Dictionary
 	if level <= 0:
-		result = _session.build(building_id)
+		result = _session.start_build(building_id)
 	else:
-		result = _session.upgrade(building_id)
+		result = _session.start_upgrade(building_id)
 	_handle_action_result(result)
 
 

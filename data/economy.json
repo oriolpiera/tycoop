@@ -1,5 +1,5 @@
 {
-  "version": 10,
+  "version": 11,
   "offline_progression": {
     "cap_seconds": 28800.0
   },
@@ -89,8 +89,9 @@
       "cost_growth": 1.6,
       "worker_capacity_per_level": 1,
       "outputs": {
-        "food": 0.20
-      }
+        "food": 0.2
+      },
+      "construction_seconds": 8.0
     },
     {
       "id": "forestry",
@@ -103,8 +104,9 @@
       "cost_growth": 1.6,
       "worker_capacity_per_level": 1,
       "outputs": {
-        "wood": 0.20
-      }
+        "wood": 0.2
+      },
+      "construction_seconds": 10.0
     },
     {
       "id": "quarry",
@@ -118,7 +120,8 @@
       "worker_capacity_per_level": 1,
       "outputs": {
         "stone": 0.12
-      }
+      },
+      "construction_seconds": 12.0
     },
     {
       "id": "energy",
@@ -132,7 +135,8 @@
       "worker_capacity_per_level": 1,
       "outputs": {
         "energy": 0.15
-      }
+      },
+      "construction_seconds": 15.0
     },
     {
       "id": "workshop",
@@ -146,13 +150,14 @@
       "worker_capacity_per_level": 1,
       "inputs": {
         "wood": 0.15,
-        "stone": 0.10,
+        "stone": 0.1,
         "energy": 0.05
       },
       "outputs": {
         "tools": 0.04,
         "construction_materials": 0.05
-      }
+      },
+      "construction_seconds": 15.0
     },
     {
       "id": "housing",
@@ -164,7 +169,8 @@
       },
       "cost_growth": 1.6,
       "worker_capacity_per_level": 0,
-      "housing_capacity_per_level": 4
+      "housing_capacity_per_level": 4,
+      "construction_seconds": 10.0
     },
     {
       "id": "storehouse",
@@ -186,7 +192,8 @@
         "tools": 50,
         "construction_materials": 50,
         "knowledge": 50
-      }
+      },
+      "construction_seconds": 12.0
     },
     {
       "id": "assembly_hall",
@@ -199,7 +206,8 @@
         "construction_materials": 8
       },
       "cost_growth": 1.6,
-      "worker_capacity_per_level": 0
+      "worker_capacity_per_level": 0,
+      "construction_seconds": 20.0
     },
     {
       "id": "learning_centre",
@@ -215,7 +223,8 @@
       "service_capacity_per_level": 6,
       "outputs": {
         "knowledge": 0.06
-      }
+      },
+      "construction_seconds": 15.0
     },
     {
       "id": "library",
@@ -234,7 +243,8 @@
       "service_capacity_per_level": 10,
       "outputs": {
         "knowledge": 0.11
-      }
+      },
+      "construction_seconds": 18.0
     },
     {
       "id": "greenhouse",
@@ -253,7 +263,8 @@
       },
       "outputs": {
         "food": 0.35
-      }
+      },
+      "construction_seconds": 20.0
     },
     {
       "id": "clinic",
@@ -268,7 +279,8 @@
       "cost_growth": 1.6,
       "worker_capacity_per_level": 1,
       "service_type": "healthcare",
-      "service_capacity_per_level": 6
+      "service_capacity_per_level": 6,
+      "construction_seconds": 25.0
     },
     {
       "id": "community_centre",
@@ -283,7 +295,8 @@
       "cost_growth": 1.6,
       "worker_capacity_per_level": 1,
       "service_type": "culture",
-      "service_capacity_per_level": 6
+      "service_capacity_per_level": 6,
+      "construction_seconds": 25.0
     },
     {
       "id": "community_transport",
@@ -298,7 +311,8 @@
       "cost_growth": 1.6,
       "worker_capacity_per_level": 1,
       "service_type": "mobility",
-      "service_capacity_per_level": 8
+      "service_capacity_per_level": 8,
+      "construction_seconds": 30.0
     },
     {
       "id": "automated_workshop",
@@ -319,7 +333,8 @@
       "outputs": {
         "tools": 0.04,
         "construction_materials": 0.05
-      }
+      },
+      "construction_seconds": 30.0
     },
     {
       "id": "recycling_centre",
@@ -333,7 +348,8 @@
       },
       "cost_growth": 1.6,
       "worker_capacity_per_level": 1,
-      "required_technology": "circular_repair"
+      "required_technology": "circular_repair",
+      "construction_seconds": 28.0
     },
     {
       "id": "solar_array",
@@ -349,8 +365,14 @@
       "worker_capacity_per_level": 1,
       "required_technology": "renewable_grid",
       "outputs": {
-        "energy": 0.30
-      }
+        "energy": 0.3
+      },
+      "construction_seconds": 30.0
     }
-  ]
+  ],
+  "active_collection": {
+    "interval_seconds": 25.0,
+    "bonus_seconds": 4.0,
+    "max_baskets": 2
+  }
 }

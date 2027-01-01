@@ -14,6 +14,7 @@ var inputs: Dictionary = {}
 var outputs: Dictionary = {}
 var housing_capacity_per_level: int = 0
 var storage_capacity_per_level: Dictionary = {}
+var construction_seconds: float = 15.0
 
 
 static func from_dict(raw: Variant) -> BuildingDefinition:
@@ -131,5 +132,13 @@ static func from_dict(raw: Variant) -> BuildingDefinition:
 	if housing_number < 0.0 or housing_number != floorf(housing_number):
 		return null
 	definition.housing_capacity_per_level = int(housing_number)
+
+	var construction_value: Variant = data.get("construction_seconds", 15.0)
+	if not (construction_value is int or construction_value is float):
+		return null
+	var construction_number := float(construction_value)
+	if construction_number <= 0.0 or not is_finite(construction_number):
+		return null
+	definition.construction_seconds = construction_number
 
 	return definition

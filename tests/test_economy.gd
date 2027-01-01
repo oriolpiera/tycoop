@@ -16,7 +16,7 @@ func test_data_definitions_are_valid() -> void:
 	assert_true(data != null, "economy data must load")
 	if data == null:
 		return
-	assert_eq(data.data_version, 10, "data version")
+	assert_eq(data.data_version, 11, "data version")
 	assert_eq(
 		data.resource_ids,
 		[

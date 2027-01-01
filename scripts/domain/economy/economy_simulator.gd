@@ -618,6 +618,68 @@ static func _format_per_minute(per_second: float) -> String:
 	return "%.1f/min" % per_minute
 
 
+static func get_construction_duration(
+	data: GameData,
+	building_id: String,
+	current_level: int
+) -> float:
+	var definition: BuildingDefinition = data.buildings.get(building_id)
+	if definition == null:
+		return 0.0
+	return definition.construction_seconds * (1.0 + 0.5 * float(maxi(0, current_level)))
+
+
+static func get_collection_bonus(
+	data: GameData,
+	state: GameState,
+	building_id: String
+) -> Dictionary:
+	var bonus: Dictionary = {}
+	var definition: BuildingDefinition = data.buildings.get(building_id)
+	if definition == null or definition.outputs.is_empty():
+		return bonus
+	var level := state.get_level(building_id)
+	if level <= 0:
+		return bonus
+	for resource_id in definition.outputs:
+		var amount := float(definition.outputs[resource_id]) \
+			* float(level) * data.collect_bonus_seconds
+		if amount > EPSILON:
+			bonus[resource_id] = amount
+	return bonus
+
+
+static func get_collection_info(
+	data: GameData,
+	state: GameState,
+	building_id: String
+) -> Dictionary:
+	var definition: BuildingDefinition = data.buildings.get(building_id)
+	var interval := maxf(0.001, data.collect_interval_seconds)
+	if definition == null or state.get_level(building_id) <= 0 \
+			or definition.outputs.is_empty():
+		return {
+			"eligible": false,
+			"ready": 0,
+			"progress": 0.0,
+			"interval": interval,
+			"seconds_remaining": 0.0,
+			"bonus": {},
+		}
+	var ready := state.get_collection_ready(building_id)
+	var progress := clampf(state.get_collection_progress(building_id), 0.0, interval)
+	var seconds_remaining := 0.0 if ready >= data.max_collect_baskets \
+		else maxf(0.0, interval - progress)
+	return {
+		"eligible": true,
+		"ready": ready,
+		"progress": progress,
+		"interval": interval,
+		"seconds_remaining": seconds_remaining,
+		"bonus": get_collection_bonus(data, state, building_id),
+	}
+
+
 static func advance(data: GameData, state: GameState, delta_seconds: float) -> void:
 	if delta_seconds <= 0.0 or not is_finite(delta_seconds):
 		return
@@ -722,6 +784,55 @@ static func _step(data: GameData, state: GameState, delta_seconds: float) -> voi
 	EcologySimulator.advance(data, state, delta_seconds)
 	FederationSimulator.advance(data, state, delta_seconds)
 	state.community_spirit = maxf(0.0, state.community_spirit - 0.0015 * delta_seconds)
+	_advance_constructions(state, delta_seconds)
+	_advance_collection(data, state, delta_seconds)
+
+
+static func _advance_constructions(state: GameState, delta_seconds: float) -> void:
+	var completed: Array[String] = []
+	for building_id in state.constructions.keys():
+		var entry: Dictionary = state.get_construction(str(building_id))
+		if entry.is_empty():
+			continue
+		var remaining := float(entry.get("remaining", 0.0)) - delta_seconds
+		if remaining <= EPSILON:
+			completed.append(str(building_id))
+		else:
+			entry["remaining"] = remaining
+			state.constructions[building_id] = entry
+	for building_id in completed:
+		var entry: Dictionary = state.get_construction(building_id)
+		state.set_level(building_id, int(entry.get("target_level", 1)))
+		state.constructions.erase(building_id)
+
+
+static func _advance_collection(
+	data: GameData,
+	state: GameState,
+	delta_seconds: float
+) -> void:
+	var interval := maxf(0.001, data.collect_interval_seconds)
+	for building_id in data.building_ids:
+		var level := state.get_level(building_id)
+		if level <= 0:
+			continue
+		var definition: BuildingDefinition = data.buildings.get(building_id)
+		if definition.outputs.is_empty():
+			continue
+		if definition.worker_capacity_per_level > 0 \
+				and state.get_assigned(building_id) <= 0:
+			continue
+		var ready := state.get_collection_ready(building_id)
+		if ready >= data.max_collect_baskets:
+			continue
+		var progress := state.get_collection_progress(building_id) + delta_seconds
+		while progress + EPSILON >= interval and ready < data.max_collect_baskets:
+			progress = maxf(0.0, progress - interval)
+			ready += 1
+		if ready >= data.max_collect_baskets:
+			progress = 0.0
+		state.set_collection_ready(building_id, ready)
+		state.set_collection_progress(building_id, progress)
 
 
 static func get_cost(data: GameData, building_id: String, current_level: int) -> Dictionary:
