@@ -17,8 +17,7 @@
 - `godot --headless --path . --quit-after 2` → main scene loads and exits 0.
 - Settings/tutorial test verifies toggles persist and checklist steps check/complete.
 
-## Remaining after M13 code
-- Art generation/integration via ComfyUI (per project instruction) and visual verification.
-- GitHub Actions copied/adapted from playtycoon for tests and Android release; first release/tag.
-- Real Android hardware testing; Android export validation (templates/keystore/CI).
-- Final store polish/privacy review.
+## Release follow-up (after M13 code PR)
+- Art generated via local ComfyUI (Flux2 Klein) into `assets/ui/`: game icon, portrait splash, settlement banner and launcher icon derivatives; integrated into project config/UI.
+- GitHub Actions test and Android release workflows copied/adapted from playtycoon, with release keystore secrets configured; local signed release APK build verified; first release published via tag.
+- Remaining real-device testing/store submission review is tracked in `docs/RELEASE.md`.

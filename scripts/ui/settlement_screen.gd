@@ -185,6 +185,15 @@ func _build_ui() -> void:
 	header.add_theme_constant_override("separation", 16)
 	layout.add_child(header)
 
+	if ResourceLoader.exists("res://assets/ui/icon.png"):
+		var icon_rect := TextureRect.new()
+		icon_rect.texture = load("res://assets/ui/icon.png")
+		icon_rect.custom_minimum_size = Vector2(72, 72)
+		icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		header.add_child(icon_rect)
+
 	var title_box := VBoxContainer.new()
 	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_box.add_theme_constant_override("separation", 0)
@@ -1354,6 +1363,14 @@ func _build_scrollable_settlement_content() -> ScrollContainer:
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation", 14)
 	scroll.add_child(content)
+	if ResourceLoader.exists("res://assets/ui/settlement_banner.png"):
+		var banner := TextureRect.new()
+		banner.texture = load("res://assets/ui/settlement_banner.png")
+		banner.custom_minimum_size = Vector2(0, 220)
+		banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		banner.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		banner.clip_contents = true
+		content.add_child(banner)
 	_tutorial_panel = _build_tutorial_panel()
 	content.add_child(_tutorial_panel)
 	content.add_child(_build_people_panel())

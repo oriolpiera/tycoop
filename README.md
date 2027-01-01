@@ -15,7 +15,7 @@ Implemented milestones:
 - **M12:** member communities, explicit transfers, federation governance and shared projects.
 - **M13:** Getting started onboarding checklist, Settings tab (text scale, sound feedback chime, haptics, checklist toggle), privacy/accessibility/release docs, balance review.
 
-Post-M13 release tasks tracked in `docs/RELEASE.md`: ComfyUI art integration, GitHub Actions test/Android release workflows adapted from playtycoon, first release, device verification.
+Release deliverables included: ComfyUI-generated original art in `assets/ui/` (icon, splash, settlement banner, launcher icon derivatives), GitHub Actions test/Android release workflows adapted from playtycoon, and signed release build configuration. Remaining post-release verification is tracked in `docs/RELEASE.md` (real-device Android testing/store review).
 
 See `AGENTS.md`, `NEXT_STEPS.md`, `docs/DEVELOPMENT.md`, `docs/RELEASE.md`, `docs/PLAN_M0_M1.md` … `docs/PLAN_M13.md`, design docs and `docs/DECISIONS.md`.
 

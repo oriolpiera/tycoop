@@ -24,14 +24,16 @@
 - Known limitations to state honestly: placeholder/ComfyUI-generated art unless replaced, no final audio pass beyond feedback chime, simplified partner communities, Android export/device verification pending CI/templates/hardware.
 
 ## Release checklist
-- [x] Automated headless tests pass (108 tests at M13 code delivery).
+- [x] Automated headless tests pass (109 tests at M13 polish completion).
 - [x] Save robustness tests (invalid/corrupt/older saves, backup recovery, migration).
 - [x] Privacy/no-network review documented.
-- [ ] Art pass via ComfyUI integrated and documented/licenced.
-- [ ] GitHub Actions tests + Android release workflow copied/adapted from playtycoon.
+- [x] Art pass via ComfyUI integrated and documented/licenced.
+- [x] GitHub Actions tests + Android release workflow copied/adapted from playtycoon; tests workflow green.
+- [x] Local signed Android release APK built/verified.
 - [ ] First tagged release published with build artefacts/notes.
 - [ ] Android build verified on a real device.
 
-## Licensing
+## Licensing and art provenance
 - Code and documentation: project repository licence to be confirmed by owner.
-- Generated art assets: document prompt/model/tool provenance when generated via ComfyUI; ensure no third-party copyrighted characters or imitations.
+- Art assets in `assets/ui/` (`icon.png`, `splash.png`, `settlement_banner.png` and derived launcher icon sizes) were generated locally with ComfyUI (Flux 2 Klein 4B GGUF + Qwen3 text encoder + Flux2 VAE) from original prompts describing the cooperative settlement; no third-party copyrighted characters or game-specific art are imitated.
+- Generated images are project-original outputs for LA COMUNA; keep this provenance note with any redistribution.

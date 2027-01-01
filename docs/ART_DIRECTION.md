@@ -47,3 +47,5 @@ Animation must not be required to understand system state.
 Use placeholder shapes during early simulation development. Replace them only after core mechanics are validated.
 
 Keep source assets organized and document licences and attribution. Do not use generated assets that imitate identifiable copyrighted characters or game-specific art.
+
+**M13 art pass (ComfyUI):** original art generated locally with ComfyUI (Flux 2 Klein 4B GGUF, Qwen3 text encoder, Flux2 VAE) into `assets/ui/`: `icon.png` (512x512 app icon), `splash.png` (576x1024 boot splash), `settlement_banner.png` (1024x576 in-game banner), plus launcher derivatives (`icon_192.png`, `icon_foreground_432.png`, `icon_background_432.png`). Style: warm painterly 2D cooperative eco-village, sage green/terracotta/cream/gold palette, no text/watermarks or copyrighted characters. All prompts/derivations are project-original.
