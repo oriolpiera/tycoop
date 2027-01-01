@@ -11,6 +11,7 @@ var last_saved_unix_time: float = -1.0
 var policies: Dictionary = {}
 var proposals: Dictionary = {}
 var events: Dictionary = {}
+var approaches: Dictionary = {}
 
 
 static func create_initial(data: GameData) -> GameState:

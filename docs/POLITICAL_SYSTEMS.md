@@ -104,6 +104,8 @@ Policies should interact through defined modifiers and constraints. Avoid stacki
 
 **M6 (assemblies and basic policies):** Two initial measurable indicators—participation and coordination—are derived from Assembly hall level, population and active decisions. Basic policy settings (work organization, food sharing), one-time proposals (workshop charter, neighbour solidarity) and triggered events (first shared harvest, storm damage) are data-driven in `data/governance.json`; choices have visible trade-offs and modify simulation values. See D-027 to D-030 and `docs/PLAN_M6.md`.
 
+**M7 (organizational approaches):** Composable institutional principles are modelled as adoptable/withdrawable approaches—democratic planning, worker cooperatives, self-management and federation, representative institutions—each with transparent positive/negative modifiers. Combining approaches beyond one applies coordination overhead (5% per extra), keeping coordination-heavy and participation-heavy combinations viable without a universal winner. See D-031 to D-034 and `docs/PLAN_M7.md`.
+
 ## 9. Educational content
 Optional short explainers can introduce concepts and historical examples. Keep these separate from fictional mechanics and cite sources in the game if factual historical content is included.
 

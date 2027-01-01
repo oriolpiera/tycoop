@@ -42,6 +42,13 @@ static func get_active_modifiers(data: GameData, state: GameState) -> Dictionary
 		if not choice.is_empty():
 			_merge_modifiers(modifiers, choice.get("modifiers", {}))
 
+	for approach_id in state.approaches:
+		var approach := governance.get_approach(str(approach_id))
+		if approach.is_empty():
+			continue
+		if bool(state.approaches[approach_id]):
+			_merge_modifiers(modifiers, approach.get("modifiers", {}))
+
 	return modifiers
 
 
@@ -86,6 +93,8 @@ static func compute_indicators(data: GameData, state: GameState) -> Dictionary:
 			"participation_percent": 0,
 			"coordination_percent": 0,
 			"hall_level": 0,
+			"active_approach_count": 0,
+			"approach_overhead": 0.0,
 		}
 	var hall_level := get_hall_level(data, state)
 	var modifiers := get_active_modifiers(data, state)
@@ -96,9 +105,17 @@ static func compute_indicators(data: GameData, state: GameState) -> Dictionary:
 		0.0,
 		float(state.population) - governance.coordination_population_free
 	)
+	var active_approach_count := 0
+	for approach_id in state.approaches:
+		if bool(state.approaches[approach_id]) \
+				and not governance.get_approach(str(approach_id)).is_empty():
+			active_approach_count += 1
+	var approach_overhead := maxf(0.0, float(active_approach_count - 1)) \
+		* governance.approach_overhead_per_extra
 	var coordination := governance.coordination_base \
 		+ float(hall_level) * governance.coordination_per_hall_level \
 		- excess_population * governance.coordination_population_penalty_per_person \
+		- approach_overhead \
 		+ float(modifiers.get("coordination_bonus", 0.0))
 	participation = clampf(participation, 0.0, 1.0)
 	coordination = clampf(coordination, 0.0, 1.0)
@@ -108,6 +125,8 @@ static func compute_indicators(data: GameData, state: GameState) -> Dictionary:
 		"participation_percent": int(round(participation * 100.0)),
 		"coordination_percent": int(round(coordination * 100.0)),
 		"hall_level": hall_level,
+		"active_approach_count": active_approach_count,
+		"approach_overhead": approach_overhead,
 	}
 
 

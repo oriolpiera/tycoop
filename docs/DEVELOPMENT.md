@@ -63,7 +63,7 @@ Headless smoke check (loads the main scene and quits):
 godot --headless --path . --quit-after 2
 ```
 
-Saves are written to `user://savegame.json` (on Linux typically under `~/.local/share/godot/app_userdata/LA COMUNA/`). The current save schema is version 5; version 1–4 saves are migrated on load (new M5 resources default to 0, governance state defaults empty). A valid previous save is rotated to `savegame.json.bak` and used for recovery if the main save is missing or invalid.
+Saves are written to `user://savegame.json` (on Linux typically under `~/.local/share/godot/app_userdata/LA COMUNA/`). The current save schema is version 6; version 1–5 saves are migrated on load (new M5 resources default to 0, governance/approach state defaults empty). A valid previous save is rotated to `savegame.json.bak` and used for recovery if the main save is missing or invalid.
 
 ## Simulation rules (M2)
 
@@ -83,14 +83,15 @@ The test approach is a lightweight project-native GDScript harness stored in `te
 
 ## Economy data
 
-All resource and building definitions, storage capacities, costs, growth factors, inputs, outputs, starting stocks, starting buildings, population rules, wellbeing configuration and offline cap live in `data/economy.json` (`version: 6`). Governance content (indicators config, policies, proposals, events) lives in `data/governance.json` (`version: 1`). The loader validates IDs, references and numeric ranges across both files. Do not scatter balance values into UI scripts. The Android export preset includes `data/*.json` explicitly.
+All resource and building definitions, storage capacities, costs, growth factors, inputs, outputs, starting stocks, starting buildings, population rules, wellbeing configuration and offline cap live in `data/economy.json` (`version: 6`). Governance content (indicators config, policies, approaches, proposals, events) lives in `data/governance.json` (`version: 2`). The loader validates IDs, references and numeric ranges across both files. Do not scatter balance values into UI scripts. The Android export preset includes `data/*.json` explicitly.
 
-## Governance rules (M6)
+## Governance rules (M6/M7)
 
-- Assembly hall (`assembly_hall`) unlocks policies, proposals and events; hall level contributes to participation/coordination indicators.
-- Active modifiers aggregate from selected policy options and resolved proposal/event choices: production/food-consumption/storage multipliers multiply; participation/coordination bonuses add.
-- Indicators: participation = base + hall_level × per_hall + bonuses; coordination = base + hall_level × per_hall − max(0, population − free_population) × per_person_penalty + bonuses, clamped 0–1.
-- Proposals/events resolve once, validate hall level and affordability, deduct costs, apply effects/modifiers and are persisted in save schema v5. Event triggers use deterministic conditions from governance data (no random farming).
+- Assembly hall (`assembly_hall`) unlocks policies, approaches, proposals and events; hall level contributes to participation/coordination indicators.
+- Active modifiers aggregate from selected policy options, adopted approaches and resolved proposal/event choices: production/food-consumption/storage multipliers multiply; participation/coordination bonuses add.
+- Indicators: participation = base + hall_level × per_hall + bonuses; coordination = base + hall_level × per_hall − max(0, population − free_population) × per_person_penalty − max(0, active_approaches − 1) × approach_overhead_per_extra + bonuses, clamped 0–1.
+- Approaches are composable and adoptable/withdrawable after Assembly hall unlock; each has explicit trade-offs; combining beyond one adds coordination overhead (currently 0.05 each).
+- Proposals/events resolve once, validate hall level and affordability, deduct costs, apply effects/modifiers and are persisted in save schema v6. Event triggers use deterministic conditions from governance data (no random farming).
 
 ## Production chains and storage (M5)
 

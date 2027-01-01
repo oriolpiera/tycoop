@@ -2,6 +2,30 @@
 
 Record consequential decisions here. Newest entries go first.
 
+## D-034 — Save schema v6 for organizational approaches
+**Status:** Accepted  
+**Decision:** Save schema v6 persists active approaches as an id→bool map with validation (non-boolean rejected, unknown IDs ignored). v1–v5 saves migrate with empty approaches so defaults apply.  
+**Context:** M7 adds persistent organizational approach state while older saves must remain loadable safely.  
+**Consequences:** Existing saves stay compatible; invalid approach state is rejected via schema validation and backup recovery.
+
+## D-033 — Coordination overhead for combined approaches
+**Status:** Accepted  
+**Decision:** Combining approaches beyond the first adds a configurable `approach_overhead_per_extra` coordination penalty (currently 0.05 per additional active approach), subtracted from coordination in indicators.  
+**Context:** Composable principles should combine with real tensions rather than stacking free bonuses; M7 requires no approach/combination universally dominant.  
+**Consequences:** All four approaches yield coordination penalty 0.15; participation-heavy and coordination-heavy combinations retain distinct trade-offs.
+
+## D-032 — Composable organizational approaches with explicit trade-offs
+**Status:** Accepted  
+**Decision:** Add four approaches in governance data v2: democratic planning, worker cooperatives, self-management/federation, and representative institutions. Each has an explicit effects summary, positive and negative modifiers, and is adoptable/withdrawable after Assembly hall unlock; modifiers flow through existing governance modifier pipeline.  
+**Context:** M7 requires democratic planning, worker cooperatives, self-management/federation, representative institutions and initial combinations/trade-offs.  
+**Consequences:** No approach Pareto-dominates another; planning+representative and worker+self-management are tested viable; effects remain transparent and data-driven.
+
+## D-031 — Assembly UI for organizational approaches
+**Status:** Accepted  
+**Decision:** Add an `Organizational approaches` section to the Assembly view listing each approach with description, effects, Locked/Not adopted/Active status and Adopt/Withdraw button; indicators, active effects and combined-approach overhead explanation update immediately.  
+**Context:** M7 requires transparent effects and tested combinations.  
+**Consequences:** Players can see costs/benefits before adopting and can experiment with combinations; UI test covers rendering and adoption updates.
+
 ## D-030 — Separate governance content and Assembly hall
 **Status:** Accepted  
 **Decision:** Store policies, proposals, events and indicator configuration in `data/governance.json` loaded alongside `data/economy.json`; add Assembly hall building to economy data (version 6) as the requirement for assembly decisions and source of indicator gains.  

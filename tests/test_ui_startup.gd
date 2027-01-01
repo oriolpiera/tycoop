@@ -140,6 +140,12 @@ func test_assembly_view_elements_exist() -> void:
 	for needle in [
 		"Governance indicators",
 		"Policy settings",
+		"Organizational approaches",
+		"Democratic planning",
+		"Worker cooperatives",
+		"Self-management and federation",
+		"Representative institutions",
+		"Locked",
 		"Proposals",
 		"Events",
 		"Participation: 10%",
@@ -159,6 +165,36 @@ func test_assembly_view_elements_exist() -> void:
 	))
 	assert_true(contribution.contains("+60% participation"), "level 2 participation")
 	assert_true(contribution.contains("+70% coordination"), "level 2 coordination")
+	screen.free()
+	_cleanup()
+
+
+func test_active_effects_include_approach_overhead() -> void:
+	_cleanup()
+	var scene: PackedScene = load("res://scenes/settlement/settlement_screen.tscn")
+	var screen: Control = scene.instantiate()
+	screen.set("save_path", TEST_SAVE_PATH)
+	screen.call("_ready")
+	var session = screen.get("_session")
+	assert_true(session != null, "screen creates a session")
+	if session == null:
+		screen.free()
+		return
+	for resource_id in session.data.resource_ids:
+		session.state.stocks[resource_id] = 120.0
+	assert_true(bool(session.build("assembly_hall").get("ok", false)))
+	for approach_id in session.data.governance.approach_ids:
+		assert_true(bool(session.set_approach_active(approach_id, true).get("ok", false)))
+	screen.call("_refresh_ui")
+	var labels: Array[Node] = screen.find_children("*", "Label", true, false)
+	var joined := "\n".join(labels.map(func(label: Node) -> String: return (label as Label).text))
+	assert_true(joined.contains("Coordination: 41%"), "indicator includes overhead")
+	assert_true(
+		joined.contains(
+			"Active effects: Production +5%, Food use -8%, Storage +10%, Participation +12%, Coordination -4% (including 15% combination overhead)"
+		),
+		"active effects show net coordination including overhead: %s" % joined
+	)
 	screen.free()
 	_cleanup()
 
