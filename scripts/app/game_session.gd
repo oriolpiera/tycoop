@@ -1,0 +1,110 @@
+class_name GameSession
+extends RefCounted
+
+var data: GameData
+var state: GameState
+
+
+func _init(game_data: GameData) -> void:
+	data = game_data
+	state = GameState.create_initial(data)
+
+
+func advance(delta_seconds: float) -> void:
+	EconomySimulator.advance(data, state, delta_seconds)
+
+
+func get_rates() -> Dictionary:
+	return EconomySimulator.compute_rates(data, state)
+
+
+func get_housing_capacity() -> int:
+	return EconomySimulator.get_housing_capacity(data, state)
+
+
+func get_level(building_id: String) -> int:
+	return state.get_level(building_id)
+
+
+func get_next_cost(building_id: String) -> Dictionary:
+	if not data.buildings.has(building_id):
+		return {}
+	var level := state.get_level(building_id)
+	if level <= 0:
+		return EconomySimulator.get_cost(data, building_id, 0)
+	return EconomySimulator.get_cost(data, building_id, level)
+
+
+func get_missing_for_cost(cost: Dictionary) -> Dictionary:
+	return EconomySimulator.get_missing(state, cost)
+
+
+func build(building_id: String) -> Dictionary:
+	if not data.buildings.has(building_id):
+		return _failure("Unknown building.")
+	var definition: BuildingDefinition = data.buildings[building_id]
+	var level := state.get_level(building_id)
+	if level > 0:
+		return _failure("%s is already built." % definition.display_name)
+	return _try_change_level(building_id, 0, 1, "%s built." % definition.display_name)
+
+
+func upgrade(building_id: String) -> Dictionary:
+	if not data.buildings.has(building_id):
+		return _failure("Unknown building.")
+	var definition: BuildingDefinition = data.buildings[building_id]
+	var level := state.get_level(building_id)
+	if level <= 0:
+		return _failure("Build %s first." % definition.display_name)
+	return _try_change_level(
+		building_id,
+		level,
+		level + 1,
+		"%s upgraded to level %d." % [definition.display_name, level + 1]
+	)
+
+
+func save_to_file(path: String = SaveManager.DEFAULT_PATH) -> bool:
+	return SaveManager.save_to_file(path, state, data)
+
+
+func load_from_file(path: String = SaveManager.DEFAULT_PATH) -> bool:
+	var loaded_state: GameState = SaveManager.load_from_file(path, data)
+	if loaded_state == null:
+		return false
+	state = loaded_state
+	return true
+
+
+func _try_change_level(
+	building_id: String,
+	current_level: int,
+	new_level: int,
+	success_message: String
+) -> Dictionary:
+	var cost := EconomySimulator.get_cost(data, building_id, current_level)
+	var missing := EconomySimulator.get_missing(state, cost)
+	if not missing.is_empty():
+		return {
+			"ok": false,
+			"message": _missing_message(missing),
+			"missing": missing,
+		}
+	EconomySimulator.deduct_cost(state, cost)
+	state.set_level(building_id, new_level)
+	return {"ok": true, "message": success_message, "missing": {}}
+
+
+func _missing_message(missing: Dictionary) -> String:
+	var parts: Array[String] = []
+	for resource_id in data.resource_ids:
+		if not missing.has(resource_id):
+			continue
+		var resource: ResourceDefinition = data.resources[resource_id]
+		var amount := ceilf(float(missing[resource_id]))
+		parts.append("%d %s" % [int(amount), resource.display_name.to_lower()])
+	return "Not enough resources. Missing: %s." % ", ".join(parts)
+
+
+func _failure(message: String) -> Dictionary:
+	return {"ok": false, "message": message, "missing": {}}

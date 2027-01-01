@@ -55,6 +55,8 @@ Tools and knowledge may be introduced as secondary resources in the next content
 
 For the smallest M1 slice, the workshop may be simplified or deferred if it adds too much complexity. The roadmap must record the decision.
 
+**M1 implementation note:** the delivered trimmed roster is Community garden, Forestry, Quarry, Community energy (added as the simple energy producer) and Housing. Workshop is deferred to M5 and Assembly hall to M6 (D-009, D-010).
+
 ## 5. Building lifecycle
 Each building has:
 - Stable ID.

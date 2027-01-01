@@ -42,6 +42,8 @@ Acceptance:
 - Save/load round trip works.
 - Simulation is independent of render FPS.
 
+**Implementation note (M1 delivered):** trim approved — five buildings (Community garden, Forestry, Quarry, Community energy, Housing); Workshop deferred to M5 and Assembly hall to M6; workers/population/wellbeing/offline deferred to M2/M3/M4. See D-009 and D-010.
+
 ## M2 — Population and labour
 **Goal:** make people central to production.
 

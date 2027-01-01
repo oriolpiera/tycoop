@@ -1,0 +1,72 @@
+class_name BuildingDefinition
+extends RefCounted
+
+var id: String = ""
+var display_name: String = ""
+var description: String = ""
+var base_cost: Dictionary = {}
+var cost_growth: float = 1.0
+var outputs: Dictionary = {}
+var housing_capacity_per_level: int = 0
+
+
+static func from_dict(raw: Variant) -> BuildingDefinition:
+	if not raw is Dictionary:
+		return null
+	var data: Dictionary = raw
+	var building_id: Variant = data.get("id")
+	var name: Variant = data.get("display_name")
+	if not building_id is String or not name is String:
+		return null
+	if building_id.is_empty() or name.is_empty():
+		return null
+
+	var definition := BuildingDefinition.new()
+	definition.id = building_id
+	definition.display_name = name
+	var description_value: Variant = data.get("description", "")
+	if description_value is String:
+		definition.description = description_value
+
+	var cost_value: Variant = data.get("base_cost", {})
+	if not cost_value is Dictionary:
+		return null
+	for resource_id in cost_value:
+		if not resource_id is String:
+			return null
+		var amount: Variant = cost_value[resource_id]
+		if not (amount is int or amount is float):
+			return null
+		if float(amount) < 0.0 or not is_finite(float(amount)):
+			return null
+		definition.base_cost[resource_id] = float(amount)
+
+	var growth_value: Variant = data.get("cost_growth", 1.0)
+	if not (growth_value is int or growth_value is float):
+		return null
+	if float(growth_value) <= 0.0 or not is_finite(float(growth_value)):
+		return null
+	definition.cost_growth = float(growth_value)
+
+	var outputs_value: Variant = data.get("outputs", {})
+	if not outputs_value is Dictionary:
+		return null
+	for resource_id in outputs_value:
+		if not resource_id is String:
+			return null
+		var amount: Variant = outputs_value[resource_id]
+		if not (amount is int or amount is float):
+			return null
+		if float(amount) < 0.0 or not is_finite(float(amount)):
+			return null
+		definition.outputs[resource_id] = float(amount)
+
+	var housing_value: Variant = data.get("housing_capacity_per_level", 0)
+	if not (housing_value is int or housing_value is float):
+		return null
+	var housing_number := float(housing_value)
+	if housing_number < 0.0 or housing_number != floorf(housing_number):
+		return null
+	definition.housing_capacity_per_level = int(housing_number)
+
+	return definition

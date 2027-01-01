@@ -2,6 +2,30 @@
 
 Record consequential decisions here. Newest entries go first.
 
+## D-012 — M1 save schema version 1 with validation
+**Status:** Accepted  
+**Decision:** Save local state as versioned JSON (`schema_version: 1`) with resource stocks and building levels, written to a temp file and validated defensively on load; invalid saves are rejected without mutating current state.  
+**Context:** M1 requires basic save/load; full migrations and offline progression are M4.  
+**Consequences:** Unknown building IDs are ignored; unsupported versions, missing resources, negative/non-numeric stocks and invalid levels are rejected. Hardening and migrations remain M4 work.
+
+## D-011 — JSON economy data for M1
+**Status:** Accepted  
+**Decision:** Define M1 resources, buildings, costs and starting state in `data/economy.json` loaded by `GameData`, and include `data/*.json` in the Android export preset.  
+**Context:** M1 needs data-driven values without editor-authored resources; balancing edits and headless tests are simpler with JSON.  
+**Consequences:** Runtime validates data version and references. Revisit Godot Resources only if editor authoring becomes valuable.
+
+## D-010 — Community energy building fills the energy production gap
+**Status:** Accepted  
+**Decision:** Add a fifth initial building, `Community energy` (id `energy`), producing energy from the start of M1.  
+**Context:** Food, wood, stone and energy are initial resources, but no listed initial building produced energy.  
+**Consequences:** Energy has a simple data-driven producer with placeholder balance values; ecological and renewable-energy trade-offs remain later milestones.
+
+## D-009 — M1 scope and trimmed building roster
+**Status:** Accepted  
+**Decision:** M1 implements the economic loop only: four resources, production, build/upgrade and basic save/load. Roster is Community garden, Forestry, Quarry, Community energy and Housing. Worker assignment, population and wellbeing are deferred to M2/M3, offline progression to M4, Workshop to M5 and Assembly hall/governance to M6.  
+**Context:** `NEXT_STEPS.md` and `ROADMAP.md` conflicted on M1 scope; the user confirmed following the `ROADMAP.md` split and resolving the energy gap with a simple initial building.  
+**Consequences:** M1 has five buildings instead of six; the trim is documented here and in the roadmap/game-design notes.
+
 ## D-008 — Provisional portrait baseline
 **Status:** Accepted (provisional)  
 **Decision:** Configure the M0 baseline viewport as 1080x1920 portrait with `canvas_items` stretch and `expand` aspect.  

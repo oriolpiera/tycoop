@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "starting_stocks": {
+    "food": 40.0,
+    "wood": 35.0,
+    "stone": 15.0,
+    "energy": 0.0
+  },
+  "starting_buildings": {
+    "garden": 1
+  },
+  "resources": [
+    {
+      "id": "food",
+      "display_name": "Food",
+      "description": "Meals and harvests shared by the community."
+    },
+    {
+      "id": "wood",
+      "display_name": "Wood",
+      "description": "Timber for building and upkeep."
+    },
+    {
+      "id": "stone",
+      "display_name": "Stone",
+      "description": "Blocks and gravel for durable structures."
+    },
+    {
+      "id": "energy",
+      "display_name": "Energy",
+      "description": "Power for comfortable, low-drudgery work."
+    }
+  ],
+  "buildings": [
+    {
+      "id": "garden",
+      "display_name": "Community garden",
+      "description": "Shared plots tended by the community. Produces food.",
+      "base_cost": {
+        "wood": 15,
+        "stone": 5
+      },
+      "cost_growth": 1.6,
+      "outputs": {
+        "food": 0.20
+      }
+    },
+    {
+      "id": "forestry",
+      "display_name": "Forestry",
+      "description": "Community-managed woodland. Produces wood.",
+      "base_cost": {
+        "food": 15,
+        "stone": 5
+      },
+      "cost_growth": 1.6,
+      "outputs": {
+        "wood": 0.20
+      }
+    },
+    {
+      "id": "quarry",
+      "display_name": "Quarry",
+      "description": "A small stone-working site. Produces stone.",
+      "base_cost": {
+        "food": 25,
+        "wood": 20
+      },
+      "cost_growth": 1.6,
+      "outputs": {
+        "stone": 0.12
+      }
+    },
+    {
+      "id": "energy",
+      "display_name": "Community energy",
+      "description": "A shared small wind turbine. Produces energy.",
+      "base_cost": {
+        "wood": 25,
+        "stone": 15
+      },
+      "cost_growth": 1.6,
+      "outputs": {
+        "energy": 0.15
+      }
+    },
+    {
+      "id": "housing",
+      "display_name": "Housing",
+      "description": "Warm, shared homes that expand the community's housing capacity.",
+      "base_cost": {
+        "wood": 20,
+        "stone": 10
+      },
+      "cost_growth": 1.6,
+      "housing_capacity_per_level": 4
+    }
+  ]
+}

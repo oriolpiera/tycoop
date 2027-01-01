@@ -1,0 +1,135 @@
+extends "res://tests/test_case.gd"
+
+const DATA_PATH := "res://data/economy.json"
+const TEST_SAVE_PATH := "user://test_lacomuna_save.json"
+
+
+func _make_data() -> GameData:
+	var data := GameData.load_from_file(DATA_PATH)
+	assert_true(data != null, "economy data must load")
+	return data
+
+
+func _cleanup(path: String) -> void:
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	if FileAccess.file_exists(path + ".tmp"):
+		DirAccess.remove_absolute(path + ".tmp")
+
+
+func _write_text(path: String, text: String) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		fail("could not write test file %s" % path)
+		return
+	file.store_string(text)
+	file.close()
+
+
+func test_save_load_round_trip() -> void:
+	_cleanup(TEST_SAVE_PATH)
+	var data := _make_data()
+	if data == null:
+		return
+	var original := GameSession.new(data)
+	assert_true(bool(original.build("forestry").get("ok", false)))
+	original.advance(12.5)
+
+	assert_true(original.save_to_file(TEST_SAVE_PATH), "save must succeed")
+	assert_true(not FileAccess.file_exists(TEST_SAVE_PATH + ".tmp"), "temp file cleaned")
+
+	var restored := GameSession.new(data)
+	assert_true(restored.load_from_file(TEST_SAVE_PATH), "load must succeed")
+	assert_eq(restored.get_level("garden"), original.get_level("garden"))
+	assert_eq(restored.get_level("forestry"), original.get_level("forestry"))
+	for resource_id in data.resource_ids:
+		assert_almost_eq(
+			restored.state.get_stock(resource_id),
+			original.state.get_stock(resource_id),
+			0.000001,
+			"stock round trip for %s" % resource_id
+		)
+	_cleanup(TEST_SAVE_PATH)
+
+
+func test_missing_and_corrupt_saves_are_rejected_safely() -> void:
+	_cleanup(TEST_SAVE_PATH)
+	var data := _make_data()
+	if data == null:
+		return
+	var session := GameSession.new(data)
+	assert_true(not session.load_from_file(TEST_SAVE_PATH), "missing save must fail")
+	_write_text(TEST_SAVE_PATH, "{not valid json")
+	assert_true(not session.load_from_file(TEST_SAVE_PATH), "corrupt save must fail")
+	assert_eq(session.get_level("garden"), 1, "state stays initial after failed load")
+	_cleanup(TEST_SAVE_PATH)
+
+
+func _valid_payload() -> Dictionary:
+	return {
+		"schema_version": 1,
+		"stocks": {"food": 10.0, "wood": 20.0, "stone": 30.0, "energy": 40.0},
+		"buildings": {"garden": 2, "forestry": 1},
+	}
+
+
+func test_invalid_schema_version_is_rejected() -> void:
+	var data := _make_data()
+	if data == null:
+		return
+	var payload := _valid_payload()
+	payload["schema_version"] = 2
+	assert_true(SaveManager.deserialize(payload, data) == null, "unsupported version rejected")
+	var missing_version := _valid_payload()
+	missing_version.erase("schema_version")
+	assert_true(SaveManager.deserialize(missing_version, data) == null, "missing version rejected")
+
+
+func test_invalid_stock_values_are_rejected() -> void:
+	var data := _make_data()
+	if data == null:
+		return
+	var negative := _valid_payload()
+	negative["stocks"]["food"] = -1.0
+	assert_true(SaveManager.deserialize(negative, data) == null, "negative stock rejected")
+
+	var non_numeric := _valid_payload()
+	non_numeric["stocks"]["wood"] = "many"
+	assert_true(SaveManager.deserialize(non_numeric, data) == null, "non-number rejected")
+
+	var missing_stock := _valid_payload()
+	missing_stock["stocks"].erase("energy")
+	assert_true(SaveManager.deserialize(missing_stock, data) == null, "missing stock rejected")
+
+
+func test_invalid_building_levels_are_rejected_or_ignored() -> void:
+	var data := _make_data()
+	if data == null:
+		return
+	var zero_level := _valid_payload()
+	zero_level["buildings"] = {"garden": 0}
+	assert_true(SaveManager.deserialize(zero_level, data) == null, "zero level rejected")
+
+	var fractional := _valid_payload()
+	fractional["buildings"] = {"garden": 1.5}
+	assert_true(SaveManager.deserialize(fractional, data) == null, "fractional level rejected")
+
+	var unknown := _valid_payload()
+	unknown["buildings"]["future_building"] = 4
+	var state := SaveManager.deserialize(unknown, data)
+	assert_true(state != null, "unknown building id should be ignored safely")
+	if state != null:
+		assert_eq(state.get_level("garden"), 2)
+		assert_eq(state.get_level("future_building"), 0)
+
+
+func test_file_load_handles_invalid_payload() -> void:
+	_cleanup(TEST_SAVE_PATH)
+	var data := _make_data()
+	if data == null:
+		return
+	var payload := _valid_payload()
+	payload["schema_version"] = 99
+	_write_text(TEST_SAVE_PATH, JSON.stringify(payload))
+	assert_true(SaveManager.load_from_file(TEST_SAVE_PATH, data) == null)
+	_cleanup(TEST_SAVE_PATH)

@@ -8,13 +8,21 @@ The game explores socialist and cooperative ideas through gameplay: collective o
 
 ## Current status
 
-**M0 baseline complete; M1 planned, not implemented.** The repository contains a runnable Godot 4.8 baseline (minimal scene, headless test harness and development/export documentation). No game simulation features are implemented yet.
+**M1 — First playable economic loop implemented.** The Godot 4.8 project opens and runs on a single settlement screen with four resources, five data-driven buildings, build/upgrade actions, FPS-independent production, and validated local save/load. Android export is configured but not yet verified end-to-end.
+
+Implemented in M1:
+- Resources: food, wood, stone and energy with stocks and rates per minute.
+- Buildings: Community garden, Forestry, Quarry, Community energy and Housing.
+- Build/upgrade costs, production scaling and clear missing-resource feedback.
+- Local save/load with schema versioning and validation (`user://savegame.json`).
+
+Not yet implemented: workers, population, wellbeing, offline progression, production chains, governance, research, ecology, multiple communities and final art.
 
 See:
 - `AGENTS.md` — permanent instructions for coding agents.
-- `NEXT_STEPS.md` — current task and immediate next action.
+- `NEXT_STEPS.md` — current task and immediate next action (M2).
 - `docs/DEVELOPMENT.md` — verified environment, run/test/export commands and limitations.
-- `docs/PLAN_M0_M1.md` — M0 evidence, proposed M1 plan and open decisions.
+- `docs/PLAN_M0_M1.md` — M0/M1 plan, completion evidence and resolved decisions.
 - `docs/VISION.md` — product vision and principles.
 - `docs/GAME_DESIGN.md` — gameplay systems.
 - `docs/ECONOMY.md` — resources, production and simulation rules.
@@ -26,13 +34,13 @@ See:
 
 ## Technology direction
 
-- Godot 4.x
+- Godot 4.x (baseline verified with Godot 4.8.stable)
 - GDScript
 - 2D game
 - Android first
 - Local saves; no backend required for the initial game
 
-The exact Godot minor version and Android export configuration should be selected after checking the development environment.
+The exact Android export configuration must still be verified on a device once debug templates and signing are configured.
 
 ## Working with an AI coding agent
 
