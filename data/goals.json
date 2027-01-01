@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "goals": [
+    {
+      "id": "build_forestry",
+      "title": "Build a Forestry",
+      "description": "Set up community woodland so your people have a steady source of wood.",
+      "condition": {
+        "type": "building_level",
+        "building_id": "forestry",
+        "level": 1
+      },
+      "reward": {
+        "wood": 20.0,
+        "food": 10.0
+      }
+    },
+    {
+      "id": "build_quarry",
+      "title": "Build a Quarry",
+      "description": "Open a small quarry to supply stone for stronger buildings.",
+      "condition": {
+        "type": "building_level",
+        "building_id": "quarry",
+        "level": 1
+      },
+      "reward": {
+        "stone": 20.0,
+        "food": 15.0
+      }
+    },
+    {
+      "id": "staff_sources",
+      "title": "Put people to work",
+      "description": "Assign workers to both Forestry and Quarry on the map or in the building list.",
+      "condition": {
+        "type": "all",
+        "conditions": [
+          {
+            "type": "assigned_workers",
+            "building_id": "forestry",
+            "count": 1
+          },
+          {
+            "type": "assigned_workers",
+            "building_id": "quarry",
+            "count": 1
+          }
+        ]
+      },
+      "reward": {
+        "wood": 25.0,
+        "stone": 15.0
+      }
+    },
+    {
+      "id": "build_workshop",
+      "title": "Build a Workshop",
+      "description": "Turn wood, stone and energy into tools and construction materials.",
+      "condition": {
+        "type": "building_level",
+        "building_id": "workshop",
+        "level": 1
+      },
+      "reward": {
+        "tools": 4.0,
+        "construction_materials": 4.0
+      }
+    },
+    {
+      "id": "upgrade_garden",
+      "title": "Upgrade the Community garden",
+      "description": "Expand the garden to level 2 for more food and another worker slot.",
+      "condition": {
+        "type": "building_level",
+        "building_id": "garden",
+        "level": 2
+      },
+      "reward": {
+        "food": 30.0,
+        "tools": 2.0
+      }
+    },
+    {
+      "id": "first_research",
+      "title": "Build a Learning centre and research Crop rotation",
+      "description": "Start shared learning, then complete your first research in the Research tab.",
+      "condition": {
+        "type": "all",
+        "conditions": [
+          {
+            "type": "building_level",
+            "building_id": "learning_centre",
+            "level": 1
+          },
+          {
+            "type": "researched",
+            "technology_id": "crop_rotation"
+          }
+        ]
+      },
+      "reward": {
+        "knowledge": 25.0,
+        "tools": 3.0
+      }
+    },
+    {
+      "id": "build_assembly",
+      "title": "Build an Assembly hall",
+      "description": "Give the community a place to deliberate, decide and coordinate.",
+      "condition": {
+        "type": "building_level",
+        "building_id": "assembly_hall",
+        "level": 1
+      },
+      "reward": {
+        "construction_materials": 10.0,
+        "food": 20.0
+      }
+    },
+    {
+      "id": "federation_council",
+      "title": "Complete the Federation council project",
+      "description": "Visit the Federation tab and complete the first shared project with your neighbours.",
+      "condition": {
+        "type": "project_completed",
+        "project_id": "federation_council"
+      },
+      "reward": {
+        "knowledge": 30.0,
+        "construction_materials": 10.0,
+        "wood": 40.0
+      }
+    }
+  ]
+}

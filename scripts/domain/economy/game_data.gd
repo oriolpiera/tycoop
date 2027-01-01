@@ -27,6 +27,7 @@ var research: ResearchData = null
 var services: ServiceData = null
 var ecology: EcologyData = null
 var federation: FederationData = null
+var goals: GoalsData = null
 
 
 static func load_from_file(path: String) -> GameData:
@@ -89,7 +90,45 @@ static func load_from_file(path: String) -> GameData:
 			push_error("Invalid federation data in %s" % federation_path)
 			return null
 		data.federation = federation
+	var goals_path := path.get_base_dir().path_join("goals.json")
+	if FileAccess.file_exists(goals_path):
+		var goals := GoalsData.load_from_file(goals_path)
+		if goals == null or not _validate_goals(data, goals):
+			push_error("Invalid goals data in %s" % goals_path)
+			return null
+		data.goals = goals
 	return data
+
+
+static func _validate_goals(data: GameData, goals: GoalsData) -> bool:
+	for goal_id in goals.goal_ids:
+		var goal: Dictionary = goals.goals[goal_id]
+		for resource_id in goal.get("reward", {}):
+			if not data.resources.has(resource_id):
+				return false
+		if not _validate_condition(data, goal.get("condition", {})):
+			return false
+	return true
+
+
+static func _validate_condition(data: GameData, condition: Dictionary) -> bool:
+	match str(condition.get("type", "")):
+		"building_level", "assigned_workers":
+			return data.buildings.has(str(condition.get("building_id", "")))
+		"researched":
+			if data.research == null:
+				return false
+			return data.research.technologies.has(str(condition.get("technology_id", "")))
+		"project_completed":
+			if data.federation == null:
+				return false
+			return data.federation.projects.has(str(condition.get("project_id", "")))
+		"all":
+			for sub_condition in condition.get("conditions", []):
+				if not _validate_condition(data, sub_condition):
+					return false
+			return true
+	return false
 
 
 static func _validate_federation(data: GameData, federation: FederationData) -> bool:

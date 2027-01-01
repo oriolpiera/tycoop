@@ -2,6 +2,12 @@
 
 Record consequential decisions here. Newest entries go first.
 
+## D-055 — Guided goals, resource HUD and focused tabs
+**Status:** Accepted  
+**Decision:** Add data-driven guided goals (`data/goals.json`, `GoalsData`) evaluated from game state with sequential claimable resource rewards persisted in save schema v11 (`claimed_goals`; v1–v10 migrate empty). Settlement view leads with a resource HUD (stock/cap/net rate), the settlement map, the active goal card and buildings. People, wellbeing, services, ecology, resources and the onboarding checklist move to a Community tab; Assembly, Research, Federation and Settings remain separate tabs.  
+**Context:** Player feedback: still hard to understand the game and not fun enough; expected a Township-like socialist settlement loop.  
+**Consequences:** The next objective is always visible and reward-driven; screen is less overwhelming on mobile; schema v11 requires validation of goal claim booleans and ignores unknown goal IDs.
+
 ## D-054 — Interactive settlement map, share-meal action and community spirit
 **Status:** Accepted  
 **Decision:** Replace the static settlement banner with an interactive SettlementMap control (clickable building markers for all buildings, animated residents, selected-building build/upgrade/staff panel) and quick actions: Share meal (costs 5 food, adds +30% community spirit, clamped 1.0; spirit decays 0.0015/s and adds participation/coordination/time-autonomy bonuses) and Assign idle workers. Persist community_spirit in save schema v10 (v1–v9 migrate as 0).  

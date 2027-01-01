@@ -641,6 +641,101 @@ func unassign_worker(building_id: String) -> Dictionary:
 	}
 
 
+func is_goal_complete(goal_id: String) -> bool:
+	if data.goals == null or not data.goals.goals.has(goal_id):
+		return false
+	var goal: Dictionary = data.goals.goals[goal_id]
+	return _check_goal_condition(goal.get("condition", {}))
+
+
+func _check_goal_condition(condition: Dictionary) -> bool:
+	match str(condition.get("type", "")):
+		"building_level":
+			return state.get_level(str(condition.get("building_id", ""))) \
+				>= int(condition.get("level", 1))
+		"assigned_workers":
+			return state.get_assigned(str(condition.get("building_id", ""))) \
+				>= int(condition.get("count", 1))
+		"researched":
+			return is_technology_researched(str(condition.get("technology_id", "")))
+		"project_completed":
+			return is_federation_project_completed(str(condition.get("project_id", "")))
+		"all":
+			for sub_condition in condition.get("conditions", []):
+				if not _check_goal_condition(sub_condition):
+					return false
+			return true
+	return false
+
+
+func get_active_goal() -> Dictionary:
+	if data.goals == null:
+		return {}
+	var total := data.goals.goal_ids.size()
+	var active_index := 0
+	for goal_id in data.goals.goal_ids:
+		if state.claimed_goals.has(goal_id):
+			active_index += 1
+			continue
+		var goal: Dictionary = data.goals.goals[goal_id]
+		return {
+			"id": goal_id,
+			"title": str(goal.get("title", goal_id)),
+			"description": str(goal.get("description", "")),
+			"reward": goal.get("reward", {}),
+			"complete": is_goal_complete(goal_id),
+			"index": active_index + 1,
+			"total": total,
+		}
+	return {"id": "", "all_complete": true, "index": total, "total": total}
+
+
+func claim_goal(goal_id: String) -> Dictionary:
+	if data.goals == null or not data.goals.goals.has(goal_id):
+		return _failure("Unknown goal.")
+	var active := get_active_goal()
+	if str(active.get("id", "")) != goal_id:
+		return _failure("Complete the current goal first.")
+	if not is_goal_complete(goal_id):
+		return _failure("Goal is not complete yet.")
+	var goal: Dictionary = data.goals.goals[goal_id]
+	var reward: Dictionary = goal.get("reward", {})
+	var reward_parts: Array[String] = []
+	var lost_parts: Array[String] = []
+	for resource_id in reward:
+		var amount := float(reward[resource_id])
+		if amount <= 0.0:
+			continue
+		var resource_id_string := str(resource_id)
+		var capacity := EconomySimulator.get_storage_capacity(data, state, resource_id_string)
+		var current := state.get_stock(resource_id_string)
+		var added := minf(amount, maxf(0.0, capacity - current))
+		var lost := amount - added
+		state.stocks[resource_id_string] = current + added
+		var resource: ResourceDefinition = data.resources[resource_id_string]
+		if added > 0.0:
+			reward_parts.append("+%s %s" % [
+				_format_quantity(added),
+				resource.display_name.to_lower(),
+			])
+		if lost > 0.0:
+			lost_parts.append("%s %s" % [
+				_format_quantity(lost),
+				resource.display_name.to_lower(),
+			])
+	state.claimed_goals[goal_id] = true
+	var message := "Goal claimed: %s!" % str(goal.get("title", goal_id))
+	if not reward_parts.is_empty():
+		message += " Rewards: %s." % ", ".join(reward_parts)
+	if not lost_parts.is_empty():
+		message += " Storage full, lost: %s." % ", ".join(lost_parts)
+	return {
+		"ok": true,
+		"message": message,
+		"missing": {},
+	}
+
+
 func share_meal() -> Dictionary:
 	if state.population <= 0:
 		return _failure("No residents to share a meal with.")

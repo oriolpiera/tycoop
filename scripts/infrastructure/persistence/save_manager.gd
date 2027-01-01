@@ -2,7 +2,7 @@ class_name SaveManager
 extends RefCounted
 
 const DEFAULT_PATH := "user://savegame.json"
-const SCHEMA_VERSION := 10
+const SCHEMA_VERSION := 11
 const BACKUP_SUFFIX := ".bak"
 const TEMP_SUFFIX := ".tmp"
 const LEGACY_V1_RESOURCE_IDS := ["food", "wood", "stone", "energy"]
@@ -47,6 +47,7 @@ static func serialize(state: GameState, data: GameData) -> Dictionary:
 		"ecology": state.ecology.duplicate(),
 		"federation": state.federation.duplicate(true),
 		"community_spirit": state.community_spirit,
+		"claimed_goals": state.claimed_goals.duplicate(),
 	}
 
 
@@ -145,6 +146,25 @@ static func deserialize(payload: Variant, data: GameData) -> GameState:
 		if not _apply_federation_state(raw, v9_state, data):
 			return null
 		return v9_state
+	if version == 10:
+		var v10_state := _deserialize_state_fields(raw, data, data.resource_ids)
+		if v10_state == null:
+			return null
+		if not _apply_timestamp(v10_state, raw):
+			return null
+		if not _apply_governance_state(raw, v10_state, data):
+			return null
+		if not _apply_approaches_state(raw, v10_state, data):
+			return null
+		if not _apply_research_state(raw, v10_state, data):
+			return null
+		if not _apply_ecology_state(raw, v10_state, data):
+			return null
+		if not _apply_federation_state(raw, v10_state, data):
+			return null
+		if not _apply_community_spirit_state(raw, v10_state):
+			return null
+		return v10_state
 	if version != SCHEMA_VERSION:
 		return null
 
@@ -163,14 +183,45 @@ static func deserialize(payload: Variant, data: GameData) -> GameState:
 		return null
 	if not _apply_federation_state(raw, state, data):
 		return null
+	if not _apply_community_spirit_state(raw, state):
+		return null
+	if not _apply_claimed_goals_state(raw, state, data):
+		return null
+	return state
+
+
+static func _apply_community_spirit_state(raw: Dictionary, state: GameState) -> bool:
 	var spirit_value: Variant = raw.get("community_spirit")
 	if not (spirit_value is int or spirit_value is float):
-		return null
+		return false
 	var spirit_number := float(spirit_value)
 	if not is_finite(spirit_number) or spirit_number < 0.0 or spirit_number > 1.0:
-		return null
+		return false
 	state.community_spirit = spirit_number
-	return state
+	return true
+
+
+static func _apply_claimed_goals_state(
+	raw: Dictionary,
+	state: GameState,
+	data: GameData
+) -> bool:
+	var goals_data := data.goals
+	var claimed_value: Variant = raw.get("claimed_goals", {})
+	if not claimed_value is Dictionary:
+		return false
+	var claimed_raw: Dictionary = claimed_value
+	for goal_id in claimed_raw:
+		if not goal_id is String:
+			continue
+		if goals_data == null or not goals_data.goals.has(goal_id):
+			continue
+		var claimed_flag: Variant = claimed_raw[goal_id]
+		if not claimed_flag is bool:
+			return false
+		if bool(claimed_flag):
+			state.claimed_goals[goal_id] = true
+	return true
 
 
 static func _apply_federation_state(

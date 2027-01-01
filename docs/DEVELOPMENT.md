@@ -81,7 +81,7 @@ Headless smoke check (loads the main scene and quits):
 godot --headless --path . --quit-after 2
 ```
 
-Saves are written to `user://savegame.json` (on Linux typically under `~/.local/share/godot/app_userdata/LA COMUNA/`). The current save schema is version 10; version 1–9 saves are migrated on load (new resources/ecology/federation default to starting values, community spirit defaults to 0, governance/approach/research state defaults empty; legacy stock validation requires their original resource sets). A valid previous save is rotated to `savegame.json.bak` and used for recovery if the main save is missing or invalid.
+Saves are written to `user://savegame.json` (on Linux typically under `~/.local/share/godot/app_userdata/LA COMUNA/`). The current save schema is version 11; version 1–10 saves are migrated on load (new resources/ecology/federation default to starting values, community spirit and claimed goals default to 0/empty, governance/approach/research state defaults empty; legacy stock validation requires their original resource sets). A valid previous save is rotated to `savegame.json.bak` and used for recovery if the main save is missing or invalid.
 
 ## Federation rules (M12)
 
