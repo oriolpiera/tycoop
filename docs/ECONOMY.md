@@ -180,3 +180,5 @@ Create unit tests for:
 **M7 implementation note:** four composable organizational approaches feed the same modifier pipeline with explicit trade-offs; combining approaches beyond the first applies data-driven coordination overhead (`approach_overhead_per_extra` 0.05). Active approach state persists in save schema v6. See D-031 to D-034 and `docs/PLAN_M7.md`.
 
 **M8 implementation note:** Knowledge resource is produced by Learning centre and unlocked Community library; data-driven research technologies cost stored resources, require prerequisites, unlock buildings (Community library, Greenhouse) and/or apply efficiency/capability modifiers through the shared modifier pipeline. Research modifiers combine with governance effects in production, food use, storage and indicators. See D-035 to D-038 and `docs/PLAN_M8.md`.
+
+**M9 implementation note:** service buildings define `service_type`/`service_capacity_per_level`; coverage = level × capacity/level × staffing / population (clamped). Services are healthcare, education, culture and shared mobility; cost is build materials plus assigned worker time. See D-039 to D-041 and `docs/PLAN_M9.md`.

@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "services": [
+    {
+      "id": "healthcare",
+      "display_name": "Healthcare",
+      "description": "Shared care, prevention and support for everyone.",
+      "hint": "Build and staff a Community clinic."
+    },
+    {
+      "id": "education",
+      "display_name": "Education",
+      "description": "Shared learning and study spaces for all ages.",
+      "hint": "Build and staff a Learning centre or Community library."
+    },
+    {
+      "id": "culture",
+      "display_name": "Culture",
+      "description": "Shared cultural life, celebration and community spaces.",
+      "hint": "Build and staff a Community centre."
+    },
+    {
+      "id": "mobility",
+      "display_name": "Shared mobility",
+      "description": "Shared transport and low-carbon travel options.",
+      "hint": "Build and staff Community transport."
+    }
+  ]
+}

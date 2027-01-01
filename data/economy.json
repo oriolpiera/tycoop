@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 8,
   "offline_progression": {
     "cap_seconds": 28800.0
   },
@@ -211,6 +211,8 @@
       },
       "cost_growth": 1.6,
       "worker_capacity_per_level": 1,
+      "service_type": "education",
+      "service_capacity_per_level": 6,
       "outputs": {
         "knowledge": 0.06
       }
@@ -228,6 +230,8 @@
       "cost_growth": 1.6,
       "worker_capacity_per_level": 1,
       "required_technology": "public_education",
+      "service_type": "education",
+      "service_capacity_per_level": 10,
       "outputs": {
         "knowledge": 0.11
       }
@@ -250,6 +254,51 @@
       "outputs": {
         "food": 0.35
       }
+    },
+    {
+      "id": "clinic",
+      "display_name": "Community clinic",
+      "description": "A shared clinic providing care and preventive health services.",
+      "base_cost": {
+        "wood": 45,
+        "stone": 30,
+        "tools": 6,
+        "construction_materials": 10
+      },
+      "cost_growth": 1.6,
+      "worker_capacity_per_level": 1,
+      "service_type": "healthcare",
+      "service_capacity_per_level": 6
+    },
+    {
+      "id": "community_centre",
+      "display_name": "Community centre",
+      "description": "A welcoming space for cultural life and community gatherings.",
+      "base_cost": {
+        "wood": 35,
+        "stone": 20,
+        "tools": 3,
+        "construction_materials": 6
+      },
+      "cost_growth": 1.6,
+      "worker_capacity_per_level": 1,
+      "service_type": "culture",
+      "service_capacity_per_level": 6
+    },
+    {
+      "id": "community_transport",
+      "display_name": "Community transport",
+      "description": "Shared transport that keeps everyone connected with less pollution.",
+      "base_cost": {
+        "wood": 40,
+        "stone": 20,
+        "tools": 8,
+        "construction_materials": 12
+      },
+      "cost_growth": 1.6,
+      "worker_capacity_per_level": 1,
+      "service_type": "mobility",
+      "service_capacity_per_level": 8
     }
   ]
 }

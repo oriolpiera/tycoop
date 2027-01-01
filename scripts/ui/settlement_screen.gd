@@ -56,6 +56,8 @@ var _event_ui: Dictionary = {}
 var _research_ui: Dictionary = {}
 var _research_summary_label: Label
 var _research_effects_label: Label
+var _service_labels: Dictionary = {}
+var _services_summary_label: Label
 var _refresh_elapsed := 0.0
 var _autosave_elapsed := 0.0
 var _message_time := 0.0
@@ -205,6 +207,7 @@ func _build_ui() -> void:
 
 	_settlement_view.add_child(_build_people_panel())
 	_settlement_view.add_child(_build_wellbeing_panel())
+	_settlement_view.add_child(_build_services_panel())
 	_settlement_view.add_child(_build_resources_panel())
 	_settlement_view.add_child(_make_label("Buildings", 30, COLOR_TEXT))
 
@@ -1062,6 +1065,39 @@ func _build_wellbeing_panel() -> PanelContainer:
 	return panel
 
 
+func _build_services_panel() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override(
+		"panel",
+		_make_style(COLOR_PANEL, 20, 16, COLOR_BORDER, 1)
+	)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 8)
+	panel.add_child(content)
+	var heading_row := HBoxContainer.new()
+	content.add_child(heading_row)
+	heading_row.add_child(_make_label("Public services", 28, COLOR_TEXT))
+	_services_summary_label = _make_label("", 22, COLOR_MUTED)
+	_services_summary_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_services_summary_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	heading_row.add_child(_services_summary_label)
+	var services := _session.data.services
+	if services == null:
+		content.add_child(_make_label("Service data could not be loaded.", 22, COLOR_WARNING))
+		return panel
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 6)
+	content.add_child(grid)
+	for service_id in services.service_ids:
+		var label := _make_label("", 22, COLOR_TEXT)
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(label)
+		_service_labels[service_id] = label
+	return panel
+
+
 func _build_resources_panel() -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override(
@@ -1258,6 +1294,34 @@ func _refresh_ui() -> void:
 			COLOR_MUTED if reason == "Housing full" else COLOR_WARNING
 		)
 
+	var service_report := _session.get_service_report()
+	var covered_services := 0
+	for service in service_report.get("services", []):
+		var service_id := str(service.get("id", ""))
+		if not _service_labels.has(service_id):
+			continue
+		var service_label: Label = _service_labels[service_id]
+		var service_status := str(service.get("status", "unmet"))
+		var status_word := "Covered" if service_status == "covered" \
+			else ("Partial" if service_status == "partial" else "Unmet")
+		service_label.text = "%s: %d%% (%s)" % [
+			str(service.get("display_name", service_id)),
+			int(service.get("percent", 0)),
+			status_word,
+		]
+		if service_status == "covered":
+			covered_services += 1
+			service_label.add_theme_color_override("font_color", COLOR_ACCENT)
+		elif service_status == "partial":
+			service_label.add_theme_color_override("font_color", COLOR_ACCENT_DARK)
+		else:
+			service_label.add_theme_color_override("font_color", COLOR_WARNING)
+	if _services_summary_label != null:
+		_services_summary_label.text = "Covered: %d / %d · paid by build costs and worker time" % [
+			covered_services,
+			_service_labels.size(),
+		]
+
 	var report := _session.get_wellbeing_report()
 	var score := int(report.get("score", 0))
 	var wellbeing_level := str(report.get("level", ""))
@@ -1450,6 +1514,17 @@ func _describe_effect(definition: BuildingDefinition) -> String:
 	if not storage_parts.is_empty():
 		var storage_text := "Storage per level: %s" % ", ".join(storage_parts)
 		result = storage_text if result.is_empty() else "%s · %s" % [result, storage_text]
+	if not definition.service_type.is_empty() and definition.service_capacity_per_level > 0.0:
+		var service_data := _session.data.services
+		var service_name := definition.service_type
+		if service_data != null:
+			var service := service_data.get_service(definition.service_type)
+			service_name = str(service.get("display_name", definition.service_type)).to_lower()
+		var service_text := "%s coverage for %s people per level when fully staffed" % [
+			service_name,
+			_format_number(definition.service_capacity_per_level),
+		]
+		result = service_text if result.is_empty() else "%s · %s" % [result, service_text]
 	var governance := _session.data.governance
 	if governance != null and definition.id == governance.assembly_building_id:
 		var governance_parts: Array[String] = []
@@ -1510,6 +1585,27 @@ func _describe_contribution(
 				])
 		if not storage_parts.is_empty():
 			parts.append("storage: %s" % ", ".join(storage_parts))
+	if not definition.service_type.is_empty() and definition.service_capacity_per_level > 0.0:
+		var service_name := definition.service_type
+		if _session.data.services != null:
+			var service: Dictionary = _session.data.services.get_service(
+				definition.service_type
+			)
+			service_name = str(service.get("display_name", definition.service_type)).to_lower()
+		var staffing := 1.0
+		var worker_slots := _session.get_worker_capacity(definition.id)
+		if worker_slots > 0:
+			staffing = clampf(
+				float(_session.get_assigned(definition.id)) / float(worker_slots),
+				0.0,
+				1.0
+			)
+		var coverage_people := definition.service_capacity_per_level \
+			* float(_level) * staffing
+		parts.append("%s coverage: %s people" % [
+			service_name,
+			_format_number(coverage_people),
+		])
 	var governance := _session.data.governance
 	if governance != null and definition.id == governance.assembly_building_id:
 		var participation_gain := int(round(

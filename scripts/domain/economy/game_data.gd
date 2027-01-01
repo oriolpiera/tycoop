@@ -1,7 +1,7 @@
 class_name GameData
 extends RefCounted
 
-const SUPPORTED_DATA_VERSION := 7
+const SUPPORTED_DATA_VERSION := 8
 
 var data_version: int = 0
 var resource_ids: Array[String] = []
@@ -24,6 +24,7 @@ var strained_threshold: int = 45
 var offline_cap_seconds: float = 28800.0
 var governance: GovernanceData = null
 var research: ResearchData = null
+var services: ServiceData = null
 
 
 static func load_from_file(path: String) -> GameData:
@@ -60,7 +61,31 @@ static func load_from_file(path: String) -> GameData:
 			var building: BuildingDefinition = data.buildings[building_id]
 			if not building.required_technology.is_empty():
 				return null
+	var services_path := path.get_base_dir().path_join("services.json")
+	if FileAccess.file_exists(services_path):
+		var services := ServiceData.load_from_file(services_path)
+		if services == null or not _validate_services(data, services):
+			push_error("Invalid service data in %s" % services_path)
+			return null
+		data.services = services
+	if data.services == null:
+		for building_id in data.building_ids:
+			var building: BuildingDefinition = data.buildings[building_id]
+			if not building.service_type.is_empty():
+				return null
 	return data
+
+
+static func _validate_services(data: GameData, services: ServiceData) -> bool:
+	for building_id in data.building_ids:
+		var building: BuildingDefinition = data.buildings[building_id]
+		if building.service_type.is_empty():
+			continue
+		if not services.services.has(building.service_type):
+			return false
+		if building.service_capacity_per_level <= 0.0:
+			return false
+	return true
 
 
 static func _validate_research(data: GameData, research: ResearchData) -> bool:

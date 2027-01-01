@@ -40,6 +40,8 @@ Current proposals, decisions, policy settings and community priorities.
 
 **M7 implementation note:** four composable organizational approaches (democratic planning, worker cooperatives, self-management/federation, representative institutions) can be adopted/withdrawn in the Assembly after building an Assembly hall. Each has explicit trade-offs and combining beyond one adds coordination overhead; state persists in save schema v6. See D-031 to D-034 and `docs/PLAN_M7.md`.
 
+**M9 implementation note:** public services (healthcare, education, culture, shared mobility) are building-based and worker-staffed; coverage = capacity/population; quality-of-life report includes food, housing and four service dimensions; Public services UI shows coverage/status and explains build/labour costs. See D-039 to D-041 and `docs/PLAN_M9.md`.
+
 The first vertical slice may combine these into fewer screens, but navigation should not prevent later separation.
 
 ## 4. Initial MVP content
