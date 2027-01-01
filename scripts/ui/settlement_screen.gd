@@ -59,6 +59,8 @@ var _research_effects_label: Label
 var _service_labels: Dictionary = {}
 var _services_summary_label: Label
 var _time_autonomy_label: Label
+var _ecology_labels: Dictionary = {}
+var _ecology_summary_label: Label
 var _refresh_elapsed := 0.0
 var _autosave_elapsed := 0.0
 var _message_time := 0.0
@@ -209,6 +211,7 @@ func _build_ui() -> void:
 	_settlement_view.add_child(_build_people_panel())
 	_settlement_view.add_child(_build_wellbeing_panel())
 	_settlement_view.add_child(_build_services_panel())
+	_settlement_view.add_child(_build_ecology_panel())
 	_settlement_view.add_child(_build_resources_panel())
 	_settlement_view.add_child(_make_label("Buildings", 30, COLOR_TEXT))
 
@@ -1111,6 +1114,39 @@ func _build_services_panel() -> PanelContainer:
 	return panel
 
 
+func _build_ecology_panel() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override(
+		"panel",
+		_make_style(COLOR_PANEL, 20, 16, COLOR_BORDER, 1)
+	)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 8)
+	panel.add_child(content)
+	var heading_row := HBoxContainer.new()
+	content.add_child(heading_row)
+	heading_row.add_child(_make_label("Ecology", 28, COLOR_TEXT))
+	_ecology_summary_label = _make_label("", 22, COLOR_MUTED)
+	_ecology_summary_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ecology_summary_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	heading_row.add_child(_ecology_summary_label)
+	var ecology := _session.data.ecology
+	if ecology == null:
+		content.add_child(_make_label("Ecology data could not be loaded.", 22, COLOR_WARNING))
+		return panel
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 6)
+	content.add_child(grid)
+	for metric_id in ecology.metric_ids:
+		var label := _make_label("", 22, COLOR_TEXT)
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(label)
+		_ecology_labels[metric_id] = label
+	return panel
+
+
 func _build_resources_panel() -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override(
@@ -1338,6 +1374,29 @@ func _refresh_ui() -> void:
 		_time_autonomy_label.text = "Time autonomy: %d%%" % int(round(
 			float(quality_report.get("time_autonomy", 0.25)) * 100.0
 		))
+	var ecology_report := _session.get_ecology_report()
+	for metric in ecology_report.get("metrics", []):
+		var metric_id := str(metric.get("id", ""))
+		if not _ecology_labels.has(metric_id):
+			continue
+		var metric_label: Label = _ecology_labels[metric_id]
+		var metric_status := str(metric.get("status", "healthy"))
+		metric_label.text = "%s: %d%% (%s)" % [
+			str(metric.get("display_name", metric_id)),
+			int(metric.get("percent", 0)),
+			metric_status.capitalize(),
+		]
+		if metric_status == "healthy":
+			metric_label.add_theme_color_override("font_color", COLOR_ACCENT)
+		elif metric_status == "strained":
+			metric_label.add_theme_color_override("font_color", COLOR_ACCENT_DARK)
+		else:
+			metric_label.add_theme_color_override("font_color", COLOR_WARNING)
+	if _ecology_summary_label != null:
+		_ecology_summary_label.text = "Ecosystem health: %d%% (%s)" % [
+			int(ecology_report.get("overall_percent", 0)),
+			str(ecology_report.get("overall_status", "healthy")).capitalize(),
+		]
 
 	var report := _session.get_wellbeing_report()
 	var score := int(report.get("score", 0))
@@ -1542,6 +1601,9 @@ func _describe_effect(definition: BuildingDefinition) -> String:
 			_format_number(definition.service_capacity_per_level),
 		]
 		result = service_text if result.is_empty() else "%s · %s" % [result, service_text]
+	var ecology_text := _describe_ecology_effect(definition.id, 1, 1.0)
+	if not ecology_text.is_empty():
+		result = ecology_text if result.is_empty() else "%s · %s" % [result, ecology_text]
 	var governance := _session.data.governance
 	if governance != null and definition.id == governance.assembly_building_id:
 		var governance_parts: Array[String] = []
@@ -1626,6 +1688,21 @@ func _describe_contribution(
 			service_name,
 			_format_number(coverage_people),
 		])
+	var staffing_ecology := 1.0
+	if definition.worker_capacity_per_level > 0:
+		staffing_ecology = clampf(
+			float(_session.get_assigned(definition.id)) \
+				/ float(definition.worker_capacity_per_level * _level),
+			0.0,
+			1.0
+		)
+	var ecology_contribution := _describe_ecology_effect(
+		definition.id,
+		_level,
+		staffing_ecology
+	)
+	if not ecology_contribution.is_empty():
+		parts.append(ecology_contribution)
 	var governance := _session.data.governance
 	if governance != null and definition.id == governance.assembly_building_id:
 		var participation_gain := int(round(
@@ -1643,6 +1720,35 @@ func _describe_contribution(
 			return "no output"
 		return "no effect"
 	return ", ".join(parts)
+
+
+func _describe_ecology_effect(
+	building_id: String,
+	level: int,
+	staffing: float
+) -> String:
+	var ecology := _session.data.ecology
+	if ecology == null or not ecology.building_impacts.has(building_id):
+		return ""
+	var impacts: Dictionary = ecology.building_impacts[building_id]
+	var parts: Array[String] = []
+	for metric_id in ecology.metric_ids:
+		if not impacts.has(metric_id):
+			continue
+		var per_second := float(impacts[metric_id]) * float(level) * staffing
+		if absf(per_second) < 0.000001:
+			continue
+		var metric: Dictionary = ecology.get_metric(metric_id)
+		var per_minute_percent := per_second * 60.0 * 100.0
+		var sign_prefix := "+" if per_minute_percent > 0.0 else ""
+		parts.append("%s %s%s%%/min" % [
+			str(metric.get("display_name", metric_id)).to_lower(),
+			sign_prefix,
+			_format_number(per_minute_percent),
+		])
+	if parts.is_empty():
+		return ""
+	return "Ecology: %s" % ", ".join(parts)
 
 
 func _format_cost(cost: Dictionary) -> String:

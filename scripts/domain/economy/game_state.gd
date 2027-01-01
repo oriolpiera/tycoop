@@ -13,6 +13,7 @@ var proposals: Dictionary = {}
 var events: Dictionary = {}
 var approaches: Dictionary = {}
 var researched: Dictionary = {}
+var ecology: Dictionary = {}
 
 
 static func create_initial(data: GameData) -> GameState:
@@ -28,6 +29,10 @@ static func create_initial(data: GameData) -> GameState:
 		var assigned := int(data.starting_assignments[building_id])
 		if assigned > 0 and state.get_level(building_id) > 0:
 			state.assignments[building_id] = assigned
+	if data.ecology != null:
+		for metric_id in data.ecology.metric_ids:
+			var metric: Dictionary = data.ecology.metrics[metric_id]
+			state.ecology[metric_id] = float(metric.get("starting_value", 0.0))
 	return state
 
 

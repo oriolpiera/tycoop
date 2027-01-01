@@ -1,60 +1,56 @@
 # NEXT_STEPS — LA COMUNA
 
 ## Project status
-- Overall status: M10 implemented; M11 next.
-- Last completed milestone: M10 — Automation and working-time choices.
-- Current implementation status: Runnable Godot 4.8 Settlement, Assembly and Research views with production chains, storage, population/workforce, wellbeing, governance, research, public services, automation/work-time allocation, quality-of-life dimensions, offline progression and robust saves.
-- Current milestone: M11 — Ecological systems (not started).
+- Overall status: M11 implemented; M12 next.
+- Last completed milestone: M11 — Ecological systems.
+- Current implementation status: Runnable Godot 4.8 with Settlement, Assembly and Research views, production chains, storage, population/workforce, wellbeing, governance, research, public services, automation/work-time, persistent ecology, quality-of-life dimensions, offline progression and robust saves.
+- Current milestone: M12 — Multiple communities and federation (not started).
 
-## What M10 delivered
-- Research data version 2: category **Automation and work** with:
-  - **Advanced machinery** (knowledge 80, tools 6, construction materials 10; requires Public education): Production +4%.
-  - **Automation** (knowledge 120, tools 10, construction materials 16; requires Advanced machinery): unlocks Automated workshop.
-- New building **Automated workshop**: cost 80 wood, 50 stone, 10 tools, 16 construction materials; 0 worker slots; input 0.08 energy/s; outputs 0.04 tools/s + 0.05 construction materials/s; required technology Automation. Runs with zero assigned workers, freeing labour while keeping production.
-- Governance data version 3 adds **Work-time allocation** policy with five options:
-  - Standard workday (default, no modifiers).
-  - More leisure time: Production -10%, Time autonomy +30%, Participation +5%.
-  - Care and community time: Production -7%, Service capacity +20%, Participation +5%.
-  - Culture and learning time: Production -5%, Service capacity +10%, Time autonomy +15%, Participation +10%.
-  - More production: Production +10%, Time autonomy -10%, Participation -5%.
-- New modifier keys `service_capacity_multiplier` and `leisure_bonus` integrated in shared modifiers pipeline; service capacity multiplier affects service coverage; time autonomy dimension = base 0.25 + leisure_bonus clamped 0–1.
-- Quality-of-life report now has seven dimensions (food, housing, four services, time autonomy); Settlement Public services panel shows Time autonomy and Services UI explains build/labour coverage.
-- Assembly active effects summary shows Service capacity and Time autonomy changes.
-- Economy data version 9; save schema remains v7 (all new state already covered by buildings/policies/researched maps).
-- Docs updated: README, NEXT_STEPS, DECISIONS D-042–D-044, DEVELOPMENT, PLAN_M10, ROADMAP, GAME_DESIGN, ECONOMY, PROGRESSION.
+## What M11 delivered
+- `data/ecology.json` version 1 with four metrics and natural regeneration per second:
+  - Forest health start 0.75, regen 0.00025/s; Soil health 0.75, 0.00020/s; Air quality 0.80, 0.00030/s; Biodiversity 0.70, 0.00015/s.
+  - Building impacts per level at current staffing: forestry depletes forest/biodiversity; quarry depletes soil/biodiversity; workshop/automated workshop pollute air; greenhouse impacts soil/biodiversity; garden small impact; community transport, recycling centre and solar array improve air/soil/biodiversity; wind energy small clean gain.
+- EcologyData/EcologySimulator: metric updates every simulation step (online and offline), staffed-only impacts, clamps 0–1, report with percent/status healthy/strained/critical and overall ecosystem health.
+- New buildings:
+  - Repair and recycling centre (requires Circular repair): cost 50 wood/30 stone/6 tools/10 construction materials; 1 worker; no outputs; improves air/soil/biodiversity while staffed.
+  - Solar array (requires Renewable grid): cost 40 wood/20 stone/6 tools/12 construction materials; 1 worker; produces 0.30 energy/s (clean, double wind output); small ecological gains.
+- Research data v3 adds category Ecology and circularity with Circular repair (requires Public education) and Renewable grid (requires Advanced machinery).
+- Save schema v8 persists ecology metrics; v1–v7 migrate with starting ecology defaults; v8 validates all metrics numeric in [0,1], rejects missing/invalid values and ignores unknown extra metrics.
+- Economy data version 10.
+- Settlement Ecology panel (metrics percentage/status + ecosystem health), building cards show ecology impact per level/current contribution.
+- Docs updated: README, NEXT_STEPS, DECISIONS D-045–D-047, DEVELOPMENT, PLAN_M11, ROADMAP, GAME_DESIGN, ECONOMY, PROGRESSION.
 
 ## Tests performed
-- `godot --headless --path . -s res://tests/run_tests.gd` → 91 tests, 0 failures.
-  - New M10 tests: automation unlock/zero-worker production/energy inputs; freeing worker while keeping output; work-time policy trade-offs (production/leisure/service multipliers, coverage 75%→90%, time autonomy 15/25/40/55%); persistence of work time + automated workshop.
-  - All M1–M9 tests still pass.
+- `godot --headless --path . -s res://tests/run_tests.gd` → 97 tests, 0 failures.
+  - New M11 tests: ecology data/initial report; regeneration + forestry depletion/unstaffed recovery; recycling/transport/solar improvements; save round trip/v7 migration/validation; ecology UI/effect text.
+  - All M1–M10 tests still pass.
 - `godot --headless --path . --quit-after 2` → main scene loads and exits 0.
 
 ## Known limitations
-- Automation is represented by the automated workshop building; existing buildings cannot be automated in place yet.
-- Work-time allocation is one global policy setting; no per-building workweek or time-budget ledger/UI yet.
-- Leisure/care/culture are reflected through time-autonomy and service-capacity dimensions, not detailed individual time-use statistics.
-- Ecology (M11), federation (M12), release polish (M13) remain.
+- Ecology impacts are deterministic per building level/staffing with no seasonality, stochastic events or pollution accumulation pools beyond the four metrics.
+- No explicit biodiversity habitat mechanics or ecosystem services feedback into production/wellbeing yet.
+- Federation (M12), release polish/art/Android release (M13) remain.
 - Android export still unverified end-to-end.
 
-## Next task — M11: Ecological systems
-Implement only after reviewing M11 acceptance with the user. Planned features from `ROADMAP.md`:
-- Regeneration and depletion.
-- Pollution.
-- Recycling and repair.
-- Renewable energy.
-- Biodiversity or ecosystem resilience.
+## Next task — M12: Multiple communities and federation
+Implement only after reviewing M12 acceptance with the user. Planned features from `ROADMAP.md`:
+- Additional communities with different conditions.
+- Specialization.
+- Resource exchange.
+- Shared projects.
+- Federation governance.
 
 Acceptance:
-- Environmental effects persist over time.
-- Short-term and long-term trade-offs exist.
-- Sustainable strategies are viable.
+- Communities have distinct but understandable roles.
+- Transfers are explicit and testable.
+- Cooperation offers benefits without making local autonomy meaningless.
 - Update documentation, `NEXT_STEPS.md` and `docs/DECISIONS.md`.
 
-Open M11 design questions:
-- Which ecological stocks/indicators (forest/soil/water/air/biodiversity) and how they change with extraction/energy/population.
-- Pollution generation/absorption, renewable vs polluting energy options, recycling/repair building/tech.
-- UI/ecological report and warnings, persistence/migration.
-- Avoiding dead ends and balancing sustainable paths.
+Open M12 design questions:
+- Community model/instances vs multi-settlement state, starting conditions/specializations.
+- Explicit transfer/exchange mechanics and costs; shared projects/federation governance.
+- UI for switching communities/federation, save schema migration.
+- Balancing cooperation vs autonomy and avoiding dominant strategy.
 
 ## Update rule
 After every delivery, update this file with last milestone, actual status, tests, limitations, next task/acceptance.

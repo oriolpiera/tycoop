@@ -184,3 +184,5 @@ Create unit tests for:
 **M9 implementation note:** service buildings define `service_type`/`service_capacity_per_level`; coverage = level × capacity/level × staffing / population (clamped). Services are healthcare, education, culture and shared mobility; cost is build materials plus assigned worker time. See D-039 to D-041 and `docs/PLAN_M9.md`.
 
 **M10 implementation note:** Automated workshop consumes energy to produce tools/construction materials with 0 worker slots; Work-time allocation policy modifies production, service capacity, participation and time autonomy via shared modifiers; quality-of-life report adds time autonomy dimension. See D-042 to D-044 and `docs/PLAN_M10.md`.
+
+**M11 implementation note:** EcologySimulator updates forest/soil/air/biodiversity metrics each step (online/offline) with natural regeneration and staffed building impacts; extraction/industry degrade while recycling centre, solar array and shared transport restore; metrics persist in save schema v8. See D-045 to D-047 and `docs/PLAN_M11.md`.

@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "categories": [
     {
       "id": "food_systems",
@@ -20,6 +20,11 @@
       "id": "automation",
       "display_name": "Automation and work",
       "description": "Machinery and automation that reduce necessary labour."
+    },
+    {
+      "id": "ecology",
+      "display_name": "Ecology and circularity",
+      "description": "Repair, recycling and renewable energy within ecological limits."
     }
   ],
   "technologies": [
@@ -148,6 +153,44 @@
       ],
       "modifiers": {},
       "effects_summary": "Unlocks Automated workshop (runs without workers; uses energy)."
+    },
+    {
+      "id": "circular_repair",
+      "display_name": "Circular repair",
+      "description": "Repair, reuse and recycling practices reduce waste and restore ecosystems.",
+      "category": "ecology",
+      "cost": {
+        "knowledge": 60,
+        "tools": 4,
+        "construction_materials": 8
+      },
+      "prerequisites": [
+        "public_education"
+      ],
+      "unlock_buildings": [
+        "recycling_centre"
+      ],
+      "modifiers": {},
+      "effects_summary": "Unlocks Repair and recycling centre."
+    },
+    {
+      "id": "renewable_grid",
+      "display_name": "Renewable grid",
+      "description": "Community solar and clean grid planning expand renewable energy.",
+      "category": "ecology",
+      "cost": {
+        "knowledge": 70,
+        "tools": 5,
+        "construction_materials": 10
+      },
+      "prerequisites": [
+        "advanced_machinery"
+      ],
+      "unlock_buildings": [
+        "solar_array"
+      ],
+      "modifiers": {},
+      "effects_summary": "Unlocks Solar array."
     }
   ]
 }

@@ -1,7 +1,7 @@
 class_name ResearchData
 extends RefCounted
 
-const SUPPORTED_VERSION := 2
+const SUPPORTED_VERSION := 3
 const MODIFIER_KEYS := [
 	"production_multiplier",
 	"food_consumption_multiplier",
