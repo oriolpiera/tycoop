@@ -1,12 +1,20 @@
 # NEXT_STEPS — LA COMUNA
 
 ## Project status
-- Overall status: Milestones M0–M13 delivered; releases `v0.1.0`, `v0.2.0` and `v0.3.0` published; GitHub Actions tests and signed Android release green; 125 tests passing.
-- Last completed delivery: timed construction + tap-to-collect harvest baskets (active settlement loop); previously guided goals/HUD/tabs and interactive map released in `v0.2.0`/`v0.3.0`.
-- Current implementation status: Runnable Godot 4.8 with Settlement (resource HUD, interactive map with construction/collection progress, goal card, buildings), Community (onboarding checklist, people, wellbeing, services, ecology, detailed resources), Assembly, Research, Federation and Settings views; 8 data-driven sequential goals with claimable rewards; save schema v12 with v1–v11 migration; ComfyUI art assets integrated.
+- Overall status: Milestones M0–M13 delivered plus playability iterations; releases `v0.1.0`–`v0.3.0` published; GitHub Actions tests and signed Android release green; 131 tests passing.
+- Last completed delivery: isometric settlement world gameplay shift (direct placement, pan/zoom, contextual actions, land unlocking, animated residents); previously timed construction + harvests, goals/HUD and interactive map.
+- Current implementation status: Runnable Godot 4.8 with an isometric Settlement world (7x7 plots, pan/zoom, build bar, contextual building/tile actions, land unlock, residents, construction/harvest feedback), Community (quick actions, onboarding, people, wellbeing, services, ecology, resources, detailed building cards), Assembly, Research, Federation and Settings; 8 guided goals; save schema v13; ComfyUI UI art + first 4 world building sprites with procedural fallbacks.
 - Remaining: real-device Android testing/store review (see `docs/RELEASE.md`), and player feedback on whether the guided loop feels more Township-like.
 
-## Latest delivery — active settlement loop (timed construction + tap-to-collect)
+## Latest delivery — isometric settlement world (playability shift)
+- New `SettlementWorld` control: 7×7 isometric plots, grass/path/locked terrain, decorative trees/flowers, animated residents, placed building sprites (ComfyUI housing/garden/forestry/quarry + procedural fallbacks), zoom/pan (drag, wheel, two-finger pinch), tap-to-select via screen↔tile mapping.
+- Default Settlement view is world-first: compact HUD (population, wellbeing, spirit, 7 resources with rates/caps), compact goal card, bottom 5-category build bar (Housing/Production/Services/Nature/Community), contextual panel for buildings (upgrade, harvest, workers, status/harvest timers) and locked land (unlock cost).
+- Direct gameplay: select a building → tap an empty unlocked plot to start timed construction there; tap ready buildings to harvest; unlock outer plots with wood/stone; build bar disables locked/built/unaffordable items with reasons; guest/worker assignment contextual.
+- Domain: `data/economy.json` v12 `world` config; `GameSession` placements, `ensure_world_layout`, `start_build_at`, tile locking/unlocking and cost growth; save schema v13 persists placements + unlocked plots with validation; v1–v12 migrate empty.
+- Detail management cards moved to Community; quick actions Share meal/Assign idle workers moved there. All existing systems/tests retained.
+- Tests: `tests/test_world.gd` covers world config, unlock costs/validation, placement rules, legacy auto-layout, save roundtrip/v12 migration, camera mapping and world UI build/context/unlock flow; 131 tests pass.
+
+## Previous delivery — active settlement loop (timed construction + tap-to-collect)
 - `data/economy.json` v11 adds per-building `construction_seconds` and `active_collection` config (`interval_seconds` 25, `bonus_seconds` 4, `max_baskets` 2).
 - UI build/upgrade uses `GameSession.start_build`/`start_upgrade`: cost is paid up front, construction runs on the fixed-step simulator (including offline), old level keeps producing during upgrades, map markers show countdown rings and the map/list show progress.
 - Staffed producing buildings accrue harvest baskets up to 2; map markers show a progress ring then a golden ready bubble; tapping a marker or the Collect button adds bonus resources (16% of base output at full tapping), preserves excess stock, and reports lost overflow.
@@ -23,12 +31,13 @@
 - Tests: `tests/test_goals.gd` covers data validation, full 8-goal progression, incomplete-condition blocks, reward overflow handling, save roundtrip/v10 migration and goal/HUD UI.
 
 ## Tests performed
-- `godot --headless --path . -s res://tests/run_tests.gd` → 125 tests, 0 failures.
+- `godot --headless --path . -s res://tests/run_tests.gd` → 131 tests, 0 failures.
 - `godot --headless --path . --quit-after 2` → main scene loads and exits 0.
 
 ## Remaining release tasks
 1. Verify Android build on real hardware/lifecycle and complete store/privacy listing review.
-2. Gather player feedback on active loop (construction timings, harvest bonus, tap feel) and balance if needed.
+2. Generate the remaining isometric building sprites via ComfyUI and replace procedural fallbacks.
+3. Gather player feedback on the world loop (placement, camera feel, build bar, land expansion) and iterate; consider explicit plant/harvest crop cycle and multi-tile buildings next.
 
 ## M13 code delivery
 - SettingsStore (`user://settings.cfg`): ui_scale (1.0/1.25), sound_enabled, haptics_enabled, tutorial_enabled; persists locally.

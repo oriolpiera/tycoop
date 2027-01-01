@@ -20,6 +20,8 @@ var claimed_goals: Dictionary = {}
 var constructions: Dictionary = {}
 var collection_progress: Dictionary = {}
 var collection_ready: Dictionary = {}
+var placements: Dictionary = {}
+var unlocked_plots: Array = []
 
 
 static func create_initial(data: GameData) -> GameState:

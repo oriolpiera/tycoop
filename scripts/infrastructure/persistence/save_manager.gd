@@ -2,7 +2,7 @@ class_name SaveManager
 extends RefCounted
 
 const DEFAULT_PATH := "user://savegame.json"
-const SCHEMA_VERSION := 12
+const SCHEMA_VERSION := 13
 const BACKUP_SUFFIX := ".bak"
 const TEMP_SUFFIX := ".tmp"
 const LEGACY_V1_RESOURCE_IDS := ["food", "wood", "stone", "energy"]
@@ -59,6 +59,8 @@ static func serialize(state: GameState, data: GameData) -> Dictionary:
 		"claimed_goals": state.claimed_goals.duplicate(),
 		"constructions": state.constructions.duplicate(true),
 		"collectables": collectables,
+		"placements": state.placements.duplicate(true),
+		"unlocked_plots": state.unlocked_plots.duplicate(),
 	}
 
 
@@ -197,6 +199,31 @@ static func deserialize(payload: Variant, data: GameData) -> GameState:
 		if not _apply_claimed_goals_state(raw, v11_state, data):
 			return null
 		return v11_state
+	if version == 12:
+		var v12_state := _deserialize_state_fields(raw, data, data.resource_ids)
+		if v12_state == null:
+			return null
+		if not _apply_timestamp(v12_state, raw):
+			return null
+		if not _apply_governance_state(raw, v12_state, data):
+			return null
+		if not _apply_approaches_state(raw, v12_state, data):
+			return null
+		if not _apply_research_state(raw, v12_state, data):
+			return null
+		if not _apply_ecology_state(raw, v12_state, data):
+			return null
+		if not _apply_federation_state(raw, v12_state, data):
+			return null
+		if not _apply_community_spirit_state(raw, v12_state):
+			return null
+		if not _apply_claimed_goals_state(raw, v12_state, data):
+			return null
+		if not _apply_constructions_state(raw, v12_state, data):
+			return null
+		if not _apply_collection_state(raw, v12_state, data):
+			return null
+		return v12_state
 	if version != SCHEMA_VERSION:
 		return null
 
@@ -222,6 +249,8 @@ static func deserialize(payload: Variant, data: GameData) -> GameState:
 	if not _apply_constructions_state(raw, state, data):
 		return null
 	if not _apply_collection_state(raw, state, data):
+		return null
+	if not _apply_world_state(raw, state, data):
 		return null
 	return state
 
@@ -349,6 +378,71 @@ static func _apply_collection_state(
 			state.collection_ready[building_id] = ready_int
 		if progress_number > 0.0:
 			state.collection_progress[building_id] = progress_number
+	return true
+
+
+static func _apply_world_state(
+	raw: Dictionary,
+	state: GameState,
+	data: GameData
+) -> bool:
+	var placements_value: Variant = raw.get("placements")
+	var unlocked_value: Variant = raw.get("unlocked_plots")
+	if not placements_value is Dictionary or not unlocked_value is Array:
+		return false
+	var placements_raw: Dictionary = placements_value
+	var occupied: Dictionary = {}
+	for building_id in placements_raw:
+		if not building_id is String:
+			return false
+		if not data.buildings.has(building_id):
+			continue
+		var entry_value: Variant = placements_raw[building_id]
+		if not entry_value is Dictionary:
+			return false
+		var entry: Dictionary = entry_value
+		var x_value: Variant = entry.get("x")
+		var y_value: Variant = entry.get("y")
+		if not (x_value is int or x_value is float):
+			return false
+		if not (y_value is int or y_value is float):
+			return false
+		var x_number := float(x_value)
+		var y_number := float(y_value)
+		if x_number != floorf(x_number) or y_number != floorf(y_number):
+			return false
+		var x := int(x_number)
+		var y := int(y_number)
+		if x < 0 or y < 0 or x >= data.world_grid_size or y >= data.world_grid_size:
+			return false
+		var tile_key := "%d,%d" % [x, y]
+		if occupied.has(tile_key):
+			return false
+		occupied[tile_key] = building_id
+		state.placements[building_id] = {"x": x, "y": y}
+	var unlocked_raw: Array = unlocked_value
+	var seen_unlocked: Dictionary = {}
+	for item in unlocked_raw:
+		if not item is String:
+			return false
+		var parts: PackedStringArray = str(item).split(",")
+		if parts.size() != 2:
+			return false
+		if not parts[0].is_valid_int() or not parts[1].is_valid_int():
+			return false
+		var x := int(parts[0])
+		var y := int(parts[1])
+		if x < 0 or y < 0 or x >= data.world_grid_size or y >= data.world_grid_size:
+			return false
+		if x >= data.world_initial_min and x <= data.world_initial_max \
+				and y >= data.world_initial_min and y <= data.world_initial_max:
+			# Initially free plots never belong in the paid-unlock list.
+			continue
+		var tile_key := "%d,%d" % [x, y]
+		if seen_unlocked.has(tile_key):
+			return false
+		seen_unlocked[tile_key] = true
+		state.unlocked_plots.append(tile_key)
 	return true
 
 

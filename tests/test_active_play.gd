@@ -249,31 +249,56 @@ func test_map_ui_starts_construction_and_collects_on_tap() -> void:
 	var session: GameSession = screen.get("_session")
 	session.state.stocks["food"] = 100.0
 	session.state.stocks["stone"] = 100.0
-	screen.call("_on_map_building_clicked", "forestry")
-	var action_button: Button = screen.get("_map_action_button")
-	assert_true(not action_button.disabled and action_button.text == "Build")
-	action_button.emit_signal("pressed")
-	assert_true(session.has_construction("forestry"), "map build starts construction")
-	assert_true(action_button.disabled and action_button.text == "Building...")
+	# Select Forestry in the Production build bar and place it on a free plot.
+	screen.call("_on_world_category_pressed", "production")
+	var forestry_button: Button = screen.get("_world_build_buttons")["forestry"]
+	assert_true(not forestry_button.disabled, "forestry build button enabled")
+	forestry_button.emit_signal("pressed")
+	assert_eq(str(screen.get("_placement_building_id")), "forestry")
+	screen.call("_on_world_tile_tapped", Vector2i(4, 2))
+	assert_true(session.has_construction("forestry"), "tap places construction site")
+	assert_eq(str(screen.get("_placement_building_id")), "")
+	assert_eq(session.get_building_at_tile(4, 2), "forestry")
+	var primary_button: Button = screen.get("_world_context_primary_button")
+	assert_true(primary_button.disabled and primary_button.text == "Constructing...")
 	session.advance(10.2)
 	screen.call("_refresh_ui")
-	assert_eq(session.get_level("forestry"), 1, "map construction completes")
+	assert_eq(session.get_level("forestry"), 1, "placed construction completes")
 	assert_true(str(screen.get("_notification_label").text).contains("Forestry built"),
 		"completion feedback shown")
-	var detail_label: Label = screen.get("_map_detail_label")
-	assert_true(detail_label.text.contains("Harvest paused: Needs workers"),
+	var context_body: Label = screen.get("_world_context_body")
+	assert_true(context_body.text.contains("Harvest paused: Needs workers"),
 		"unstaffed harvest shows paused explanation instead of countdown")
 
-	# Garden harvest can be collected by tapping its map marker.
+	# Garden harvest can be collected by tapping its building on the map.
 	session.advance(25.1)
 	assert_eq(session.get_collection_ready("garden"), 1)
+	var garden_tile := session.get_building_tile("garden")
 	var food_before: float = session.state.get_stock("food")
-	var collect_button: Button = screen.get("_map_collect_button")
-	screen.call("_on_map_building_clicked", "garden")
-	assert_eq(screen.get("_selected_building_id"), "garden")
+	screen.call("_on_world_tile_tapped", garden_tile)
 	assert_almost_eq(session.state.get_stock("food"), food_before + 0.8, 0.0001)
 	assert_eq(session.get_collection_ready("garden"), 0)
-	assert_true(not collect_button.visible, "no collect button when empty")
+	var collect_button: Button = screen.get("_world_context_collect_button")
+	assert_true(not collect_button.visible, "no harvest button when empty")
+
+	# Upgrading from the contextual panel starts a timed upgrade.
+	screen.call("_on_world_tile_tapped", Vector2i(4, 2))
+	primary_button.emit_signal("pressed")
+	assert_true(session.has_construction("forestry"))
+	assert_eq(int(session.get_construction_info("forestry").get("target_level", 0)), 2)
+	session.advance(15.2)
+	screen.call("_refresh_ui")
+	assert_eq(session.get_level("forestry"), 2, "contextual upgrade completes")
+
+	# Locked wild land can be unlocked from its contextual panel.
+	session.state.stocks["wood"] = 100.0
+	session.state.stocks["stone"] = 100.0
+	screen.call("_on_world_tile_tapped", Vector2i(0, 0))
+	assert_true(screen.get("_world_context_panel").visible)
+	assert_true(str(screen.get("_world_context_title").text).contains("Wild land"))
+	primary_button.emit_signal("pressed")
+	assert_true(session.is_tile_unlocked(0, 0), "locked plot unlocked from panel")
+
 	screen.free()
 	if FileAccess.file_exists(settings_path):
 		DirAccess.remove_absolute(settings_path)

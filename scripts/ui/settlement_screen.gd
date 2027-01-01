@@ -4,6 +4,50 @@ const SAVE_PATH := "user://savegame.json"
 const AUTOSAVE_INTERVAL := 5.0
 const REFRESH_INTERVAL := 0.1
 const DATA_PATH := "res://data/economy.json"
+const WORLD_BUILD_CATEGORIES := [
+	{"id": "housing", "label": "Housing", "buildings": ["housing"]},
+	{"id": "production", "label": "Production", "buildings": [
+		"garden", "forestry", "quarry", "energy", "workshop", "storehouse",
+		"automated_workshop",
+	]},
+	{"id": "services", "label": "Services", "buildings": [
+		"learning_centre", "library", "clinic", "community_transport",
+	]},
+	{"id": "nature", "label": "Nature", "buildings": [
+		"greenhouse", "solar_array", "recycling_centre",
+	]},
+	{"id": "community", "label": "Community", "buildings": [
+		"assembly_hall", "community_centre",
+	]},
+]
+const WORLD_SHORT_NAMES := {
+	"housing": "Housing",
+	"garden": "Garden",
+	"forestry": "Forestry",
+	"quarry": "Quarry",
+	"energy": "Energy",
+	"workshop": "Workshop",
+	"storehouse": "Storehouse",
+	"assembly_hall": "Assembly hall",
+	"learning_centre": "Learning",
+	"library": "Library",
+	"greenhouse": "Greenhouse",
+	"clinic": "Clinic",
+	"community_centre": "Culture centre",
+	"community_transport": "Transport",
+	"automated_workshop": "Auto workshop",
+	"recycling_centre": "Recycling",
+	"solar_array": "Solar array",
+}
+const WORLD_RESOURCE_NAMES := {
+	"food": "Food",
+	"wood": "Wood",
+	"stone": "Stone",
+	"energy": "Energy",
+	"tools": "Tools",
+	"construction_materials": "Materials",
+	"knowledge": "Knowledge",
+}
 
 const COLOR_BG := Color(0.953, 0.918, 0.859, 1.0)
 const COLOR_PANEL := Color(1.0, 0.98, 0.94, 1.0)
@@ -67,14 +111,6 @@ var _ui_scale_button: Button
 var _sound_button: Button
 var _haptics_button: Button
 var _tutorial_button: Button
-var _settlement_map: SettlementMap
-var _selected_building_id := "garden"
-var _map_detail_label: Label
-var _map_spirit_label: Label
-var _map_action_button: Button
-var _map_collect_button: Button
-var _map_minus_button: Button
-var _map_plus_button: Button
 var _meal_button: Button
 var _auto_assign_button: Button
 var _federation_community_ui: Dictionary = {}
@@ -104,6 +140,24 @@ var _pending_message := ""
 var _pending_message_color := COLOR_ACCENT
 var _save_failure_reported := false
 var _known_constructions: Dictionary = {}
+var _world: SettlementWorld
+var _world_stats_label: Label
+var _world_build_category := "housing"
+var _world_category_buttons: Dictionary = {}
+var _world_build_buttons: Dictionary = {}
+var _world_build_buttons_container: HFlowContainer
+var _world_context_panel: PanelContainer
+var _world_context_title: Label
+var _world_context_body: Label
+var _world_context_primary_button: Button
+var _world_context_collect_button: Button
+var _world_context_minus_button: Button
+var _world_context_plus_button: Button
+var _world_context_close_button: Button
+var _world_placement_hint: Label
+var _world_selected_tile := Vector2i(-1, -1)
+var _placement_building_id := ""
+var _world_context_action := ""
 
 
 func _ready() -> void:
@@ -192,14 +246,14 @@ func _build_ui() -> void:
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 40)
-	margin.add_theme_constant_override("margin_top", 48)
-	margin.add_theme_constant_override("margin_right", 40)
-	margin.add_theme_constant_override("margin_bottom", 32)
+	margin.add_theme_constant_override("margin_left", 20)
+	margin.add_theme_constant_override("margin_top", 20)
+	margin.add_theme_constant_override("margin_right", 20)
+	margin.add_theme_constant_override("margin_bottom", 16)
 	add_child(margin)
 
 	var layout := VBoxContainer.new()
-	layout.add_theme_constant_override("separation", 14)
+	layout.add_theme_constant_override("separation", 8)
 	margin.add_child(layout)
 
 	var header := HBoxContainer.new()
@@ -209,7 +263,7 @@ func _build_ui() -> void:
 	if ResourceLoader.exists("res://assets/ui/icon.png"):
 		var icon_rect := TextureRect.new()
 		icon_rect.texture = load("res://assets/ui/icon.png")
-		icon_rect.custom_minimum_size = Vector2(72, 72)
+		icon_rect.custom_minimum_size = Vector2(46, 46)
 		icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -220,17 +274,18 @@ func _build_ui() -> void:
 	title_box.add_theme_constant_override("separation", 0)
 	header.add_child(title_box)
 
-	title_box.add_child(_make_label("LA COMUNA", 48, COLOR_TEXT))
-	title_box.add_child(_make_label("Shared settlement", 24, COLOR_MUTED))
+	title_box.add_child(_make_label("LA COMUNA", 34, COLOR_TEXT))
+	title_box.add_child(_make_label("Shared settlement", 18, COLOR_MUTED))
 
 	_save_button = _make_button("Save")
-	_save_button.custom_minimum_size = Vector2(140, 64)
+	_save_button.custom_minimum_size = Vector2(110, 46)
+	_save_button.add_theme_font_size_override("font_size", 18)
 	_save_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_save_button.pressed.connect(_on_save_pressed)
 	header.add_child(_save_button)
 
-	_notification_label = _make_label("", 24, COLOR_ACCENT)
-	_notification_label.custom_minimum_size = Vector2(0, 30)
+	_notification_label = _make_label("", 21, COLOR_ACCENT)
+	_notification_label.custom_minimum_size = Vector2(0, 26)
 	layout.add_child(_notification_label)
 
 	if _session == null:
@@ -241,7 +296,7 @@ func _build_ui() -> void:
 	layout.add_child(_offline_summary_panel)
 
 	var nav := HBoxContainer.new()
-	nav.add_theme_constant_override("separation", 12)
+	nav.add_theme_constant_override("separation", 6)
 	layout.add_child(nav)
 	_nav_settlement_button = _make_nav_button("Settlement")
 	_nav_settlement_button.pressed.connect(_show_view.bind("settlement"))
@@ -265,7 +320,8 @@ func _build_ui() -> void:
 
 	_settlement_view = VBoxContainer.new()
 	_settlement_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_settlement_view.add_child(_build_scrollable_settlement_content())
+	_settlement_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_settlement_view.add_child(_build_world_view())
 	layout.add_child(_settlement_view)
 
 	_community_view = VBoxContainer.new()
@@ -330,9 +386,9 @@ func _show_view(view_name: String) -> void:
 
 func _make_nav_button(text: String) -> Button:
 	var button := _make_button(text)
-	button.custom_minimum_size = Vector2(0, 50)
+	button.custom_minimum_size = Vector2(0, 40)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.add_theme_font_size_override("font_size", 20)
+	button.add_theme_font_size_override("font_size", 17)
 	return button
 
 
@@ -1388,26 +1444,209 @@ func _refresh_federation_ui() -> void:
 				button.disabled = true
 
 
-func _build_scrollable_settlement_content() -> ScrollContainer:
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+func _build_world_view() -> Control:
+	var root := Control.new()
+	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root.clip_contents = true
+
+	_world = SettlementWorld.new()
+	_world.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(_world)
+	_world.set_session(_session)
+	_world.tile_tapped.connect(_on_world_tile_tapped)
+
+	var overlay := MarginContainer.new()
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_theme_constant_override("margin_left", 10)
+	overlay.add_theme_constant_override("margin_top", 10)
+	overlay.add_theme_constant_override("margin_right", 10)
+	overlay.add_theme_constant_override("margin_bottom", 10)
+	root.add_child(overlay)
+
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_theme_constant_override("separation", 8)
+	overlay.add_child(column)
+
+	column.add_child(_build_resource_hud())
+
+	var side_row := HBoxContainer.new()
+	side_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	side_row.add_theme_constant_override("separation", 8)
+	column.add_child(side_row)
+
+	var goal_panel := _build_goal_panel()
+	goal_panel.custom_minimum_size = Vector2(360, 0)
+	goal_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	side_row.add_child(goal_panel)
+
+	var side_spacer := Control.new()
+	side_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	side_row.add_child(side_spacer)
+
+	var middle_spacer := Control.new()
+	middle_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	middle_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	middle_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(middle_spacer)
+
+	_world_context_panel = _build_world_context_panel()
+	column.add_child(_world_context_panel)
+
+	_world_placement_hint = _make_label("", 18, COLOR_ACCENT_DARK)
+	_world_placement_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_world_placement_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_world_placement_hint.visible = false
+	column.add_child(_world_placement_hint)
+
+	column.add_child(_build_world_build_bar())
+	return root
+
+
+func _build_resource_hud() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override(
+		"panel",
+		_make_style(Color(1.0, 0.98, 0.94, 0.94), 16, 8, COLOR_BORDER, 1)
+	)
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var content := VBoxContainer.new()
-	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.add_theme_constant_override("separation", 14)
-	scroll.add_child(content)
-	content.add_child(_build_resource_hud())
-	content.add_child(_build_settlement_map_panel())
-	content.add_child(_build_goal_panel())
-	content.add_child(_make_label("Buildings", 30, COLOR_TEXT))
-	var buildings_list := VBoxContainer.new()
-	buildings_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	buildings_list.add_theme_constant_override("separation", 16)
-	content.add_child(buildings_list)
-	for building_id in _session.data.building_ids:
-		buildings_list.add_child(_build_building_card(building_id))
-	return scroll
+	content.add_theme_constant_override("separation", 4)
+	panel.add_child(content)
+	_world_stats_label = _make_label("", 19, COLOR_TEXT)
+	content.add_child(_world_stats_label)
+	var resources_row := HBoxContainer.new()
+	resources_row.add_theme_constant_override("separation", 4)
+	content.add_child(resources_row)
+	for resource_id in _session.data.resource_ids:
+		var definition: ResourceDefinition = _session.data.resources[resource_id]
+		var box := VBoxContainer.new()
+		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		box.add_theme_constant_override("separation", 0)
+		resources_row.add_child(box)
+		var short_name := str(WORLD_RESOURCE_NAMES.get(
+			resource_id,
+			definition.display_name
+		))
+		box.add_child(_make_label(short_name, 12, COLOR_MUTED))
+		var stock_label := _make_label("0 / 0", 15, COLOR_TEXT)
+		box.add_child(stock_label)
+		var rate_label := _make_label("+0/m", 12, COLOR_MUTED)
+		box.add_child(rate_label)
+		_hud_stock_labels[resource_id] = stock_label
+		_hud_rate_labels[resource_id] = rate_label
+	return panel
+
+
+func _build_world_build_bar() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override(
+		"panel",
+		_make_style(Color(1.0, 0.98, 0.94, 0.96), 16, 8, COLOR_BORDER, 1)
+	)
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 6)
+	panel.add_child(content)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 6)
+	content.add_child(tabs)
+	for category in WORLD_BUILD_CATEGORIES:
+		var category_id := str(category.get("id", ""))
+		var tab := _make_choice_button(str(category.get("label", category_id)))
+		tab.custom_minimum_size = Vector2(0, 40)
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.add_theme_font_size_override("font_size", 15)
+		tab.pressed.connect(_on_world_category_pressed.bind(category_id))
+		tabs.add_child(tab)
+		_world_category_buttons[category_id] = tab
+	_world_build_buttons_container = HFlowContainer.new()
+	_world_build_buttons_container.add_theme_constant_override("h_separation", 6)
+	_world_build_buttons_container.add_theme_constant_override("v_separation", 6)
+	content.add_child(_world_build_buttons_container)
+	_populate_world_build_buttons()
+	return panel
+
+
+func _populate_world_build_buttons() -> void:
+	if _world_build_buttons_container == null or _session == null:
+		return
+	for child in _world_build_buttons_container.get_children():
+		_world_build_buttons_container.remove_child(child)
+		child.free()
+	_world_build_buttons.clear()
+	var building_ids: Array = []
+	for category in WORLD_BUILD_CATEGORIES:
+		if str(category.get("id", "")) == _world_build_category:
+			building_ids = category.get("buildings", [])
+			break
+	for building_id_value in building_ids:
+		var building_id := str(building_id_value)
+		if not _session.data.buildings.has(building_id):
+			continue
+		var button := _make_choice_button("")
+		button.custom_minimum_size = Vector2(150, 72)
+		button.add_theme_font_size_override("font_size", 14)
+		button.pressed.connect(_on_world_build_button_pressed.bind(building_id))
+		_world_build_buttons_container.add_child(button)
+		_world_build_buttons[building_id] = button
+
+
+func _build_world_context_panel() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override(
+		"panel",
+		_make_style(COLOR_PANEL, 16, 10, COLOR_ACCENT_DARK, 2)
+	)
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.visible = false
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 4)
+	panel.add_child(content)
+	var title_row := HBoxContainer.new()
+	title_row.add_theme_constant_override("separation", 8)
+	content.add_child(title_row)
+	_world_context_title = _make_label("", 22, COLOR_TEXT)
+	_world_context_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_row.add_child(_world_context_title)
+	_world_context_close_button = _make_choice_button("Close")
+	_world_context_close_button.custom_minimum_size = Vector2(84, 38)
+	_world_context_close_button.add_theme_font_size_override("font_size", 15)
+	_world_context_close_button.pressed.connect(_on_world_context_close)
+	title_row.add_child(_world_context_close_button)
+	_world_context_body = _make_label("", 16, COLOR_MUTED)
+	_world_context_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(_world_context_body)
+	var buttons_row := HBoxContainer.new()
+	buttons_row.add_theme_constant_override("separation", 6)
+	content.add_child(buttons_row)
+	_world_context_minus_button = _make_choice_button("-")
+	_world_context_minus_button.custom_minimum_size = Vector2(50, 44)
+	_world_context_minus_button.add_theme_font_size_override("font_size", 22)
+	_world_context_minus_button.pressed.connect(_on_world_worker_minus)
+	buttons_row.add_child(_world_context_minus_button)
+	_world_context_plus_button = _make_choice_button("+")
+	_world_context_plus_button.custom_minimum_size = Vector2(50, 44)
+	_world_context_plus_button.add_theme_font_size_override("font_size", 22)
+	_world_context_plus_button.pressed.connect(_on_world_worker_plus)
+	buttons_row.add_child(_world_context_plus_button)
+	_world_context_collect_button = _make_choice_button("Harvest")
+	_world_context_collect_button.custom_minimum_size = Vector2(140, 44)
+	_world_context_collect_button.add_theme_font_size_override("font_size", 17)
+	_world_context_collect_button.pressed.connect(_on_world_context_collect)
+	buttons_row.add_child(_world_context_collect_button)
+	_world_context_primary_button = _make_choice_button("Upgrade")
+	_world_context_primary_button.custom_minimum_size = Vector2(200, 44)
+	_world_context_primary_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_world_context_primary_button.add_theme_font_size_override("font_size", 17)
+	_world_context_primary_button.pressed.connect(_on_world_context_primary)
+	buttons_row.add_child(_world_context_primary_button)
+	return panel
 
 
 func _build_scrollable_community_content() -> ScrollContainer:
@@ -1425,6 +1664,17 @@ func _build_scrollable_community_content() -> ScrollContainer:
 		22,
 		COLOR_MUTED
 	))
+	var actions_row := HBoxContainer.new()
+	actions_row.add_theme_constant_override("separation", 8)
+	content.add_child(actions_row)
+	_meal_button = _make_choice_button("Share meal (5 food)")
+	_meal_button.add_theme_font_size_override("font_size", 20)
+	_meal_button.pressed.connect(_on_share_meal_pressed)
+	actions_row.add_child(_meal_button)
+	_auto_assign_button = _make_choice_button("Assign idle workers")
+	_auto_assign_button.add_theme_font_size_override("font_size", 20)
+	_auto_assign_button.pressed.connect(_on_auto_assign_pressed)
+	actions_row.add_child(_auto_assign_button)
 	_tutorial_panel = _build_tutorial_panel()
 	content.add_child(_tutorial_panel)
 	content.add_child(_build_people_panel())
@@ -1432,64 +1682,46 @@ func _build_scrollable_community_content() -> ScrollContainer:
 	content.add_child(_build_services_panel())
 	content.add_child(_build_ecology_panel())
 	content.add_child(_build_resources_panel())
+	content.add_child(_make_label("Buildings", 30, COLOR_TEXT))
+	var buildings_list := VBoxContainer.new()
+	buildings_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	buildings_list.add_theme_constant_override("separation", 16)
+	content.add_child(buildings_list)
+	for building_id in _session.data.building_ids:
+		buildings_list.add_child(_build_building_card(building_id))
 	return scroll
-
-
-func _build_resource_hud() -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override(
-		"panel",
-		_make_style(COLOR_PANEL, 18, 10, COLOR_BORDER, 1)
-	)
-	var grid := GridContainer.new()
-	grid.columns = 4
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
-	panel.add_child(grid)
-	for resource_id in _session.data.resource_ids:
-		var definition: ResourceDefinition = _session.data.resources[resource_id]
-		var box := VBoxContainer.new()
-		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		box.add_theme_constant_override("separation", 0)
-		grid.add_child(box)
-		box.add_child(_make_label(definition.display_name, 15, COLOR_MUTED))
-		var stock_label := _make_label("0 / 0", 20, COLOR_TEXT)
-		box.add_child(stock_label)
-		var rate_label := _make_label("+0/m", 15, COLOR_MUTED)
-		box.add_child(rate_label)
-		_hud_stock_labels[resource_id] = stock_label
-		_hud_rate_labels[resource_id] = rate_label
-	return panel
 
 
 func _build_goal_panel() -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override(
 		"panel",
-		_make_style(COLOR_CARD, 20, 14, COLOR_ACCENT, 2)
+		_make_style(COLOR_CARD, 16, 10, COLOR_ACCENT, 2)
 	)
 	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 6)
+	content.add_theme_constant_override("separation", 4)
 	panel.add_child(content)
 	var heading := HBoxContainer.new()
-	heading.add_theme_constant_override("separation", 10)
+	heading.add_theme_constant_override("separation", 8)
 	content.add_child(heading)
-	_goal_title_label = _make_label("", 26, COLOR_ACCENT_DARK)
+	_goal_title_label = _make_label("", 20, COLOR_ACCENT_DARK)
 	_goal_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_child(_goal_title_label)
-	_goal_progress_label = _make_label("", 20, COLOR_MUTED)
+	_goal_progress_label = _make_label("", 15, COLOR_MUTED)
 	heading.add_child(_goal_progress_label)
-	_goal_description_label = _make_label("", 21, COLOR_TEXT)
+	_goal_description_label = _make_label("", 16, COLOR_TEXT)
 	_goal_description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(_goal_description_label)
 	var footer := HBoxContainer.new()
-	footer.add_theme_constant_override("separation", 10)
+	footer.add_theme_constant_override("separation", 6)
 	content.add_child(footer)
-	_goal_reward_label = _make_label("", 20, COLOR_ACCENT_DARK)
+	_goal_reward_label = _make_label("", 15, COLOR_ACCENT_DARK)
 	_goal_reward_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_goal_reward_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	footer.add_child(_goal_reward_label)
 	_goal_claim_button = _make_choice_button("Claim reward")
+	_goal_claim_button.custom_minimum_size = Vector2(116, 38)
+	_goal_claim_button.add_theme_font_size_override("font_size", 15)
 	_goal_claim_button.pressed.connect(_on_claim_goal_pressed)
 	footer.add_child(_goal_claim_button)
 	return panel
@@ -1539,76 +1771,17 @@ func _on_claim_goal_pressed() -> void:
 	_handle_action_result(_session.claim_goal(_active_goal_id))
 
 
-func _build_settlement_map_panel() -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override(
-		"panel",
-		_make_style(COLOR_PANEL, 20, 4, COLOR_BORDER, 1)
-	)
-	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 8)
-	panel.add_child(content)
-
-	_settlement_map = SettlementMap.new()
-	_settlement_map.custom_minimum_size = Vector2(0, 360)
-	_settlement_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_settlement_map.set_session(_session)
-	_settlement_map.set_selected_building(_selected_building_id)
-	_settlement_map.building_clicked.connect(_on_map_building_clicked)
-	content.add_child(_settlement_map)
-
-	var action_bar := HBoxContainer.new()
-	action_bar.add_theme_constant_override("separation", 8)
-	content.add_child(action_bar)
-	_meal_button = _make_choice_button("Share meal (5 food)")
-	_meal_button.add_theme_font_size_override("font_size", 20)
-	_meal_button.pressed.connect(_on_share_meal_pressed)
-	action_bar.add_child(_meal_button)
-	_auto_assign_button = _make_choice_button("Assign idle workers")
-	_auto_assign_button.add_theme_font_size_override("font_size", 20)
-	_auto_assign_button.pressed.connect(_on_auto_assign_pressed)
-	action_bar.add_child(_auto_assign_button)
-	_map_spirit_label = _make_label("Spirit: 0%", 22, COLOR_MUTED)
-	_map_spirit_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_map_spirit_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	action_bar.add_child(_map_spirit_label)
-
-	var detail_panel := PanelContainer.new()
-	detail_panel.add_theme_stylebox_override(
-		"panel",
-		_make_style(COLOR_CARD, 16, 10, COLOR_BORDER, 1)
-	)
-	content.add_child(detail_panel)
-	var detail_row := HBoxContainer.new()
-	detail_row.add_theme_constant_override("separation", 8)
-	detail_panel.add_child(detail_row)
-	_map_detail_label = _make_label("", 22, COLOR_TEXT)
-	_map_detail_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_map_detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	detail_row.add_child(_map_detail_label)
-	_map_collect_button = _make_choice_button("Collect")
-	_map_collect_button.add_theme_font_size_override("font_size", 18)
-	_map_collect_button.custom_minimum_size = Vector2(118, 48)
-	_map_collect_button.pressed.connect(_on_map_collect_pressed)
-	detail_row.add_child(_map_collect_button)
-	_map_minus_button = _make_choice_button("-")
-	_map_minus_button.custom_minimum_size = Vector2(58, 48)
-	_map_minus_button.pressed.connect(_on_map_unassign_pressed)
-	detail_row.add_child(_map_minus_button)
-	_map_plus_button = _make_choice_button("+")
-	_map_plus_button.custom_minimum_size = Vector2(58, 48)
-	_map_plus_button.pressed.connect(_on_map_assign_pressed)
-	detail_row.add_child(_map_plus_button)
-	_map_action_button = _make_choice_button("Build")
-	_map_action_button.custom_minimum_size = Vector2(170, 48)
-	_map_action_button.pressed.connect(_on_map_action_pressed)
-	detail_row.add_child(_map_action_button)
-	return panel
-
-
 func _refresh_hud_ui() -> void:
 	if _session == null:
 		return
+	if _world_stats_label != null:
+		var wellbeing := _session.get_wellbeing_report()
+		_world_stats_label.text = "People %d · Wellbeing %d%% (%s) · Spirit: %d%%" % [
+			_session.get_population(),
+			int(wellbeing.get("score", 0)),
+			str(wellbeing.get("level", "")),
+			int(round(_session.state.community_spirit * 100.0)),
+		]
 	var net_rates := _session.get_rates()
 	for resource_id in _session.data.resource_ids:
 		var stock := _session.state.get_stock(resource_id)
@@ -1635,121 +1808,279 @@ func _refresh_hud_ui() -> void:
 				rate_label.add_theme_color_override("font_color", COLOR_MUTED)
 
 
-func _refresh_settlement_map_ui() -> void:
-	if _settlement_map == null or _session == null:
+func _refresh_quick_actions_ui() -> void:
+	if _session == null:
 		return
-	_settlement_map.queue_redraw()
-	_map_spirit_label.text = "Spirit: %d%%" % int(round(
-		_session.state.community_spirit * 100.0
-	))
-	_meal_button.disabled = _session.state.population <= 0 \
-		or _session.state.get_stock("food") < 5.0 - 0.000001
-	_auto_assign_button.disabled = _session.get_unassigned_workers() <= 0
-	if not _session.data.buildings.has(_selected_building_id):
-		_selected_building_id = "garden"
-	var definition: BuildingDefinition = _session.data.buildings[_selected_building_id]
-	var level := _session.get_level(_selected_building_id)
-	var unlocked := _session.is_building_unlocked(_selected_building_id)
-	var cost := _session.get_next_cost(_selected_building_id)
-	var missing := _session.get_missing_for_cost(cost)
-	var construction := _session.get_construction_info(_selected_building_id)
-	var collection := _session.get_collection_info(_selected_building_id)
-	var detail_parts: Array[String] = [definition.display_name]
-	if not unlocked:
-		detail_parts.append("Locked (needs %s)" % \
-			_session.get_required_technology_name(_selected_building_id))
-	elif not construction.is_empty():
-		var remaining := int(ceilf(float(construction.get("remaining", 0.0))))
-		if level <= 0:
-			detail_parts.append("Building: %ds left" % remaining)
-		else:
-			detail_parts.append("Upgrading to Lv %d: %ds left" % [
-				int(construction.get("target_level", level + 1)),
-				remaining,
-			])
-	elif level <= 0:
-		detail_parts.append("Not built")
+	if _meal_button != null:
+		_meal_button.disabled = _session.state.population <= 0 \
+			or _session.state.get_stock("food") < 5.0 - 0.000001
+	if _auto_assign_button != null:
+		_auto_assign_button.disabled = _session.get_unassigned_workers() <= 0
+
+
+func _refresh_world_ui() -> void:
+	if _session == null or _world == null:
+		return
+	_session.ensure_world_layout()
+	_world.set_selected_tile(_world_selected_tile)
+	_world.set_placement_mode(_placement_building_id)
+	_refresh_world_build_bar()
+	_refresh_world_context()
+	if not _placement_building_id.is_empty() \
+			and _session.data.buildings.has(_placement_building_id):
+		var placement_def: BuildingDefinition = _session.data.buildings[
+			_placement_building_id
+		]
+		_world_placement_hint.visible = true
+		_world_placement_hint.text = \
+			"Tap an empty unlocked plot to place %s · tap the build button again to cancel" \
+			% placement_def.display_name
 	else:
-		detail_parts.append("Level %d" % level)
-	if definition.worker_capacity_per_level > 0 and unlocked and level > 0:
-		var capacity := _session.get_worker_capacity(_selected_building_id)
-		var assigned := _session.get_assigned(_selected_building_id)
-		detail_parts.append("Workers %d/%d" % [assigned, capacity])
-	var ready_count := int(collection.get("ready", 0))
-	if bool(collection.get("eligible", false)) and level > 0 and construction.is_empty():
-		if ready_count > 0:
-			detail_parts.append("Harvest ready x%d" % ready_count)
-		elif bool(collection.get("paused", false)):
-			detail_parts.append("Harvest paused: %s" % str(
-				collection.get("paused_reason", "")
-			))
+		_world_placement_hint.visible = false
+	_world.queue_redraw()
+
+
+func _refresh_world_build_bar() -> void:
+	if _session == null:
+		return
+	for category_id in _world_category_buttons:
+		var tab: Button = _world_category_buttons[category_id]
+		tab.disabled = str(category_id) == _world_build_category
+	for building_id in _world_build_buttons:
+		var button: Button = _world_build_buttons[building_id]
+		var definition: BuildingDefinition = _session.data.buildings[building_id]
+		var short_name := str(WORLD_SHORT_NAMES.get(
+			building_id,
+			definition.display_name
+		))
+		var level := _session.get_level(building_id)
+		var construction := _session.get_construction_info(building_id)
+		var unlocked := _session.is_building_unlocked(building_id)
+		if not unlocked and level <= 0:
+			button.text = "%s\nLocked" % short_name
+			button.disabled = true
+		elif not construction.is_empty():
+			var remaining := int(ceilf(float(construction.get("remaining", 0.0))))
+			button.text = "%s\nBuilding %ds" % [short_name, remaining]
+			button.disabled = true
+		elif level > 0:
+			button.text = "%s\nBuilt Lv %d" % [short_name, level]
+			button.disabled = true
 		else:
-			detail_parts.append("Next harvest %ds" % int(ceilf(
-				float(collection.get("seconds_remaining", 0.0))
-			)))
-	if construction.is_empty() and unlocked:
-		detail_parts.append("Cost: %s" % _format_cost(cost))
-		if not missing.is_empty():
-			detail_parts.append("Missing: %s" % _format_missing(missing))
-	_map_detail_label.text = " · ".join(detail_parts)
+			var cost := _session.get_next_cost(building_id)
+			var missing := _session.get_missing_for_cost(cost)
+			if building_id == _placement_building_id:
+				button.text = "▾ %s\nTap a plot" % short_name
+			else:
+				button.text = "%s\n%s" % [short_name, _format_cost(cost)]
+			button.disabled = not missing.is_empty()
+			button.tooltip_text = "%s — %s" % [
+				definition.display_name,
+				_format_cost(cost),
+			]
+
+
+func _refresh_world_context() -> void:
+	if _world_context_panel == null or _session == null:
+		return
+	if _world_selected_tile.x < 0 \
+			or not _session.is_tile_in_bounds(
+				_world_selected_tile.x,
+				_world_selected_tile.y
+			):
+		_world_context_panel.visible = false
+		return
+	var tile_x := _world_selected_tile.x
+	var tile_y := _world_selected_tile.y
+	var building_id := _session.get_building_at_tile(tile_x, tile_y)
+	if building_id.is_empty():
+		if _session.is_tile_unlocked(tile_x, tile_y):
+			_world_context_panel.visible = false
+			return
+		_world_context_panel.visible = true
+		_world_context_action = "unlock"
+		_world_context_title.text = "Wild land · locked"
+		var unlock_cost := _session.get_unlock_cost()
+		var unlock_missing := _session.get_missing_for_cost(unlock_cost)
+		var unlock_body := "Unlock this plot to expand the settlement. Cost: %s." \
+			% _format_cost(unlock_cost)
+		if not unlock_missing.is_empty():
+			unlock_body += " Missing: %s." % _format_missing(unlock_missing)
+		_world_context_body.text = unlock_body
+		_world_context_primary_button.visible = true
+		_world_context_primary_button.text = "Unlock" if unlock_missing.is_empty() \
+			else "Need resources"
+		_world_context_primary_button.disabled = not unlock_missing.is_empty()
+		_world_context_collect_button.visible = false
+		_world_context_minus_button.visible = false
+		_world_context_plus_button.visible = false
+		return
+	var definition: BuildingDefinition = _session.data.buildings[building_id]
+	var level := _session.get_level(building_id)
+	var construction := _session.get_construction_info(building_id)
+	var collection := _session.get_collection_info(building_id)
+	var capacity := _session.get_worker_capacity(building_id)
+	var assigned := _session.get_assigned(building_id)
+	var title := definition.display_name
 	if not construction.is_empty():
 		if level <= 0:
-			_map_action_button.text = "Building..."
+			title += " · under construction"
 		else:
-			_map_action_button.text = "Upgrading..."
-		_map_action_button.disabled = true
-	elif not unlocked:
-		_map_action_button.text = "Locked"
-		_map_action_button.disabled = true
-	elif not missing.is_empty():
-		_map_action_button.text = "Need resources"
-		_map_action_button.disabled = true
-	elif level <= 0:
-		_map_action_button.text = "Build"
-		_map_action_button.disabled = false
+			title += " · upgrading to Lv %d" % int(
+				construction.get("target_level", level + 1)
+			)
+	elif level > 0:
+		title += " · Lv %d" % level
+	_world_context_title.text = title
+	var parts: Array[String] = []
+	if not construction.is_empty():
+		var remaining := int(ceilf(float(construction.get("remaining", 0.0))))
+		if level <= 0:
+			parts.append("Construction: %ds left." % remaining)
+		else:
+			parts.append("Upgrade: %ds left (current level keeps producing)." % remaining)
 	else:
-		_map_action_button.text = "Upgrade to Lv %d" % (level + 1)
-		_map_action_button.disabled = false
-	_map_collect_button.visible = ready_count > 0 and level > 0
-	_map_collect_button.text = "Collect x%d" % ready_count
-	_map_collect_button.disabled = ready_count <= 0
-	var has_workers := definition.worker_capacity_per_level > 0 and unlocked
-	_map_minus_button.visible = has_workers
-	_map_plus_button.visible = has_workers
+		var status := _session.get_building_status(building_id)
+		var status_state := str(status.get("state", ""))
+		if status_state == "stopped":
+			parts.append("Status: Stopped — %s" % \
+				" ".join(status.get("reasons", [])))
+		elif status_state == "reduced":
+			parts.append("Status: Reduced — %s" % \
+				" ".join(status.get("reasons", [])))
+		elif status_state == "producing":
+			parts.append("Status: Producing.")
+		var effect_text := _describe_effect(definition)
+		if not effect_text.is_empty():
+			parts.append(effect_text + ".")
+		if bool(collection.get("eligible", false)) and level > 0:
+			var ready := int(collection.get("ready", 0))
+			if ready > 0:
+				parts.append("Harvest ready x%d." % ready)
+			elif bool(collection.get("paused", false)):
+				parts.append("Harvest paused: %s." % str(
+					collection.get("paused_reason", "")
+				))
+			else:
+				parts.append("Next harvest in %ds." % int(ceilf(
+					float(collection.get("seconds_remaining", 0.0))
+				)))
+		if capacity > 0 and level > 0:
+			parts.append("Workers: %d / %d." % [assigned, capacity])
+		if level > 0:
+			var upgrade_cost := _session.get_next_cost(building_id)
+			var upgrade_missing := _session.get_missing_for_cost(upgrade_cost)
+			var upgrade_line := "Upgrade to Lv %d: %s." % [
+				level + 1,
+				_format_cost(upgrade_cost),
+			]
+			if not upgrade_missing.is_empty():
+				upgrade_line += " Missing: %s." % _format_missing(upgrade_missing)
+			parts.append(upgrade_line)
+	_world_context_body.text = " ".join(parts)
+	_world_context_panel.visible = true
+	var ready_count := int(collection.get("ready", 0))
+	_world_context_collect_button.visible = level > 0 \
+		and bool(collection.get("eligible", false)) and ready_count > 0
+	_world_context_collect_button.text = "Harvest x%d" % ready_count
+	_world_context_collect_button.disabled = ready_count <= 0
+	var has_workers := capacity > 0 and level > 0
+	_world_context_minus_button.visible = has_workers
+	_world_context_plus_button.visible = has_workers
 	if has_workers:
-		var capacity := _session.get_worker_capacity(_selected_building_id)
-		var assigned := _session.get_assigned(_selected_building_id)
-		_map_minus_button.disabled = assigned <= 0
-		_map_plus_button.disabled = level <= 0 or assigned >= capacity \
+		_world_context_minus_button.disabled = assigned <= 0
+		_world_context_plus_button.disabled = assigned >= capacity \
 			or _session.get_unassigned_workers() <= 0
+	if not construction.is_empty():
+		_world_context_action = "none"
+		_world_context_primary_button.visible = true
+		_world_context_primary_button.text = "Constructing..." if level <= 0 \
+			else "Upgrading..."
+		_world_context_primary_button.disabled = true
+	elif level > 0:
+		var missing := _session.get_missing_for_cost(_session.get_next_cost(building_id))
+		_world_context_action = "upgrade"
+		_world_context_primary_button.visible = true
+		_world_context_primary_button.text = "Upgrade to Lv %d" % (level + 1)
+		_world_context_primary_button.disabled = not missing.is_empty()
+	else:
+		_world_context_action = "none"
+		_world_context_primary_button.visible = false
 
 
-func _on_map_building_clicked(building_id: String) -> void:
-	_selected_building_id = building_id
-	_settlement_map.set_selected_building(building_id)
-	if _session != null and _session.get_collection_ready(building_id) > 0:
-		_on_map_collect_pressed()
+func _on_world_category_pressed(category_id: String) -> void:
+	if category_id == _world_build_category:
+		return
+	_world_build_category = category_id
+	_placement_building_id = ""
+	if _world != null:
+		_world.set_placement_mode("")
+	_populate_world_build_buttons()
+	_refresh_world_ui()
+
+
+func _on_world_build_button_pressed(building_id: String) -> void:
+	if _session == null or _world == null:
+		return
+	if _placement_building_id == building_id:
+		_placement_building_id = ""
+	else:
+		if _session.get_level(building_id) > 0 \
+				or _session.has_construction(building_id):
+			return
+		if not _session.is_building_unlocked(building_id):
+			return
+		if not _session.get_missing_for_cost(
+			_session.get_next_cost(building_id)
+		).is_empty():
+			return
+		_placement_building_id = building_id
+		_world_selected_tile = Vector2i(-1, -1)
+		_world.set_selected_tile(_world_selected_tile)
+	_refresh_world_ui()
+
+
+func _on_world_tile_tapped(tile: Vector2i) -> void:
+	if _session == null or _world == null:
+		return
+	var building_id := _session.get_building_at_tile(tile.x, tile.y)
+	if not _placement_building_id.is_empty():
+		if building_id.is_empty() and _session.is_tile_unlocked(tile.x, tile.y):
+			var placed_id := _placement_building_id
+			var result := _session.start_build_at(placed_id, tile.x, tile.y)
+			if bool(result.get("ok", false)):
+				_placement_building_id = ""
+				_world_selected_tile = tile
+				_world.set_selected_tile(tile)
+				_world.set_placement_mode("")
+				_world.pulse_building(placed_id)
+			_handle_action_result(result)
+			return
+		_placement_building_id = ""
+		_world.set_placement_mode("")
+	if building_id.is_empty():
+		if _session.is_tile_in_bounds(tile.x, tile.y) \
+				and not _session.is_tile_unlocked(tile.x, tile.y):
+			_world_selected_tile = tile
+			_world.set_selected_tile(tile)
+		else:
+			_world_selected_tile = Vector2i(-1, -1)
+			_world.set_selected_tile(Vector2i(-1, -1))
+		_refresh_ui()
+		return
+	_world_selected_tile = tile
+	_world.set_selected_tile(tile)
+	if _session.get_collection_ready(building_id) > 0:
+		_collect_world_building(building_id)
 	else:
 		_refresh_ui()
 
 
-func _on_map_action_pressed() -> void:
+func _collect_world_building(building_id: String) -> void:
 	if _session == null:
 		return
-	if _session.has_construction(_selected_building_id):
-		return
-	var level := _session.get_level(_selected_building_id)
-	if level <= 0:
-		_handle_action_result(_session.start_build(_selected_building_id))
-	else:
-		_handle_action_result(_session.start_upgrade(_selected_building_id))
-
-
-func _on_map_collect_pressed() -> void:
-	if _session == null:
-		return
-	var result := _session.collect_building(_selected_building_id)
-	if bool(result.get("ok", false)) and _settlement_map != null:
+	var result := _session.collect_building(building_id)
+	if bool(result.get("ok", false)) and _world != null:
 		var collected: Dictionary = result.get("collected", {})
 		var parts: Array[String] = []
 		for resource_id in collected:
@@ -1762,25 +2093,72 @@ func _on_map_collect_pressed() -> void:
 				display_name,
 			])
 		if not parts.is_empty():
-			_settlement_map.spawn_floating_text(
-				_selected_building_id,
-				" ".join(parts),
-				COLOR_ACCENT
-			)
-		_settlement_map.pulse_building(_selected_building_id)
+			_world.spawn_floating_text(building_id, " ".join(parts), COLOR_ACCENT)
+		_world.pulse_building(building_id)
 	_handle_action_result(result)
 
 
-func _on_map_assign_pressed() -> void:
+func _on_world_context_primary() -> void:
 	if _session == null:
 		return
-	_handle_action_result(_session.assign_worker(_selected_building_id))
+	var tile_x := _world_selected_tile.x
+	var tile_y := _world_selected_tile.y
+	if _world_context_action == "unlock":
+		var result := _session.unlock_tile(tile_x, tile_y)
+		if bool(result.get("ok", false)) and _world != null:
+			_world.spawn_tile_floating_text(_world_selected_tile, "Unlocked!", COLOR_ACCENT)
+		_handle_action_result(result)
+	elif _world_context_action == "upgrade":
+		var building_id := _session.get_building_at_tile(tile_x, tile_y)
+		if building_id.is_empty():
+			return
+		var result := _session.start_upgrade(building_id)
+		if bool(result.get("ok", false)) and _world != null:
+			_world.pulse_building(building_id)
+		_handle_action_result(result)
 
 
-func _on_map_unassign_pressed() -> void:
+func _on_world_context_collect() -> void:
 	if _session == null:
 		return
-	_handle_action_result(_session.unassign_worker(_selected_building_id))
+	var building_id := _session.get_building_at_tile(
+		_world_selected_tile.x,
+		_world_selected_tile.y
+	)
+	if building_id.is_empty():
+		return
+	_collect_world_building(building_id)
+
+
+func _on_world_worker_minus() -> void:
+	if _session == null:
+		return
+	var building_id := _session.get_building_at_tile(
+		_world_selected_tile.x,
+		_world_selected_tile.y
+	)
+	if building_id.is_empty():
+		return
+	_handle_action_result(_session.unassign_worker(building_id))
+
+
+func _on_world_worker_plus() -> void:
+	if _session == null:
+		return
+	var building_id := _session.get_building_at_tile(
+		_world_selected_tile.x,
+		_world_selected_tile.y
+	)
+	if building_id.is_empty():
+		return
+	_handle_action_result(_session.assign_worker(building_id))
+
+
+func _on_world_context_close() -> void:
+	_world_selected_tile = Vector2i(-1, -1)
+	if _world != null:
+		_world.set_selected_tile(_world_selected_tile)
+	_refresh_ui()
 
 
 func _on_share_meal_pressed() -> void:
@@ -2264,9 +2642,9 @@ func _sync_construction_feedback() -> void:
 			message = "%s upgraded to level %d." % [definition.display_name, level]
 		_show_message(message, COLOR_ACCENT)
 		_play_feedback()
-		if _settlement_map != null:
-			_settlement_map.pulse_building(building_id)
-			_settlement_map.spawn_floating_text(building_id, "Done!", COLOR_ACCENT)
+		if _world != null:
+			_world.pulse_building(building_id)
+			_world.spawn_floating_text(building_id, "Done!", COLOR_ACCENT)
 		_save_game(false)
 	for building_id in _session.state.constructions.keys():
 		_known_constructions[str(building_id)] = true
@@ -2570,8 +2948,9 @@ func _refresh_ui() -> void:
 			plus_button.disabled = level <= 0 or assigned >= capacity or unassigned <= 0
 
 	_refresh_hud_ui()
+	_refresh_quick_actions_ui()
 	_refresh_goal_ui()
-	_refresh_settlement_map_ui()
+	_refresh_world_ui()
 	_refresh_assembly_ui()
 	_refresh_research_ui()
 	_refresh_federation_ui()

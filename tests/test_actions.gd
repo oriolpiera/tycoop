@@ -118,8 +118,8 @@ func test_map_panel_and_action_buttons_ui() -> void:
 	screen.set("save_path", TEST_SAVE_PATH)
 	screen.set("settings_path", settings_path)
 	screen.call("_ready")
-	var map = screen.get("_settlement_map")
-	assert_true(map != null, "settlement map control created")
+	var world = screen.get("_world")
+	assert_true(world != null, "isometric settlement world control created")
 	var buttons: Array[Node] = screen.find_children("*", "Button", true, false)
 	var meal_button: Button = null
 	var auto_button: Button = null
@@ -138,8 +138,14 @@ func test_map_panel_and_action_buttons_ui() -> void:
 	assert_almost_eq(session.state.get_stock("food"), food_before - 5.0, 0.0001)
 	var labels: Array[Node] = screen.find_children("*", "Label", true, false)
 	var joined := "\n".join(labels.map(func(label: Node) -> String: return (label as Label).text))
-	assert_true(joined.contains("Spirit: 30%"), "spirit shown in map action bar")
-	assert_true(joined.contains("Community garden"), "selected building detail shown")
+	assert_true(joined.contains("Spirit: 30%"), "spirit shown in HUD")
+	assert_true(joined.contains("Community garden"), "building detail shown in community tab")
+	session.state.stocks["food"] = 2.0
+	screen.call("_refresh_ui")
+	assert_true(meal_button.disabled, "meal disabled with fewer than 5 food")
+	session.state.set_assigned("garden", 4)
+	screen.call("_refresh_ui")
+	assert_true(auto_button.disabled, "auto-assign disabled when no worker is idle")
 	screen.free()
 	if FileAccess.file_exists(settings_path):
 		DirAccess.remove_absolute(settings_path)

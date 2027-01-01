@@ -18,13 +18,13 @@
 ## Permissions and technical checklist
 - Android package: `com.oriolpiera.lacomuna` (portrait, arm64-v8a).
 - Internet permission: disabled.
-- Local persistence: versioned save schema v12 with validation, `.bak` backup recovery, offline progression cap 8h and safe pause/resume saving.
+- Local persistence: versioned save schema v13 with validation, `.bak` backup recovery, offline progression cap 8h and safe pause/resume saving.
 - Accessibility/options: Settings tab with UI text scale, sound/haptics toggles, getting-started checklist toggle; large touch targets; colour paired with labels.
 - Lifecycle: save on pause/close; resume applies offline progress once; active frame delta clamped.
 - Known limitations to state honestly: placeholder/ComfyUI-generated art unless replaced, no final audio pass beyond feedback chime, simplified partner communities, Android export/device verification pending CI/templates/hardware.
 
 ## Release checklist
-- [x] Automated headless tests pass (125 tests at current main).
+- [x] Automated headless tests pass (131 tests at current main).
 - [x] Save robustness tests (invalid/corrupt/older saves, backup recovery, migration).
 - [x] Privacy/no-network review documented.
 - [x] Art pass via ComfyUI integrated and documented/licenced.
