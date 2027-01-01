@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "offline_progression": {
     "cap_seconds": 28800.0
   },
@@ -179,6 +179,19 @@
         "tools": 50,
         "construction_materials": 50
       }
+    },
+    {
+      "id": "assembly_hall",
+      "display_name": "Assembly hall",
+      "description": "A shared place to deliberate, decide and coordinate community work.",
+      "base_cost": {
+        "wood": 45,
+        "stone": 30,
+        "tools": 3,
+        "construction_materials": 8
+      },
+      "cost_growth": 1.6,
+      "worker_capacity_per_level": 0
     }
   ]
 }

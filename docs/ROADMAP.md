@@ -130,6 +130,8 @@ Acceptance:
 - Consequences are visible and understandable.
 - Policies are not merely cosmetic.
 
+**Implementation note (M6 delivered):** Assembly hall unlocks governance; `data/governance.json` defines 2 policies, 2 proposals and 2 triggered events with costs/choices/modifiers; modifiers change production, food consumption, storage and participation/coordination indicators; Assembly view shows indicators, active effects and decisions with locked/active/need-resources/resolved states; save schema v5 persists governance state. See D-027 to D-030 and `docs/PLAN_M6.md`.
+
 ## M7 — Organizational approaches
 **Goal:** introduce composable institutional principles.
 

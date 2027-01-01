@@ -126,6 +126,43 @@ func test_storehouse_ui_describes_storage_bonuses() -> void:
 	_cleanup()
 
 
+func test_assembly_view_elements_exist() -> void:
+	_cleanup()
+	var data := _make_data()
+	if data == null:
+		return
+	var scene: PackedScene = load("res://scenes/settlement/settlement_screen.tscn")
+	var screen: Control = scene.instantiate()
+	screen.set("save_path", TEST_SAVE_PATH)
+	screen.call("_ready")
+	var labels: Array[Node] = screen.find_children("*", "Label", true, false)
+	var joined := "\n".join(labels.map(func(label: Node) -> String: return (label as Label).text))
+	for needle in [
+		"Governance indicators",
+		"Policy settings",
+		"Proposals",
+		"Events",
+		"Participation: 10%",
+		"Coordination: 10%",
+		"Active effects: none",
+		"Build an Assembly hall",
+	]:
+		assert_true(joined.contains(needle), "assembly UI contains: %s" % needle)
+	var effect := str(screen.call("_describe_effect", data.buildings["assembly_hall"]))
+	assert_true(effect.contains("+30% participation"), "assembly effect participation")
+	assert_true(effect.contains("+35% coordination"), "assembly effect coordination")
+	var contribution := str(screen.call(
+		"_describe_contribution",
+		data.buildings["assembly_hall"],
+		2,
+		{}
+	))
+	assert_true(contribution.contains("+60% participation"), "level 2 participation")
+	assert_true(contribution.contains("+70% coordination"), "level 2 coordination")
+	screen.free()
+	_cleanup()
+
+
 func test_screen_loads_backup_when_main_save_is_missing() -> void:
 	_cleanup()
 	var data := _make_data()

@@ -13,6 +13,21 @@ static func get_storage_capacity(
 	state: GameState,
 	resource_id: String
 ) -> float:
+	var modifiers := GovernanceSimulator.get_active_modifiers(data, state)
+	return _storage_capacity_with_multiplier(
+		data,
+		state,
+		resource_id,
+		float(modifiers.get("storage_multiplier", 1.0))
+	)
+
+
+static func _storage_capacity_with_multiplier(
+	data: GameData,
+	state: GameState,
+	resource_id: String,
+	storage_multiplier: float
+) -> float:
 	var resource: ResourceDefinition = data.resources.get(resource_id)
 	if resource == null:
 		return 0.0
@@ -24,7 +39,7 @@ static func get_storage_capacity(
 		var definition: BuildingDefinition = data.buildings[building_id]
 		if definition.storage_capacity_per_level.has(resource_id):
 			total += float(definition.storage_capacity_per_level[resource_id]) * float(level)
-	return maxf(0.0, total)
+	return maxf(0.0, total * storage_multiplier)
 
 
 static func _staffing_factor(
@@ -51,7 +66,16 @@ static func _compute_plan(
 ) -> Dictionary:
 	var production_rates: Dictionary = {}
 	var input_rates: Dictionary = {}
-	var consumption_rates := compute_consumption_rates(data, state)
+	var modifiers := GovernanceSimulator.get_active_modifiers(data, state)
+	var production_multiplier := float(modifiers.get("production_multiplier", 1.0))
+	var storage_multiplier := float(modifiers.get("storage_multiplier", 1.0))
+	var consumption_rates: Dictionary = {}
+	for resource_id in data.resource_ids:
+		consumption_rates[resource_id] = 0.0
+	if consumption_rates.has("food"):
+		var food_multiplier := float(modifiers.get("food_consumption_multiplier", 1.0))
+		consumption_rates["food"] = float(state.population) \
+			* data.food_consumption_per_person * food_multiplier
 	var net_rates: Dictionary = {}
 	for resource_id in data.resource_ids:
 		production_rates[resource_id] = 0.0
@@ -73,7 +97,8 @@ static func _compute_plan(
 		building_staffing[building_id] = staffing
 		var out_rates: Dictionary = {}
 		for resource_id in definition.outputs:
-			out_rates[resource_id] = float(definition.outputs[resource_id]) * float(level)
+			out_rates[resource_id] = float(definition.outputs[resource_id]) \
+				* float(level) * production_multiplier
 		var in_rates: Dictionary = {}
 		for resource_id in definition.inputs:
 			in_rates[resource_id] = float(definition.inputs[resource_id]) * float(level)
@@ -118,7 +143,12 @@ static func _compute_plan(
 						total_input += float(in_rates[resource_id]) * factor
 				if total_output <= EPSILON:
 					continue
-				var capacity := get_storage_capacity(data, state, resource_id)
+				var capacity := _storage_capacity_with_multiplier(
+					data,
+					state,
+					resource_id,
+					storage_multiplier
+				)
 				var stock := state.get_stock(resource_id)
 				var consumption := float(consumption_rates.get(resource_id, 0.0))
 				var max_output_rate := total_input + consumption \
@@ -156,6 +186,8 @@ static func _compute_plan(
 	return {
 		"building_factors": factors,
 		"building_staffing": building_staffing,
+		"production_multiplier": production_multiplier,
+		"storage_multiplier": storage_multiplier,
 		"production_rates": production_rates,
 		"input_rates": input_rates,
 		"consumption_rates": consumption_rates,
@@ -178,7 +210,10 @@ static func compute_consumption_rates(data: GameData, state: GameState) -> Dicti
 	for resource_id in data.resource_ids:
 		rates[resource_id] = 0.0
 	if rates.has("food"):
-		rates["food"] = float(state.population) * data.food_consumption_per_person
+		var modifiers := GovernanceSimulator.get_active_modifiers(data, state)
+		var food_multiplier := float(modifiers.get("food_consumption_multiplier", 1.0))
+		rates["food"] = float(state.population) \
+			* data.food_consumption_per_person * food_multiplier
 	return rates
 
 
@@ -494,8 +529,10 @@ static func get_building_rates(data: GameData, state: GameState, building_id: St
 		return {"outputs": outputs, "inputs": inputs}
 	var plan := _compute_plan(data, state, FIXED_STEP)
 	var factor := float(plan.get("building_factors", {}).get(building_id, 0.0))
+	var production_multiplier := float(plan.get("production_multiplier", 1.0))
 	for resource_id in definition.outputs:
-		outputs[resource_id] = float(definition.outputs[resource_id]) * float(level) * factor
+		outputs[resource_id] = float(definition.outputs[resource_id]) \
+			* float(level) * factor * production_multiplier
 	for resource_id in definition.inputs:
 		inputs[resource_id] = float(definition.inputs[resource_id]) * float(level) * factor
 	return {"outputs": outputs, "inputs": inputs}
@@ -518,6 +555,7 @@ static func get_building_status(
 	var plan := _compute_plan(data, state, FIXED_STEP)
 	var factor := float(plan.get("building_factors", {}).get(building_id, 0.0))
 	var staffing := float(plan.get("building_staffing", {}).get(building_id, 1.0))
+	var production_multiplier := float(plan.get("production_multiplier", 1.0))
 	var reasons: Array[String] = []
 
 	var capacity := definition.worker_capacity_per_level * level
@@ -539,11 +577,17 @@ static func get_building_status(
 			reasons.append("Low input: %s (production reduced)." % resource_name)
 
 	for resource_id in definition.outputs:
-		var desired_rate := float(definition.outputs[resource_id]) * float(level) * staffing
+		var desired_rate := float(definition.outputs[resource_id]) \
+			* float(level) * staffing * production_multiplier
 		if desired_rate <= EPSILON:
 			continue
 		var resource_name := _resource_name(data, resource_id)
-		var storage := get_storage_capacity(data, state, resource_id)
+		var storage := _storage_capacity_with_multiplier(
+			data,
+			state,
+			resource_id,
+			float(plan.get("storage_multiplier", 1.0))
+		)
 		var headroom := storage - state.get_stock(resource_id)
 		if headroom <= EPSILON:
 			reasons.append("Storage full: %s." % resource_name)
@@ -646,8 +690,14 @@ static func apply_offline_progress(
 static func _step(data: GameData, state: GameState, delta_seconds: float) -> void:
 	var plan := _compute_plan(data, state, delta_seconds)
 	var net_rates: Dictionary = plan.get("net_rates", {})
+	var storage_multiplier := float(plan.get("storage_multiplier", 1.0))
 	for resource_id in data.resource_ids:
-		var capacity := get_storage_capacity(data, state, resource_id)
+		var capacity := _storage_capacity_with_multiplier(
+			data,
+			state,
+			resource_id,
+			storage_multiplier
+		)
 		var amount := state.get_stock(resource_id) \
 			+ float(net_rates.get(resource_id, 0.0)) * delta_seconds
 		state.stocks[resource_id] = clampf(amount, 0.0, capacity)

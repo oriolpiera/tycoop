@@ -8,26 +8,28 @@ The game explores socialist and cooperative ideas through gameplay: collective o
 
 ## Current status
 
-**M5 — Production chains and tools implemented.** The Godot 4.8 project opens and runs on a single settlement screen with resources, buildings, population, workforce assignment, food consumption, growth, derived wellbeing, warnings, bidirectional production chains, storage limits, bottleneck feedback, timestamp-based offline progression and validated local save/load with backup recovery.
+**M6 — Assemblies and first governance policies implemented.** The Godot 4.8 project opens and runs on Settlement and Assembly views with resources, production chains, storage, population, workforce, food consumption, growth, wellbeing, warnings, assembly policies, proposals, events, participation/coordination indicators, offline progression and robust local saves.
 
 Implemented so far:
-- **M1:** food, wood, stone and energy; data-driven buildings; build/upgrade costs and production; local save/load.
-- **M2:** population and housing capacity; workforce pool; worker assignment; production scaled by staffing; food demand; growth every 20s when housing and food allow; fixed 0.1s simulation step.
-- **M3:** derived food security, housing access, 0–100 wellbeing score with levels, transparent factor explanations and actionable warnings; recoverable shortages.
-- **M4:** timestamp-based offline progression with configurable cap (default 8h), return summary, clock-rollback handling, save schema v3/v1-v2 migration, backup/recovery (`.bak`), pause/resume saving and welcome-back UI panel.
-- **M5:** Workshop chain (wood + stone + energy → tools + construction materials), data-driven building inputs/outputs, proportional input-shortage scaling and recovery, per-resource storage capacities, Storehouse building expanding storage, bottleneck status explanations per building, save schema v4 with legacy migration, and storage/bottleneck UI feedback.
+- **M1:** resources, buildings, build/upgrade and production; local save/load.
+- **M2:** population, housing, workforce assignment, staffing-scaled production, food demand and growth; fixed simulation step.
+- **M3:** derived food security, housing access, wellbeing score/levels, explanations, warnings and recoverable shortages.
+- **M4:** timestamp-based offline progression with cap/summary, clock rollback handling, backup/recovery saves and pause/resume safety.
+- **M5:** Workshop production chain (wood + stone + energy → tools + construction materials), data-driven inputs/outputs, storage caps, Storehouse and bottleneck statuses.
+- **M6:** Assembly hall building unlocking governance; Assembly view with participation/coordination indicators; data-driven policy settings, proposals and first triggered events with costs/choices/modifiers affecting production, food use, storage and indicators; save schema v5 with legacy migration.
 
-Not yet implemented: governance and assembly proposals (M6), research, ecology, multiple communities and final art.
+Not yet implemented: multi-approach organizational systems (M7), research (M8), public services (M9), automation/work time (M10), ecology (M11), federation (M12), release polish (M13).
 
 See:
 - `AGENTS.md` — permanent instructions for coding agents.
-- `NEXT_STEPS.md` — current task and immediate next action (M6).
-- `docs/DEVELOPMENT.md` — verified environment, run/test/export commands and simulation notes.
+- `NEXT_STEPS.md` — current task and immediate next action (M7).
+- `docs/DEVELOPMENT.md` — verified environment, run/test/export commands and rules.
 - `docs/PLAN_M0_M1.md` — M0/M1 plan, completion evidence and resolved decisions.
 - `docs/PLAN_M2.md` — M2 implementation rules, verification and limitations.
 - `docs/PLAN_M3.md` — M3 wellbeing model, warnings, verification and limitations.
 - `docs/PLAN_M4.md` — M4 offline progression and persistence details.
 - `docs/PLAN_M5.md` — M5 production chains, storage limits and bottleneck details.
+- `docs/PLAN_M6.md` — M6 governance model, content, verification and limitations.
 - `docs/VISION.md` — product vision and principles.
 - `docs/GAME_DESIGN.md` — gameplay systems.
 - `docs/ECONOMY.md` — resources, production and simulation rules.

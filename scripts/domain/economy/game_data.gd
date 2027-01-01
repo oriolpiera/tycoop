@@ -1,7 +1,7 @@
 class_name GameData
 extends RefCounted
 
-const SUPPORTED_DATA_VERSION := 5
+const SUPPORTED_DATA_VERSION := 6
 
 var data_version: int = 0
 var resource_ids: Array[String] = []
@@ -22,6 +22,7 @@ var thriving_threshold: int = 90
 var stable_threshold: int = 70
 var strained_threshold: int = 45
 var offline_cap_seconds: float = 28800.0
+var governance: GovernanceData = null
 
 
 static func load_from_file(path: String) -> GameData:
@@ -36,7 +37,53 @@ static func load_from_file(path: String) -> GameData:
 	if parser.parse(text) != OK:
 		push_error("Invalid JSON in game data %s: %s" % [path, parser.get_error_message()])
 		return null
-	return from_dict(parser.data)
+	var data := from_dict(parser.data)
+	if data == null:
+		return null
+	var governance_path := path.get_base_dir().path_join("governance.json")
+	if FileAccess.file_exists(governance_path):
+		var governance := GovernanceData.load_from_file(governance_path)
+		if governance == null or not _validate_governance(data, governance):
+			push_error("Invalid governance data in %s" % governance_path)
+			return null
+		data.governance = governance
+	return data
+
+
+static func _validate_governance(data: GameData, governance: GovernanceData) -> bool:
+	if not data.buildings.has(governance.assembly_building_id):
+		return false
+	for policy_id in governance.policy_ids:
+		var policy: Dictionary = governance.policies[policy_id]
+		for option_id in policy.get("option_ids", []):
+			var option: Dictionary = policy.get("options", {}).get(option_id, {})
+			if option.is_empty():
+				return false
+	for proposal_id in governance.proposal_ids:
+		var proposal: Dictionary = governance.proposals[proposal_id]
+		for choice_id in proposal.get("choice_ids", []):
+			var choice: Dictionary = proposal.get("choices", {}).get(choice_id, {})
+			if not _validate_choice_resources(data, choice):
+				return false
+	for event_id in governance.event_ids:
+		var event: Dictionary = governance.events[event_id]
+		for choice_id in event.get("choice_ids", []):
+			var choice: Dictionary = event.get("choices", {}).get(choice_id, {})
+			if not _validate_choice_resources(data, choice):
+				return false
+	return true
+
+
+static func _validate_choice_resources(data: GameData, choice: Dictionary) -> bool:
+	if choice.is_empty():
+		return false
+	for resource_id in choice.get("costs", {}):
+		if not data.resources.has(resource_id):
+			return false
+	for resource_id in choice.get("effects", {}):
+		if not data.resources.has(resource_id):
+			return false
+	return true
 
 
 static func from_dict(raw: Variant) -> GameData:

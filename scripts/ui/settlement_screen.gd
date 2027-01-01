@@ -37,6 +37,19 @@ var _offline_summary_label: Label
 var _offline_summary_button: Button
 var _notification_label: Label
 var _save_button: Button
+var _nav_settlement_button: Button
+var _nav_assembly_button: Button
+var _settlement_view: VBoxContainer
+var _assembly_view: VBoxContainer
+var _active_view := "settlement"
+var _participation_label: Label
+var _coordination_label: Label
+var _modifiers_label: Label
+var _assembly_notice_label: Label
+var _events_empty_label: Label
+var _policy_ui: Dictionary = {}
+var _proposal_ui: Dictionary = {}
+var _event_ui: Dictionary = {}
 var _refresh_elapsed := 0.0
 var _autosave_elapsed := 0.0
 var _message_time := 0.0
@@ -166,16 +179,30 @@ func _build_ui() -> void:
 	_offline_summary_panel = _build_offline_summary_panel()
 	layout.add_child(_offline_summary_panel)
 
-	layout.add_child(_build_people_panel())
-	layout.add_child(_build_wellbeing_panel())
-	layout.add_child(_build_resources_panel())
+	var nav := HBoxContainer.new()
+	nav.add_theme_constant_override("separation", 12)
+	layout.add_child(nav)
+	_nav_settlement_button = _make_nav_button("Settlement")
+	_nav_settlement_button.pressed.connect(_show_view.bind("settlement"))
+	nav.add_child(_nav_settlement_button)
+	_nav_assembly_button = _make_nav_button("Assembly")
+	_nav_assembly_button.pressed.connect(_show_view.bind("assembly"))
+	nav.add_child(_nav_assembly_button)
 
-	layout.add_child(_make_label("Buildings", 30, COLOR_TEXT))
+	_settlement_view = VBoxContainer.new()
+	_settlement_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_settlement_view.add_theme_constant_override("separation", 14)
+	layout.add_child(_settlement_view)
+
+	_settlement_view.add_child(_build_people_panel())
+	_settlement_view.add_child(_build_wellbeing_panel())
+	_settlement_view.add_child(_build_resources_panel())
+	_settlement_view.add_child(_make_label("Buildings", 30, COLOR_TEXT))
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	layout.add_child(scroll)
+	_settlement_view.add_child(scroll)
 
 	var buildings_list := VBoxContainer.new()
 	buildings_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -184,6 +211,33 @@ func _build_ui() -> void:
 
 	for building_id in _session.data.building_ids:
 		buildings_list.add_child(_build_building_card(building_id))
+
+	_assembly_view = VBoxContainer.new()
+	_assembly_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_assembly_view.visible = false
+	layout.add_child(_assembly_view)
+	_build_assembly_view()
+	_show_view("settlement")
+
+
+func _show_view(view_name: String) -> void:
+	_active_view = view_name
+	if _settlement_view != null:
+		_settlement_view.visible = view_name == "settlement"
+	if _assembly_view != null:
+		_assembly_view.visible = view_name == "assembly"
+	if _nav_settlement_button != null:
+		_nav_settlement_button.disabled = view_name == "settlement"
+	if _nav_assembly_button != null:
+		_nav_assembly_button.disabled = view_name == "assembly"
+
+
+func _make_nav_button(text: String) -> Button:
+	var button := _make_button(text)
+	button.custom_minimum_size = Vector2(0, 56)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_font_size_override("font_size", 24)
+	return button
 
 
 func _build_offline_summary_panel() -> PanelContainer:
@@ -290,6 +344,370 @@ func _format_duration(seconds: float) -> String:
 	var days := int(hours / 24)
 	hours = hours % 24
 	return "%dd %dh" % [days, hours] if hours > 0 else "%dd" % days
+
+
+func _build_assembly_view() -> void:
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_assembly_view.add_child(scroll)
+
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 16)
+	scroll.add_child(content)
+
+	content.add_child(_make_label("Assembly", 38, COLOR_TEXT))
+	content.add_child(_make_label("Collective decisions shape the settlement.", 24, COLOR_MUTED))
+	_assembly_notice_label = _make_label("", 22, COLOR_WARNING)
+	_assembly_notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(_assembly_notice_label)
+
+	var governance := _session.data.governance
+	if governance == null:
+		content.add_child(_make_label("Governance data could not be loaded.", 24, COLOR_WARNING))
+		return
+
+	var indicators_panel := PanelContainer.new()
+	indicators_panel.add_theme_stylebox_override(
+		"panel",
+		_make_style(COLOR_PANEL, 20, 18, COLOR_BORDER, 1)
+	)
+	content.add_child(indicators_panel)
+	var indicators_box := VBoxContainer.new()
+	indicators_box.add_theme_constant_override("separation", 6)
+	indicators_panel.add_child(indicators_box)
+	indicators_box.add_child(_make_label("Governance indicators", 28, COLOR_TEXT))
+	_participation_label = _make_label("", 24, COLOR_TEXT)
+	indicators_box.add_child(_participation_label)
+	_coordination_label = _make_label("", 24, COLOR_TEXT)
+	indicators_box.add_child(_coordination_label)
+	_modifiers_label = _make_label("", 22, COLOR_MUTED)
+	_modifiers_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	indicators_box.add_child(_modifiers_label)
+	var explanation := _make_label(
+		"Indicators rise with Assembly hall levels and active decisions; coordination falls beyond %d residents." \
+			% int(round(governance.coordination_population_free)),
+		20,
+		COLOR_MUTED
+	)
+	explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	indicators_box.add_child(explanation)
+
+	content.add_child(_make_label("Policy settings", 30, COLOR_TEXT))
+	for policy_id in governance.policy_ids:
+		var policy: Dictionary = governance.policies.get(policy_id, {})
+		if not policy.is_empty():
+			content.add_child(_build_policy_card(policy))
+
+	content.add_child(_make_label("Proposals", 30, COLOR_TEXT))
+	for proposal_id in governance.proposal_ids:
+		var proposal: Dictionary = governance.proposals.get(proposal_id, {})
+		if not proposal.is_empty():
+			content.add_child(_build_proposal_card(proposal))
+
+	content.add_child(_make_label("Events", 30, COLOR_TEXT))
+	_events_empty_label = _make_label("No events right now.", 22, COLOR_MUTED)
+	content.add_child(_events_empty_label)
+	for event_id in governance.event_ids:
+		var event: Dictionary = governance.events.get(event_id, {})
+		if not event.is_empty():
+			content.add_child(_build_event_card(event))
+
+
+func _build_policy_card(policy: Dictionary) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override(
+		"panel",
+		_make_style(COLOR_PANEL, 20, 18, COLOR_BORDER, 1)
+	)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 8)
+	card.add_child(content)
+	content.add_child(_make_label(str(policy.get("display_name", "")), 28, COLOR_TEXT))
+	var description := _make_label(str(policy.get("description", "")), 22, COLOR_MUTED)
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(description)
+
+	var policy_id := str(policy.get("id", ""))
+	var option_buttons: Dictionary = {}
+	var options: Dictionary = policy.get("options", {})
+	for option_id in policy.get("option_ids", []):
+		var option: Dictionary = options.get(option_id, {})
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		content.add_child(row)
+		var text_box := VBoxContainer.new()
+		text_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text_box.add_theme_constant_override("separation", 2)
+		row.add_child(text_box)
+		text_box.add_child(_make_label(str(option.get("display_name", option_id)), 24, COLOR_TEXT))
+		var details := _make_label(
+			"%s — %s" % [
+				str(option.get("description", "")),
+				str(option.get("effects_summary", "")),
+			],
+			20,
+			COLOR_MUTED
+		)
+		details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text_box.add_child(details)
+		var button := _make_choice_button("Choose")
+		button.pressed.connect(
+			_on_policy_option_pressed.bind(policy_id, str(option_id))
+		)
+		row.add_child(button)
+		option_buttons[str(option_id)] = button
+	_policy_ui[policy_id] = {"card": card, "buttons": option_buttons}
+	return card
+
+
+func _build_proposal_card(proposal: Dictionary) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override(
+		"panel",
+		_make_style(COLOR_PANEL, 20, 18, COLOR_BORDER, 1)
+	)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 8)
+	card.add_child(content)
+	content.add_child(_make_label(str(proposal.get("title", "")), 28, COLOR_TEXT))
+	var description := _make_label(str(proposal.get("description", "")), 22, COLOR_MUTED)
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(description)
+	var status_label := _make_label("", 22, COLOR_ACCENT_DARK)
+	content.add_child(status_label)
+
+	var proposal_id := str(proposal.get("id", ""))
+	var choice_buttons: Dictionary = {}
+	var choices: Dictionary = proposal.get("choices", {})
+	for choice_id in proposal.get("choice_ids", []):
+		var choice: Dictionary = choices.get(choice_id, {})
+		var row_data := _build_choice_row(
+			choice,
+			_on_proposal_choice_pressed.bind(proposal_id, str(choice_id))
+		)
+		content.add_child(row_data["row"])
+		choice_buttons[str(choice_id)] = row_data["button"]
+	_proposal_ui[proposal_id] = {
+		"card": card,
+		"status_label": status_label,
+		"buttons": choice_buttons,
+	}
+	return card
+
+
+func _build_event_card(event: Dictionary) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override(
+		"panel",
+		_make_style(COLOR_CARD, 20, 18, COLOR_WARNING, 1)
+	)
+	card.visible = false
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 8)
+	card.add_child(content)
+	content.add_child(_make_label(str(event.get("title", "")), 28, COLOR_TEXT))
+	var description := _make_label(str(event.get("description", "")), 22, COLOR_MUTED)
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(description)
+
+	var event_id := str(event.get("id", ""))
+	var choice_buttons: Dictionary = {}
+	var choices: Dictionary = event.get("choices", {})
+	for choice_id in event.get("choice_ids", []):
+		var choice: Dictionary = choices.get(choice_id, {})
+		var row_data := _build_choice_row(
+			choice,
+			_on_event_choice_pressed.bind(event_id, str(choice_id))
+		)
+		content.add_child(row_data["row"])
+		choice_buttons[str(choice_id)] = row_data["button"]
+	_event_ui[event_id] = {"card": card, "buttons": choice_buttons}
+	return card
+
+
+func _build_choice_row(choice: Dictionary, callback: Callable) -> Dictionary:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	var text_box := VBoxContainer.new()
+	text_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_box.add_theme_constant_override("separation", 2)
+	row.add_child(text_box)
+	text_box.add_child(_make_label(str(choice.get("label", "")), 24, COLOR_TEXT))
+	var details_text := str(choice.get("description", ""))
+	var effects_summary := str(choice.get("effects_summary", ""))
+	if not effects_summary.is_empty():
+		details_text += " — " + effects_summary
+	var costs: Dictionary = choice.get("costs", {})
+	if not costs.is_empty():
+		details_text += " · Costs: " + _format_cost(costs)
+	var details := _make_label(details_text, 20, COLOR_MUTED)
+	details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text_box.add_child(details)
+	var button := _make_choice_button("Choose")
+	button.pressed.connect(callback)
+	row.add_child(button)
+	return {"row": row, "button": button}
+
+
+func _make_choice_button(text: String) -> Button:
+	var button := _make_button(text)
+	button.custom_minimum_size = Vector2(170, 56)
+	button.add_theme_font_size_override("font_size", 22)
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return button
+
+
+func _refresh_assembly_ui() -> void:
+	if _session == null or _assembly_view == null or _assembly_notice_label == null:
+		return
+	var governance := _session.data.governance
+	if governance == null:
+		return
+	var report := _session.get_governance_report()
+	var hall_level := int(report.get("hall_level", 0))
+	_participation_label.text = "Participation: %d%%" % int(
+		report.get("participation_percent", 0)
+	)
+	_coordination_label.text = "Coordination: %d%%" % int(
+		report.get("coordination_percent", 0)
+	)
+
+	var modifiers: Dictionary = report.get("modifiers", {})
+	var modifier_parts: Array[String] = []
+	var production_mult := float(modifiers.get("production_multiplier", 1.0))
+	if absf(production_mult - 1.0) > 0.0001:
+		modifier_parts.append("Production %s" % _format_signed_percent(
+			(production_mult - 1.0) * 100.0
+		))
+	var food_mult := float(modifiers.get("food_consumption_multiplier", 1.0))
+	if absf(food_mult - 1.0) > 0.0001:
+		modifier_parts.append("Food use %s" % _format_signed_percent(
+			(food_mult - 1.0) * 100.0
+		))
+	var storage_mult := float(modifiers.get("storage_multiplier", 1.0))
+	if absf(storage_mult - 1.0) > 0.0001:
+		modifier_parts.append("Storage %s" % _format_signed_percent(
+			(storage_mult - 1.0) * 100.0
+		))
+	var participation_bonus := float(modifiers.get("participation_bonus", 0.0))
+	if absf(participation_bonus) > 0.0001:
+		modifier_parts.append("Participation %s" % _format_signed_percent(
+			participation_bonus * 100.0
+		))
+	var coordination_bonus := float(modifiers.get("coordination_bonus", 0.0))
+	if absf(coordination_bonus) > 0.0001:
+		modifier_parts.append("Coordination %s" % _format_signed_percent(
+			coordination_bonus * 100.0
+		))
+	if modifier_parts.is_empty():
+		_modifiers_label.text = "Active effects: none"
+	else:
+		_modifiers_label.text = "Active effects: %s" % ", ".join(modifier_parts)
+
+	if hall_level <= 0:
+		_assembly_notice_label.text = \
+			"Build an Assembly hall in the Settlement to unlock policies, proposals and events."
+		_assembly_notice_label.visible = true
+	else:
+		_assembly_notice_label.text = ""
+		_assembly_notice_label.visible = false
+
+	for policy_id in governance.policy_ids:
+		var policy: Dictionary = governance.policies.get(policy_id, {})
+		var active_option := _session.get_policy_option(policy_id)
+		var required_level := int(policy.get("required_hall_level", 0))
+		var ui: Dictionary = _policy_ui.get(policy_id, {})
+		var buttons: Dictionary = ui.get("buttons", {})
+		for option_id in buttons:
+			var button: Button = buttons[option_id]
+			if str(option_id) == active_option:
+				button.text = "Active"
+				button.disabled = true
+			elif hall_level < required_level:
+				button.text = "Locked"
+				button.disabled = true
+			else:
+				button.text = "Choose"
+				button.disabled = false
+
+	for proposal_id in governance.proposal_ids:
+		var proposal: Dictionary = governance.proposals.get(proposal_id, {})
+		var ui: Dictionary = _proposal_ui.get(proposal_id, {})
+		var status_label: Label = ui.get("status_label")
+		var buttons: Dictionary = ui.get("buttons", {})
+		var resolved := _session.state.proposals.has(proposal_id)
+		var required_level := int(proposal.get("required_hall_level", 0))
+		var chosen_id := str(_session.state.proposals.get(proposal_id, ""))
+		var choices: Dictionary = proposal.get("choices", {})
+		if resolved:
+			var chosen: Dictionary = choices.get(chosen_id, {})
+			status_label.text = "Resolved: %s" % str(chosen.get("label", chosen_id))
+			status_label.add_theme_color_override("font_color", COLOR_ACCENT)
+		elif hall_level < required_level:
+			status_label.text = "Locked: needs Assembly hall level %d." % required_level
+			status_label.add_theme_color_override("font_color", COLOR_MUTED)
+		else:
+			status_label.text = "Open proposal"
+			status_label.add_theme_color_override("font_color", COLOR_ACCENT_DARK)
+		for choice_id in buttons:
+			var choice: Dictionary = choices.get(str(choice_id), {})
+			var button: Button = buttons[choice_id]
+			if resolved:
+				button.text = "Chosen" if str(choice_id) == chosen_id else "Closed"
+				button.disabled = true
+			elif hall_level < required_level:
+				button.text = "Locked"
+				button.disabled = true
+			else:
+				var missing := _session.get_missing_for_cost(choice.get("costs", {}))
+				if missing.is_empty():
+					button.text = "Choose"
+					button.disabled = false
+				else:
+					button.text = "Need resources"
+					button.disabled = true
+
+	var pending_ids: Array[String] = _session.get_pending_event_ids()
+	var any_event_visible := false
+	for event_id in governance.event_ids:
+		var event: Dictionary = governance.events.get(event_id, {})
+		var ui: Dictionary = _event_ui.get(event_id, {})
+		var card: Control = ui.get("card")
+		var buttons: Dictionary = ui.get("buttons", {})
+		if _session.state.events.has(event_id):
+			if card != null:
+				card.visible = false
+			continue
+		var triggered := pending_ids.has(event_id)
+		if card != null:
+			card.visible = triggered
+		if not triggered:
+			continue
+		any_event_visible = true
+		var choices: Dictionary = event.get("choices", {})
+		for choice_id in buttons:
+			var choice: Dictionary = choices.get(str(choice_id), {})
+			var button: Button = buttons[choice_id]
+			var missing := _session.get_missing_for_cost(choice.get("costs", {}))
+			if missing.is_empty():
+				button.text = "Choose"
+				button.disabled = false
+			else:
+				button.text = "Need resources"
+				button.disabled = true
+
+	if _events_empty_label != null:
+		_events_empty_label.visible = not any_event_visible
+
+
+func _format_signed_percent(value: float) -> String:
+	var rounded := int(round(value))
+	if rounded > 0:
+		return "+%d%%" % rounded
+	return "%d%%" % rounded
 
 
 func _build_people_panel() -> PanelContainer:
@@ -679,6 +1097,8 @@ func _refresh_ui() -> void:
 			minus_button.disabled = assigned <= 0
 			plus_button.disabled = level <= 0 or assigned >= capacity or unassigned <= 0
 
+	_refresh_assembly_ui()
+
 
 func _describe_effect(definition: BuildingDefinition) -> String:
 	var output_parts: Array[String] = []
@@ -717,6 +1137,25 @@ func _describe_effect(definition: BuildingDefinition) -> String:
 	if not storage_parts.is_empty():
 		var storage_text := "Storage per level: %s" % ", ".join(storage_parts)
 		result = storage_text if result.is_empty() else "%s · %s" % [result, storage_text]
+	var governance := _session.data.governance
+	if governance != null and definition.id == governance.assembly_building_id:
+		var governance_parts: Array[String] = []
+		var participation_gain := int(round(
+			governance.participation_per_hall_level * 100.0
+		))
+		var coordination_gain := int(round(
+			governance.coordination_per_hall_level * 100.0
+		))
+		if participation_gain != 0:
+			governance_parts.append("+%d%% participation" % participation_gain)
+		if coordination_gain != 0:
+			governance_parts.append("+%d%% coordination" % coordination_gain)
+		if not governance_parts.is_empty():
+			var governance_text := "Each level: %s" % ", ".join(governance_parts)
+			result = governance_text if result.is_empty() else "%s · %s" % [
+				result,
+				governance_text,
+			]
 	if result.is_empty():
 		return "No effect yet."
 	if definition.worker_capacity_per_level > 0:
@@ -758,6 +1197,18 @@ func _describe_contribution(
 				])
 		if not storage_parts.is_empty():
 			parts.append("storage: %s" % ", ".join(storage_parts))
+	var governance := _session.data.governance
+	if governance != null and definition.id == governance.assembly_building_id:
+		var participation_gain := int(round(
+			governance.participation_per_hall_level * float(_level) * 100.0
+		))
+		var coordination_gain := int(round(
+			governance.coordination_per_hall_level * float(_level) * 100.0
+		))
+		if participation_gain != 0:
+			parts.append("+%d%% participation" % participation_gain)
+		if coordination_gain != 0:
+			parts.append("+%d%% coordination" % coordination_gain)
 	if parts.is_empty():
 		if not definition.outputs.is_empty():
 			return "no output"
@@ -808,6 +1259,24 @@ func _format_rate(rate_per_minute: float) -> String:
 		return "0/min"
 	var sign := "+" if rate_per_minute > 0.0 else ""
 	return "%s%s/min" % [sign, _format_number(rate_per_minute)]
+
+
+func _on_policy_option_pressed(policy_id: String, option_id: String) -> void:
+	if _session == null:
+		return
+	_handle_action_result(_session.set_policy_option(policy_id, option_id))
+
+
+func _on_proposal_choice_pressed(proposal_id: String, choice_id: String) -> void:
+	if _session == null:
+		return
+	_handle_action_result(_session.resolve_proposal(proposal_id, choice_id))
+
+
+func _on_event_choice_pressed(event_id: String, choice_id: String) -> void:
+	if _session == null:
+		return
+	_handle_action_result(_session.resolve_event(event_id, choice_id))
 
 
 func _on_building_action(building_id: String) -> void:
