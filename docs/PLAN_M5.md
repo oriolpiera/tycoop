@@ -16,10 +16,10 @@
 - Docs updated: README, NEXT_STEPS, DECISIONS D-023–D-026, DEVELOPMENT, ROADMAP, GAME_DESIGN, ECONOMY.
 
 ## Verification
-- `godot --headless --path . -s res://tests/run_tests.gd` → 53 tests, 0 failures (including 7 M5 production-chain/bottleneck/storage tests and v4 migration/validation test).
+- `godot --headless --path . -s res://tests/run_tests.gd` → 57 tests, 0 failures (including production-chain/bottleneck/storage tests, tightest-limit/full-stock flow tests, Storehouse UI storage-bonus test and v4 migration/validation test).
 - `godot --headless --path . --quit-after 2` → exits 0.
-- Headless UI check verified Tools/Construction materials cards, Workshop/Storehouse cards, stock/capacity labels (`40 / 300`, `0 / 100`), `Producing` status and recipe `Uses` text.
-- 8h offline benchmark: ~750ms headless with chain planning/storage.
+- Headless UI check verified Tools/Construction materials cards, Workshop/Storehouse cards, stock/capacity labels (`40 / 300`, `0 / 100`), `Producing` status and recipe `Uses` text; Storehouse effect and per-level contribution show storage bonuses.
+- 8h offline benchmark: ~900ms headless with iterative chain planning/storage.
 
 ## Known limitations
 - Only one recipe chain and one storage building; tools/construction materials are consumed by Storehouse construction/upgrades.
