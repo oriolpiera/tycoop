@@ -1,0 +1,66 @@
+name: Tests
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.8-stable"
+
+jobs:
+  headless-tests:
+    name: Headless tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache Godot binary
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/bin/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
+
+      - name: Install Godot
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin"
+          curl -sSL -o /tmp/godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          rm -rf /tmp/godot_dl && mkdir -p /tmp/godot_dl
+          unzip -q /tmp/godot.zip -d /tmp/godot_dl
+          install -m 755 "/tmp/godot_dl/Godot_v${GODOT_VERSION}_linux.x86_64" "$HOME/.local/bin/godot"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Expose Godot on PATH (cache hit)
+        if: steps.godot-cache.outputs.cache-hit == 'true'
+        run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Import project
+        run: |
+          set -euo pipefail
+          godot --version
+          godot --headless --path . --import
+
+      - name: Run headless test suite
+        run: |
+          set -euo pipefail
+          godot --headless --path . -s res://tests/run_tests.gd
+
+      - name: Run main scene smoke test
+        run: |
+          set -euo pipefail
+          godot --headless --path . --quit-after 2
