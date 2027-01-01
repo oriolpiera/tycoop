@@ -2,6 +2,12 @@
 
 Record consequential decisions here. Newest entries go first.
 
+## D-058 — Confirmed in-app new settlement reset
+**Status:** Accepted  
+**Decision:** Add Settings → New settlement with an explicit two-step confirmation (`Start a new settlement` then `Erase and restart` / `Cancel`). Confirming deletes `savegame.json`, `.bak` and `.tmp` via `SaveManager.delete_save_files`, replaces the session with a fresh `GameSession`, resets world/camera/UI state, saves the fresh initial settlement immediately and reports success or removal failure. Player settings are preserved.  
+**Context:** Android users clearing device cache still saw the old settlement because saves live in app-private storage (`user://`), not cache. Reinstalling or manually clearing app storage was the only workaround.  
+**Consequences:** Players can restart from inside the game on Android and desktop; the confirmation prevents accidental loss; tests cover deletion, confirmation/cancel and fresh-save persistence.
+
 ## D-057 — Isometric settlement world as the default gameplay view
 **Status:** Accepted  
 **Decision:** Replace the dashboard-first Settlement view with an isometric 7×7 tile world (`SettlementWorld`) covering most of the screen: pan (drag/mouse), zoom (wheel/pinch), direct placement of buildings from a 5-category bottom build bar, contextual tile/building panel (build/upgrade, harvest, workers, unlock land), compact top HUD (people, wellbeing, spirit, stocks/rates), compact guided goal card, and animated residents/decorations. Buildings live on persistent grid placements; outer locked plots can be unlocked with wood/stone (data-driven cost/growth). Selection, placement and camera are presentation; simulation rules stay in `GameSession`/`GameState`. Construction timing, harvest baskets, production, goals and all existing systems are reused. Save schema v13 persists `placements` + `unlocked_plots` with validation; v1–v12 migrate empty (UI auto-places legacy buildings deterministically). Economy data v12 adds world config. Detailed management cards and quick actions move to the Community tab; Assembly/Research/Federation/Settings remain. Art direction: 2D isometric illustrated, first ComfyUI sprites for housing/garden/forestry/quarry with consistent procedural fallbacks for the rest.  
