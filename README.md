@@ -141,7 +141,7 @@ Manage stocks and rates for **food, wood, stone, energy, tools, construction mat
 ### Tests
 
 ```bash
-# full headless suite (134 tests at current main)
+# full headless suite (135 tests at current main)
 godot --headless --path . -s res://tests/run_tests.gd
 
 # main scene smoke test

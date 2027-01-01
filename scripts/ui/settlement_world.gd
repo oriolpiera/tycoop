@@ -9,6 +9,9 @@ const MIN_ZOOM := 0.65
 const MAX_ZOOM := 2.2
 const TAP_SLOP := 16.0
 const DEFAULT_ZOOM := 1.12
+const SPRITE_WIDTH_FACTOR := 1.22
+const SPRITE_ANCHOR_Y := 0.68
+const SPRITE_LEVEL_GROWTH := 0.05
 const SPRITE_DIR := "res://assets/world/buildings"
 
 const COLOR_BG := Color(0.88, 0.92, 0.80, 1.0)
@@ -35,7 +38,6 @@ const COLOR_SHADOW := Color(0.05, 0.07, 0.04, 0.28)
 const PATH_TILES := [
 	Vector2i(3, 2), Vector2i(3, 3), Vector2i(3, 4),
 	Vector2i(2, 3), Vector2i(4, 3),
-	Vector2i(2, 2), Vector2i(4, 4),
 ]
 const WALKER_COLORS := [
 	Color(0.80, 0.36, 0.26),
@@ -363,15 +365,23 @@ func _two_touch_center() -> Vector2:
 func _emit_tap(screen_pos: Vector2) -> void:
 	if _session == null:
 		return
+	var ground_tile := screen_to_tile(screen_pos)
+	if not _placement_building_id.is_empty() \
+			and _session.is_tile_in_bounds(ground_tile.x, ground_tile.y) \
+			and _session.is_tile_unlocked(ground_tile.x, ground_tile.y) \
+			and _session.get_building_at_tile(ground_tile.x, ground_tile.y).is_empty():
+		# In placement mode let players build on an empty tile even if a tall
+		# sprite in front partially covers it.
+		tile_tapped.emit(ground_tile)
+		return
 	var building_id := building_at_screen(screen_pos)
 	if not building_id.is_empty():
 		var building_tile := _session.get_building_tile(building_id)
 		if building_tile.x >= 0:
 			tile_tapped.emit(building_tile)
 			return
-	var tile := screen_to_tile(screen_pos)
-	if _session.is_tile_in_bounds(tile.x, tile.y):
-		tile_tapped.emit(tile)
+	if _session.is_tile_in_bounds(ground_tile.x, ground_tile.y):
+		tile_tapped.emit(ground_tile)
 
 
 func building_at_screen(screen_pos: Vector2) -> String:
@@ -418,15 +428,15 @@ func _building_hit_rect(building_id: String, center: Vector2, level: int) -> Rec
 			Vector2(half_w * 1.5, 142.0 * z + half_h * 0.85)
 		)
 	if texture != null:
-		var level_scale := 1.0 + 0.06 * float(maxi(0, level - 1))
-		var sprite_w := TILE_W * 1.55 * level_scale * z
+		var level_scale := 1.0 + SPRITE_LEVEL_GROWTH * float(maxi(0, level - 1))
+		var sprite_w := TILE_W * SPRITE_WIDTH_FACTOR * level_scale * z
 		var sprite_h := sprite_w * float(texture.get_height()) / float(texture.get_width())
-		var top_left := center - Vector2(sprite_w * 0.5, sprite_h * 0.82)
+		var top_left := center - Vector2(sprite_w * 0.5, sprite_h * SPRITE_ANCHOR_Y)
 		return Rect2(
 			top_left - Vector2(2.0, 26.0 * z),
 			Vector2(sprite_w + 4.0, sprite_h + 26.0 * z + half_h * 0.35)
 		)
-	var wall_h := (46.0 + 5.0 * float(maxi(0, level - 1))) * z
+	var wall_h := (58.0 + 6.0 * float(maxi(0, level - 1))) * z
 	return Rect2(
 		center - Vector2(half_w * 0.72, wall_h * 1.85 + 18.0 * z),
 		Vector2(half_w * 1.44, wall_h * 1.85 + 18.0 * z + half_h * 0.85)
@@ -753,10 +763,10 @@ func _draw_building(item: Dictionary, font: Font) -> void:
 	var texture: Texture2D = _textures.get(building_id)
 	var anchor := Vector2(pos.x, pos.y - 96.0 * z)
 	if texture != null:
-		var level_scale := 1.0 + 0.06 * float(maxi(0, level - 1))
-		var sprite_w := TILE_W * 1.55 * level_scale * z
+		var level_scale := 1.0 + SPRITE_LEVEL_GROWTH * float(maxi(0, level - 1))
+		var sprite_w := TILE_W * SPRITE_WIDTH_FACTOR * level_scale * z
 		var sprite_h := sprite_w * float(texture.get_height()) / float(texture.get_width())
-		var top_left := pos - Vector2(sprite_w * 0.5, sprite_h * 0.82)
+		var top_left := pos - Vector2(sprite_w * 0.5, sprite_h * SPRITE_ANCHOR_Y)
 		anchor = Vector2(pos.x, top_left.y - 14.0 * z)
 		var modulate := Color(1, 1, 1, 1)
 		if not construction.is_empty():
@@ -764,7 +774,8 @@ func _draw_building(item: Dictionary, font: Font) -> void:
 		draw_texture_rect(texture, Rect2(top_left, Vector2(sprite_w, sprite_h)), false, modulate)
 	else:
 		_draw_fallback_building(building_id, pos, half_w, half_h, level)
-		anchor = Vector2(pos.x, pos.y - 96.0 * z)
+		var fallback_wall_h := (58.0 + 6.0 * float(maxi(0, level - 1))) * z
+		anchor = Vector2(pos.x, pos.y - fallback_wall_h * 1.8 - 12.0 * z)
 	_draw_building_effects(building_id, tile, pos, anchor, construction, font)
 
 
@@ -780,7 +791,7 @@ func _draw_fallback_building(
 		color_index = -color_index
 	var wall_color: Color = BUILDING_COLORS[color_index]
 	var z := _zoom
-	var wall_h := (46.0 + 5.0 * float(maxi(0, _level - 1))) * z
+	var wall_h := (58.0 + 6.0 * float(maxi(0, _level - 1))) * z
 	var top_y := pos.y - wall_h
 	_draw_ellipse(pos + Vector2(3.0 * z, 6.0 * z), Vector2(half_w * 0.62, half_h * 0.42), COLOR_SHADOW)
 	var left_wall := PackedVector2Array([

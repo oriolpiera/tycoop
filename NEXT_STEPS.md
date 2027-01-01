@@ -1,12 +1,18 @@
 # NEXT_STEPS — LA COMUNA
 
 ## Project status
-- Overall status: Milestones M0–M13 delivered plus playability iterations; releases `v0.1.0`–`v0.3.0` published; GitHub Actions tests and signed Android release green; 134 tests passing.
+- Overall status: Milestones M0–M13 delivered plus playability iterations; releases `v0.1.0`–`v0.3.0` published; GitHub Actions tests and signed Android release green; 135 tests passing.
 - Last completed delivery: isometric settlement world gameplay shift (direct placement, pan/zoom, contextual actions, land unlocking, animated residents); previously timed construction + harvests, goals/HUD and interactive map.
 - Current implementation status: Runnable Godot 4.8 with an isometric Settlement world (7x7 plots, pan/zoom, build bar, contextual building/tile actions, land unlock, residents, construction/harvest feedback), Community (quick actions, onboarding, people, wellbeing, services, ecology, resources, detailed building cards), Assembly, Research, Federation and Settings; 8 guided goals; save schema v13; ComfyUI UI art + first 4 world building sprites with procedural fallbacks.
 - Remaining: real-device Android testing/store review (see `docs/RELEASE.md`), and player feedback on whether the guided loop feels more Township-like.
 
-## Latest delivery — in-app new settlement reset for Android
+## Latest delivery — world layout/sprite footprint fix
+- Calibrated building sprite footprint to ~1.22 tiles wide anchored at ground-diamond centre (68% height, +5% scale per level), removing floating/overlapping look from tall sprites.
+- New-game default layout keeps center plaza open: housing (2,2), garden (4,3); all default preferred tiles made unique.
+- Placement mode now prioritizes empty unlocked ground tiles over overlapping foreground sprites.
+- Tests updated/added for spaced layout and placement priority; 135 tests pass.
+
+## Previous delivery — in-app new settlement reset for Android
 - Settings → New settlement removes `savegame.json`, `.bak` and `.tmp` after a two-step confirmation, creates a fresh session, resets world/camera/UI and writes the fresh save immediately; settings are kept.
 - Explains that clearing Android cache does not erase app data; addresses old settlement reappearing on Android after clearing cache.
 - Tests: `tests/test_reset.gd` covers save/backup/temp deletion, confirmation/cancel safety and fresh-save persistence.
@@ -36,7 +42,7 @@
 - Tests: `tests/test_goals.gd` covers data validation, full 8-goal progression, incomplete-condition blocks, reward overflow handling, save roundtrip/v10 migration and goal/HUD UI.
 
 ## Tests performed
-- `godot --headless --path . -s res://tests/run_tests.gd` → 134 tests, 0 failures.
+- `godot --headless --path . -s res://tests/run_tests.gd` → 135 tests, 0 failures.
 - `godot --headless --path . --quit-after 2` → main scene loads and exits 0.
 
 ## Remaining release tasks
