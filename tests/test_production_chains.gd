@@ -127,6 +127,59 @@ func test_missing_input_stops_workshop_and_recovers() -> void:
 	assert_almost_eq(float(session.get_production_rates()["tools"]), 0.04, 0.000001)
 
 
+func test_combined_input_limits_use_tightest_limit() -> void:
+	var session := _make_session()
+	if session == null:
+		return
+	_set_near_cap_stocks(session)
+	assert_true(bool(session.build("workshop").get("ok", false)))
+	assert_true(bool(session.assign_worker("workshop").get("ok", false)))
+	# Over a 0.1s step, full staff needs 0.015 wood, 0.010 stone, 0.005 energy.
+	# 0.0075 wood and 0.005 stone each allow exactly half production.
+	session.state.stocks["wood"] = 0.0075
+	session.state.stocks["stone"] = 0.005
+	session.state.stocks["energy"] = 100.0
+	var rates := session.get_building_rates("workshop")
+	var outputs: Dictionary = rates.get("outputs", {})
+	var inputs: Dictionary = rates.get("inputs", {})
+	assert_almost_eq(float(outputs.get("tools", 0.0)), 0.02, 0.000001,
+		"half production, not quarter")
+	assert_almost_eq(
+		float(outputs.get("construction_materials", 0.0)),
+		0.025,
+		0.000001,
+		"half construction materials"
+	)
+	assert_almost_eq(float(inputs.get("wood", 0.0)), 0.075, 0.000001)
+	assert_almost_eq(float(inputs.get("stone", 0.0)), 0.05, 0.000001)
+	assert_almost_eq(float(inputs.get("energy", 0.0)), 0.025, 0.000001)
+
+
+func test_combined_output_limits_use_tightest_limit() -> void:
+	var session := _make_session()
+	if session == null:
+		return
+	_set_near_cap_stocks(session)
+	assert_true(bool(session.build("workshop").get("ok", false)))
+	assert_true(bool(session.assign_worker("workshop").get("ok", false)))
+	var tools_cap := session.get_storage_capacity("tools")
+	var mats_cap := session.get_storage_capacity("construction_materials")
+	# Full staff outputs 0.004 tools and 0.005 materials over 0.1s.
+	# Leave room for exactly half of each in the next step.
+	session.state.stocks["tools"] = tools_cap - 0.002
+	session.state.stocks["construction_materials"] = mats_cap - 0.0025
+	session.state.stocks["wood"] = 100.0
+	session.state.stocks["stone"] = 100.0
+	session.state.stocks["energy"] = 100.0
+	var rates := session.get_building_rates("workshop")
+	var outputs: Dictionary = rates.get("outputs", {})
+	assert_almost_eq(float(outputs.get("tools", 0.0)), 0.02, 0.000001,
+		"combined storage limits use tightest half limit")
+	assert_almost_eq(float(outputs.get("construction_materials", 0.0)), 0.025, 0.000001)
+	var status := session.get_building_status("workshop")
+	assert_eq(str(status.get("state", "")), "reduced")
+
+
 func test_unstaffed_workshop_status_and_input_bottlenecks() -> void:
 	var session := _make_session()
 	if session == null:

@@ -108,7 +108,7 @@ static func _compute_plan(
 		var factor := float(factors[building_id])
 		var in_rates: Dictionary = desired_inputs.get(building_id, {})
 		for resource_id in in_rates:
-			factor *= float(input_ratios.get(resource_id, 1.0))
+			factor = minf(factor, float(input_ratios.get(resource_id, 1.0)))
 		factors[building_id] = factor
 
 	var actual_output_totals: Dictionary = {}
@@ -129,7 +129,9 @@ static func _compute_plan(
 				float(actual_input_totals.get(resource_id, 0.0)) \
 				+ float(in_rates[resource_id]) * factor
 
+	var output_scales: Dictionary = {}
 	for resource_id in data.resource_ids:
+		output_scales[resource_id] = 1.0
 		var total_output := float(actual_output_totals.get(resource_id, 0.0))
 		if total_output <= EPSILON:
 			continue
@@ -140,13 +142,14 @@ static func _compute_plan(
 		var post_stock := maxf(0.0, stock - consumed)
 		var headroom := maxf(0.0, capacity - post_stock)
 		var allowable := headroom / delta_seconds if delta_seconds > EPSILON else 0.0
-		if allowable + EPSILON >= total_output:
-			continue
-		var scale := clampf(allowable / total_output, 0.0, 1.0)
-		for building_id in desired_outputs:
-			var out_rates: Dictionary = desired_outputs[building_id]
-			if out_rates.has(resource_id):
-				factors[building_id] = float(factors[building_id]) * scale
+		if allowable + EPSILON < total_output:
+			output_scales[resource_id] = clampf(allowable / total_output, 0.0, 1.0)
+	for building_id in factors:
+		var building_scale := 1.0
+		var out_rates: Dictionary = desired_outputs.get(building_id, {})
+		for resource_id in out_rates:
+			building_scale = minf(building_scale, float(output_scales.get(resource_id, 1.0)))
+		factors[building_id] = float(factors[building_id]) * building_scale
 
 	for building_id in factors:
 		var factor := float(factors[building_id])
