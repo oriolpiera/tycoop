@@ -220,6 +220,42 @@ func test_research_tree_has_no_dead_ends_and_valid_references() -> void:
 				"building required technology exists")
 
 
+func test_first_research_reachable_from_initial_economy() -> void:
+	var session := _make_session()
+	if session == null:
+		return
+	# Starting economy only: build a stone source and forestry to afford a
+	# learning centre, staff everything, produce knowledge, then research.
+	assert_true(bool(session.build("quarry").get("ok", false)), "quarry built")
+	assert_true(bool(session.build("forestry").get("ok", false)), "forestry built")
+	assert_true(bool(session.assign_worker("quarry").get("ok", false)))
+	assert_true(bool(session.assign_worker("forestry").get("ok", false)))
+
+	var setup_seconds := 0
+	while (session.state.get_stock("wood") < 30.0 \
+			or session.state.get_stock("stone") < 20.0) \
+			and setup_seconds < 300:
+		session.advance(1.0)
+		setup_seconds += 1
+	assert_true(setup_seconds < 300, "resources gathered in reasonable time")
+	assert_true(bool(session.build("learning_centre").get("ok", false)),
+		"learning centre built from gathered resources")
+	assert_true(bool(session.assign_worker("learning_centre").get("ok", false)),
+		"learning centre staffed")
+	assert_almost_eq(float(session.get_production_rates().get("knowledge", 0.0)),
+		0.06, 0.000001)
+
+	var knowledge_seconds := 0
+	while session.state.get_stock("knowledge") < 25.0 and knowledge_seconds < 1000:
+		session.advance(1.0)
+		knowledge_seconds += 1
+	assert_true(knowledge_seconds < 1000, "first research stock reached in reasonable time")
+	var result := session.research_technology("crop_rotation")
+	assert_true(bool(result.get("ok", false)),
+		"first research reachable from initial economy: %s" % str(result.get("message", "")))
+	assert_true(session.is_technology_researched("crop_rotation"))
+
+
 func test_research_state_save_round_trip_migration_and_validation() -> void:
 	_cleanup()
 	var data := _make_data()
@@ -246,11 +282,28 @@ func test_research_state_save_round_trip_migration_and_validation() -> void:
 	var v6_payload := v7_payload.duplicate(true)
 	v6_payload["schema_version"] = 6
 	v6_payload.erase("researched")
+	v6_payload["stocks"].erase("knowledge")
+	assert_true(not v6_payload["stocks"].has("knowledge"),
+		"v6 fixture has no knowledge stock")
 	var migrated := SaveManager.deserialize(v6_payload, data)
 	assert_true(migrated != null, "v6 save migrates")
 	if migrated != null:
 		assert_true(migrated.researched.is_empty(),
 			"v6 migration starts with no researched techs")
+		assert_almost_eq(migrated.get_stock("knowledge"), 0.0, 0.0001,
+			"missing knowledge stock defaults to zero")
+		assert_almost_eq(
+			migrated.get_stock("wood"),
+			session.state.get_stock("wood"),
+			0.0001,
+			"legacy stocks preserved during migration"
+		)
+		assert_almost_eq(
+			migrated.get_stock("food"),
+			session.state.get_stock("food"),
+			0.0001,
+			"legacy food stock preserved during migration"
+		)
 
 	var bad_value := v7_payload.duplicate(true)
 	bad_value["researched"] = {"crop_rotation": "yes"}
