@@ -230,6 +230,41 @@ func test_research_view_elements_exist() -> void:
 	_cleanup()
 
 
+func test_services_ui_and_effect_text() -> void:
+	_cleanup()
+	var data := _make_data()
+	if data == null:
+		return
+	var scene: PackedScene = load("res://scenes/settlement/settlement_screen.tscn")
+	var screen: Control = scene.instantiate()
+	screen.set("save_path", TEST_SAVE_PATH)
+	screen.call("_ready")
+	var labels: Array[Node] = screen.find_children("*", "Label", true, false)
+	var joined := "\n".join(labels.map(func(label: Node) -> String: return (label as Label).text))
+	for needle in [
+		"Public services",
+		"Covered: 0 / 4",
+		"Healthcare: 0% (Unmet)",
+		"Education: 0% (Unmet)",
+		"Culture: 0% (Unmet)",
+		"Shared mobility: 0% (Unmet)",
+	]:
+		assert_true(joined.contains(needle), "services UI contains: %s" % needle)
+	var effect := str(screen.call("_describe_effect", data.buildings["clinic"]))
+	assert_true(effect.contains("healthcare coverage for 6 people per level"),
+		"clinic effect describes coverage")
+	var contribution := str(screen.call(
+		"_describe_contribution",
+		data.buildings["clinic"],
+		2,
+		{}
+	))
+	assert_true(contribution.contains("healthcare coverage: 12 people"),
+		"clinic contribution scales with level")
+	screen.free()
+	_cleanup()
+
+
 func test_screen_loads_backup_when_main_save_is_missing() -> void:
 	_cleanup()
 	var data := _make_data()

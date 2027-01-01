@@ -19,6 +19,7 @@ res://
     economy.json                      Versioned resources, buildings and starting state
     governance.json                   Policies, approaches, proposals, events and indicators config
     research.json                     Research categories, technologies, costs and unlocks
+    services.json                     Public service definitions (healthcare/education/culture/mobility)
   scenes/settlement/
     settlement_screen.tscn            Single settlement screen (main scene)
   scripts/
@@ -35,6 +36,9 @@ res://
     domain/research/
       research_data.gd                Research tree parser/validator (acyclic)
       research_simulator.gd           Research modifiers and prerequisite checks
+    domain/services/
+      service_data.gd                 Public service definitions parser/validator
+      service_simulator.gd            Service coverage and status report
     infrastructure/persistence/
       save_manager.gd                 Versioned validated local save/load with .bak recovery
     infrastructure/time/
@@ -87,7 +91,15 @@ The test approach is a lightweight project-native GDScript harness stored in `te
 
 ## Economy data
 
-All resource and building definitions, storage capacities, costs, growth factors, inputs, outputs, starting stocks, starting buildings, population rules, wellbeing configuration and offline cap live in `data/economy.json` (`version: 7`). Governance content (indicators config, policies, approaches, proposals, events) lives in `data/governance.json` (`version: 2`). Research content (categories, technologies, costs, prerequisites, modifiers, building unlocks) lives in `data/research.json` (`version: 1`). The loader validates IDs, references and numeric ranges across all files. Do not scatter balance values into UI scripts. The Android export preset includes `data/*.json` explicitly.
+All resource and building definitions, storage capacities, costs, growth factors, inputs, outputs, starting stocks, starting buildings, population rules, wellbeing configuration and offline cap live in `data/economy.json` (`version: 8`). Governance content lives in `data/governance.json` (`version: 2`). Research content lives in `data/research.json` (`version: 1`). Public service definitions live in `data/services.json` (`version: 1`). The loader validates IDs, references and numeric ranges across all files. Do not scatter balance values into UI scripts. The Android export preset includes `data/*.json` explicitly.
+
+## Public services (M9)
+
+- Building definitions may set `service_type` and `service_capacity_per_level`; service definitions live in `data/services.json`.
+- Service capacity = building level × capacity/level × staffing factor (assigned workers / worker slots; unstaffed = 0).
+- Coverage = clamp(capacity / population, 0, 1); status covered (≥99.9%), partial (>0), unmet (0).
+- Quality-of-life report combines wellbeing score/level with six dimensions: food, housing, healthcare, education, culture, mobility; `get_wellbeing_report()` includes `service_needs`.
+- Service coverage derives from saved building levels/assignments/population, so save schema stays v7.
 
 ## Research rules (M8)
 

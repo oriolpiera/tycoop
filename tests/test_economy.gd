@@ -16,7 +16,7 @@ func test_data_definitions_are_valid() -> void:
 	assert_true(data != null, "economy data must load")
 	if data == null:
 		return
-	assert_eq(data.data_version, 7, "data version")
+	assert_eq(data.data_version, 8, "data version")
 	assert_eq(
 		data.resource_ids,
 		[
@@ -44,11 +44,15 @@ func test_data_definitions_are_valid() -> void:
 			"learning_centre",
 			"library",
 			"greenhouse",
+			"clinic",
+			"community_centre",
+			"community_transport",
 		],
 		"building order"
 	)
 	assert_true(data.governance != null, "governance data loaded")
 	assert_true(data.research != null, "research data loaded")
+	assert_true(data.services != null, "service data loaded")
 	for resource_id in data.resource_ids:
 		var resource: ResourceDefinition = data.resources[resource_id]
 		assert_true(resource.storage_capacity > 0.0, "resource storage capacity positive")

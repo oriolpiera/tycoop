@@ -8,6 +8,8 @@ var base_cost: Dictionary = {}
 var cost_growth: float = 1.0
 var worker_capacity_per_level: int = 0
 var required_technology: String = ""
+var service_type: String = ""
+var service_capacity_per_level: float = 0.0
 var inputs: Dictionary = {}
 var outputs: Dictionary = {}
 var housing_capacity_per_level: int = 0
@@ -67,6 +69,21 @@ static func from_dict(raw: Variant) -> BuildingDefinition:
 		definition.required_technology = ""
 	else:
 		return null
+
+	var service_type_value: Variant = data.get("service_type", "")
+	if service_type_value is String:
+		definition.service_type = service_type_value
+	elif service_type_value == null:
+		definition.service_type = ""
+	else:
+		return null
+	var service_capacity_value: Variant = data.get("service_capacity_per_level", 0)
+	if not (service_capacity_value is int or service_capacity_value is float):
+		return null
+	var service_capacity_number := float(service_capacity_value)
+	if service_capacity_number < 0.0 or not is_finite(service_capacity_number):
+		return null
+	definition.service_capacity_per_level = service_capacity_number
 
 	var inputs_value: Variant = data.get("inputs", {})
 	if not inputs_value is Dictionary:

@@ -251,6 +251,40 @@ func get_worker_capacity(building_id: String) -> int:
 	return EconomySimulator.get_worker_capacity(data, state, building_id)
 
 
+func get_service_report() -> Dictionary:
+	return ServiceSimulator.compute_report(data, state)
+
+
+func get_service_coverage(service_id: String) -> float:
+	return ServiceSimulator.get_coverage(data, state, service_id)
+
+
+func get_quality_of_life_report() -> Dictionary:
+	var wellbeing := EconomySimulator.get_wellbeing_report(data, state)
+	var service_report := ServiceSimulator.compute_report(data, state)
+	var dimensions: Array[Dictionary] = []
+	for factor in wellbeing.get("factors", []):
+		dimensions.append({
+			"id": str(factor.get("id", "")),
+			"label": str(factor.get("label", "")),
+			"percent": int(factor.get("percent", 0)),
+			"status": str(factor.get("status", "")),
+		})
+	for service in service_report.get("services", []):
+		dimensions.append({
+			"id": str(service.get("id", "")),
+			"label": str(service.get("display_name", "")),
+			"percent": int(service.get("percent", 0)),
+			"status": str(service.get("status", "")),
+		})
+	return {
+		"wellbeing_score": int(wellbeing.get("score", 0)),
+		"wellbeing_level": str(wellbeing.get("level", "")),
+		"dimensions": dimensions,
+		"services": service_report.get("services", []),
+	}
+
+
 func get_growth_status() -> Dictionary:
 	var reason := EconomySimulator.get_growth_block_reason(data, state)
 	return {
@@ -274,7 +308,10 @@ func get_wellbeing_score() -> int:
 
 
 func get_wellbeing_report() -> Dictionary:
-	return EconomySimulator.get_wellbeing_report(data, state)
+	var report := EconomySimulator.get_wellbeing_report(data, state)
+	var service_report := ServiceSimulator.compute_report(data, state)
+	report["service_needs"] = service_report.get("services", [])
+	return report
 
 
 func get_warnings() -> Array:

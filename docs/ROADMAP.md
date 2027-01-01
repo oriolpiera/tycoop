@@ -180,6 +180,8 @@ Acceptance:
 - Resource and labour costs are clear.
 - Quality of life is more than a single score.
 
+**Implementation note (M9 delivered):** `data/services.json` defines healthcare, education, culture and shared mobility; Community clinic/centre/transport plus education coverage from Learning centre/Library; capacity = level × capacity × staffing, coverage = capacity/population; quality-of-life report has six dimensions; Settlement Public services panel shows coverage/status/cost note. Save schema unchanged (derived state), economy data v8. See D-039 to D-041 and `docs/PLAN_M9.md`.
+
 ## M10 — Automation and working-time choices
 **Goal:** turn productivity into social choices.
 

@@ -2,6 +2,24 @@
 
 Record consequential decisions here. Newest entries go first.
 
+## D-041 — Service coverage report and quality-of-life dimensions
+**Status:** Accepted  
+**Decision:** ServiceSimulator computes coverage per service (capacity × staffing / population, clamped), percent and status; GameSession exposes service report and quality-of-life report with six dimensions (food, housing, healthcare, education, culture, mobility). Wellbeing report gains `service_needs`; existing wellbeing score formula remains compatibility-preserved. UI adds Public services panel and service coverage text on buildings.  
+**Context:** M9 requires services to improve identifiable needs and quality of life to be more than a single score.  
+**Consequences:** Players see separate coverage levels/statuses for each service need and service cards; future milestones can incorporate dimensions into scoring/needs mechanics.
+
+## D-040 — Public service buildings and data-driven service definitions
+**Status:** Accepted  
+**Decision:** `data/services.json` v1 defines healthcare, education, culture and shared mobility with descriptions/hints. BuildingDefinition adds `service_type` and `service_capacity_per_level`; add Community clinic, Community centre, Community transport, and make Learning centre/Library also provide education. Service capacity scales by building level and staffing factor, so build costs and assigned worker time are the explicit resource/labour costs.  
+**Context:** M9 requires healthcare, education, culture, shared infrastructure and clear costs.  
+**Consequences:** Unstaffed services give zero coverage; upgrades increase capacity and required worker slots; coverage falls as population grows unless services expand.
+
+## D-039 — Economy data v8 with derived service state
+**Status:** Accepted  
+**Decision:** Bump economy data to version 8 for new service fields/buildings; keep save schema v7 because service coverage derives entirely from saved building levels/assignments and population. GameData loads/validates services sibling file and service references.  
+**Context:** M9 introduces new service buildings but no new persistent state.  
+**Consequences:** Existing v7 saves remain valid without migration; new buildings default unbuilt; service reports recalculate on load.
+
 ## D-038 — Save schema v7 for researched technologies
 **Status:** Accepted  
 **Decision:** Save schema v7 stores `researched` as an id→bool map validated against research definitions (non-boolean rejected, unknown IDs ignored). v1–v6 saves migrate with empty research; legacy stock parsing allows missing newly introduced `knowledge` resource while keeping prior required resources strict (v1–v3 require the original four, v4–v6 require the six M5 resources, v7 requires all seven).  
