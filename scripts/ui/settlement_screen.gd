@@ -41,15 +41,25 @@ var _offline_summary_button: Button
 var _notification_label: Label
 var _save_button: Button
 var _nav_settlement_button: Button
+var _nav_community_button: Button
 var _nav_assembly_button: Button
 var _nav_research_button: Button
 var _nav_federation_button: Button
 var _nav_settings_button: Button
 var _settlement_view: VBoxContainer
+var _community_view: VBoxContainer
 var _assembly_view: VBoxContainer
 var _research_view: VBoxContainer
 var _federation_view: VBoxContainer
 var _settings_view: VBoxContainer
+var _hud_stock_labels: Dictionary = {}
+var _hud_rate_labels: Dictionary = {}
+var _goal_title_label: Label
+var _goal_description_label: Label
+var _goal_reward_label: Label
+var _goal_progress_label: Label
+var _goal_claim_button: Button
+var _active_goal_id := ""
 var _tutorial_panel: PanelContainer
 var _tutorial_title_label: Label
 var _tutorial_step_labels: Array[Label] = []
@@ -234,6 +244,9 @@ func _build_ui() -> void:
 	_nav_settlement_button = _make_nav_button("Settlement")
 	_nav_settlement_button.pressed.connect(_show_view.bind("settlement"))
 	nav.add_child(_nav_settlement_button)
+	_nav_community_button = _make_nav_button("Community")
+	_nav_community_button.pressed.connect(_show_view.bind("community"))
+	nav.add_child(_nav_community_button)
 	_nav_assembly_button = _make_nav_button("Assembly")
 	_nav_assembly_button.pressed.connect(_show_view.bind("assembly"))
 	nav.add_child(_nav_assembly_button)
@@ -252,6 +265,12 @@ func _build_ui() -> void:
 	_settlement_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_settlement_view.add_child(_build_scrollable_settlement_content())
 	layout.add_child(_settlement_view)
+
+	_community_view = VBoxContainer.new()
+	_community_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_community_view.visible = false
+	_community_view.add_child(_build_scrollable_community_content())
+	layout.add_child(_community_view)
 
 	_assembly_view = VBoxContainer.new()
 	_assembly_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -283,6 +302,8 @@ func _show_view(view_name: String) -> void:
 	_active_view = view_name
 	if _settlement_view != null:
 		_settlement_view.visible = view_name == "settlement"
+	if _community_view != null:
+		_community_view.visible = view_name == "community"
 	if _assembly_view != null:
 		_assembly_view.visible = view_name == "assembly"
 	if _research_view != null:
@@ -293,6 +314,8 @@ func _show_view(view_name: String) -> void:
 		_settings_view.visible = view_name == "settings"
 	if _nav_settlement_button != null:
 		_nav_settlement_button.disabled = view_name == "settlement"
+	if _nav_community_button != null:
+		_nav_community_button.disabled = view_name == "community"
 	if _nav_assembly_button != null:
 		_nav_assembly_button.disabled = view_name == "assembly"
 	if _nav_research_button != null:
@@ -305,9 +328,9 @@ func _show_view(view_name: String) -> void:
 
 func _make_nav_button(text: String) -> Button:
 	var button := _make_button(text)
-	button.custom_minimum_size = Vector2(0, 56)
+	button.custom_minimum_size = Vector2(0, 50)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.add_theme_font_size_override("font_size", 24)
+	button.add_theme_font_size_override("font_size", 20)
 	return button
 
 
@@ -1372,14 +1395,9 @@ func _build_scrollable_settlement_content() -> ScrollContainer:
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation", 14)
 	scroll.add_child(content)
+	content.add_child(_build_resource_hud())
 	content.add_child(_build_settlement_map_panel())
-	_tutorial_panel = _build_tutorial_panel()
-	content.add_child(_tutorial_panel)
-	content.add_child(_build_people_panel())
-	content.add_child(_build_wellbeing_panel())
-	content.add_child(_build_services_panel())
-	content.add_child(_build_ecology_panel())
-	content.add_child(_build_resources_panel())
+	content.add_child(_build_goal_panel())
 	content.add_child(_make_label("Buildings", 30, COLOR_TEXT))
 	var buildings_list := VBoxContainer.new()
 	buildings_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1388,6 +1406,135 @@ func _build_scrollable_settlement_content() -> ScrollContainer:
 	for building_id in _session.data.building_ids:
 		buildings_list.add_child(_build_building_card(building_id))
 	return scroll
+
+
+func _build_scrollable_community_content() -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 14)
+	scroll.add_child(content)
+	content.add_child(_make_label("Community", 38, COLOR_TEXT))
+	content.add_child(_make_label(
+		"People, wellbeing, services, ecology and detailed stocks.",
+		22,
+		COLOR_MUTED
+	))
+	_tutorial_panel = _build_tutorial_panel()
+	content.add_child(_tutorial_panel)
+	content.add_child(_build_people_panel())
+	content.add_child(_build_wellbeing_panel())
+	content.add_child(_build_services_panel())
+	content.add_child(_build_ecology_panel())
+	content.add_child(_build_resources_panel())
+	return scroll
+
+
+func _build_resource_hud() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override(
+		"panel",
+		_make_style(COLOR_PANEL, 18, 10, COLOR_BORDER, 1)
+	)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	panel.add_child(grid)
+	for resource_id in _session.data.resource_ids:
+		var definition: ResourceDefinition = _session.data.resources[resource_id]
+		var box := VBoxContainer.new()
+		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		box.add_theme_constant_override("separation", 0)
+		grid.add_child(box)
+		box.add_child(_make_label(definition.display_name, 15, COLOR_MUTED))
+		var stock_label := _make_label("0 / 0", 20, COLOR_TEXT)
+		box.add_child(stock_label)
+		var rate_label := _make_label("+0/m", 15, COLOR_MUTED)
+		box.add_child(rate_label)
+		_hud_stock_labels[resource_id] = stock_label
+		_hud_rate_labels[resource_id] = rate_label
+	return panel
+
+
+func _build_goal_panel() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override(
+		"panel",
+		_make_style(COLOR_CARD, 20, 14, COLOR_ACCENT, 2)
+	)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 6)
+	panel.add_child(content)
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override("separation", 10)
+	content.add_child(heading)
+	_goal_title_label = _make_label("", 26, COLOR_ACCENT_DARK)
+	_goal_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(_goal_title_label)
+	_goal_progress_label = _make_label("", 20, COLOR_MUTED)
+	heading.add_child(_goal_progress_label)
+	_goal_description_label = _make_label("", 21, COLOR_TEXT)
+	_goal_description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(_goal_description_label)
+	var footer := HBoxContainer.new()
+	footer.add_theme_constant_override("separation", 10)
+	content.add_child(footer)
+	_goal_reward_label = _make_label("", 20, COLOR_ACCENT_DARK)
+	_goal_reward_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_goal_reward_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	footer.add_child(_goal_reward_label)
+	_goal_claim_button = _make_choice_button("Claim reward")
+	_goal_claim_button.pressed.connect(_on_claim_goal_pressed)
+	footer.add_child(_goal_claim_button)
+	return panel
+
+
+func _refresh_goal_ui() -> void:
+	if _goal_title_label == null or _session == null:
+		return
+	var active := _session.get_active_goal()
+	if active.is_empty():
+		_goal_title_label.text = "All goals complete!"
+		_goal_description_label.text = "The guided start is done. Keep building a thriving cooperative community."
+		_goal_reward_label.text = ""
+		_goal_progress_label.text = ""
+		_goal_claim_button.visible = false
+		_active_goal_id = ""
+		return
+	if bool(active.get("all_complete", false)):
+		_goal_title_label.text = "All goals complete!"
+		_goal_description_label.text = "You have finished the guided goals. Keep growing your community, services, ecology and federation."
+		_goal_reward_label.text = ""
+		_goal_progress_label.text = "%d / %d" % [
+			int(active.get("total", 0)),
+			int(active.get("total", 0)),
+		]
+		_goal_claim_button.visible = false
+		_active_goal_id = ""
+		return
+	_active_goal_id = str(active.get("id", ""))
+	_goal_title_label.text = str(active.get("title", ""))
+	_goal_description_label.text = str(active.get("description", ""))
+	_goal_progress_label.text = "Goal %d / %d" % [
+		int(active.get("index", 0)),
+		int(active.get("total", 0)),
+	]
+	var reward: Dictionary = active.get("reward", {})
+	_goal_reward_label.text = "Reward: %s" % _format_cost(reward)
+	var complete := bool(active.get("complete", false))
+	_goal_claim_button.visible = true
+	_goal_claim_button.disabled = not complete
+	_goal_claim_button.text = "Claim reward" if complete else "In progress"
+
+
+func _on_claim_goal_pressed() -> void:
+	if _session == null or _active_goal_id.is_empty():
+		return
+	_handle_action_result(_session.claim_goal(_active_goal_id))
 
 
 func _build_settlement_map_panel() -> PanelContainer:
@@ -1450,6 +1597,35 @@ func _build_settlement_map_panel() -> PanelContainer:
 	_map_action_button.pressed.connect(_on_map_action_pressed)
 	detail_row.add_child(_map_action_button)
 	return panel
+
+
+func _refresh_hud_ui() -> void:
+	if _session == null:
+		return
+	var net_rates := _session.get_rates()
+	for resource_id in _session.data.resource_ids:
+		var stock := _session.state.get_stock(resource_id)
+		var capacity := _session.get_storage_capacity(resource_id)
+		var rate_per_minute := float(net_rates.get(resource_id, 0.0)) * 60.0
+		if _hud_stock_labels.has(resource_id):
+			var stock_label: Label = _hud_stock_labels[resource_id]
+			stock_label.text = "%s / %s" % [
+				_format_stock(stock),
+				_format_stock(capacity),
+			]
+			stock_label.add_theme_color_override(
+				"font_color",
+				COLOR_WARNING if stock >= capacity - 0.05 else COLOR_TEXT
+			)
+		if _hud_rate_labels.has(resource_id):
+			var rate_label: Label = _hud_rate_labels[resource_id]
+			rate_label.text = _format_rate(rate_per_minute).replace("/min", "/m")
+			if rate_per_minute > 0.05:
+				rate_label.add_theme_color_override("font_color", COLOR_ACCENT)
+			elif rate_per_minute < -0.05:
+				rate_label.add_theme_color_override("font_color", COLOR_WARNING)
+			else:
+				rate_label.add_theme_color_override("font_color", COLOR_MUTED)
 
 
 func _refresh_settlement_map_ui() -> void:
@@ -2262,6 +2438,8 @@ func _refresh_ui() -> void:
 			minus_button.disabled = assigned <= 0
 			plus_button.disabled = level <= 0 or assigned >= capacity or unassigned <= 0
 
+	_refresh_hud_ui()
+	_refresh_goal_ui()
 	_refresh_settlement_map_ui()
 	_refresh_assembly_ui()
 	_refresh_research_ui()

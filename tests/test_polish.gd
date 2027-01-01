@@ -69,9 +69,12 @@ func test_settings_and_tutorial_ui_progress_and_persistence() -> void:
 	var settlement_view = screen.get("_settlement_view")
 	assert_true(settlement_view.get_child(0) is ScrollContainer,
 		"settlement content lives in a shared scroll area")
-	var outer_scroll = settlement_view.get_child(0)
+	var community_view = screen.get("_community_view")
+	assert_true(community_view.get_child(0) is ScrollContainer,
+		"community content lives in a shared scroll area")
+	var outer_scroll = community_view.get_child(0)
 	assert_true(outer_scroll.is_ancestor_of(screen.get("_tutorial_panel")),
-		"tutorial and panels share the scroll area")
+		"tutorial and community panels share the scroll area")
 	screen.call("_on_ui_scale_pressed")
 	screen.call("_on_sound_pressed")
 	screen.call("_on_haptics_pressed")

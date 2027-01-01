@@ -16,6 +16,7 @@ var researched: Dictionary = {}
 var ecology: Dictionary = {}
 var federation: Dictionary = {}
 var community_spirit: float = 0.0
+var claimed_goals: Dictionary = {}
 
 
 static func create_initial(data: GameData) -> GameState:
