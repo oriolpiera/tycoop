@@ -1,68 +1,60 @@
 # NEXT_STEPS — LA COMUNA
 
 ## Project status
-- Overall status: M2 implemented; M3 next.
-- Last completed milestone: M2 — Population and labour.
-- Current implementation status: Runnable Godot 4.8 settlement screen with production, build/upgrade, population, workforce assignment, food consumption, basic growth, local save/load and automated tests.
-- Current milestone: M3 — Needs and wellbeing (not started).
+- Overall status: M3 implemented; M4 next.
+- Last completed milestone: M3 — Needs and wellbeing.
+- Current implementation status: Runnable Godot 4.8 settlement screen with production, build/upgrade, population, workforce assignment, food consumption, basic growth, derived wellbeing, actionable warnings, local save/load and automated tests.
+- Current milestone: M4 — Offline progression and robust persistence (not started).
 
-## What M2 delivered
-- Population (starts at 4) and housing capacity (starts at 4 from starting Housing level 1).
-- Workforce pool derived from population (`workforce_ratio: 1.0` in data); assigned and unassigned workers visible.
-- Worker capacity per building level (1 worker per production building level; Housing needs none).
-- Assign/unassign worker commands enforcing capacity and unassigned pool; workers cannot be assigned twice.
-- Production scales linearly with staffing; unstaffed production buildings produce nothing.
-- Basic food consumption (`0.01` food/second per person, displayed per minute); stock clamps at zero without deaths in M2.
-- Basic growth: one inhabitant every 20 seconds when population is below housing capacity, food stock is above zero and net food rate is non-negative; progress resets when blocked. Growth reason is shown (`Housing full`, `Food shortage`, `No food`).
-- Fixed simulation step of 0.1s with accumulator for deterministic FPS-independent simulation.
-- Save schema v2 adds population, assignments, growth progress and simulation remainder; v1 saves migrate safely.
-- Settlement UI adds a People panel, worker assignment controls and rate/growth feedback.
-- Documentation updated in `README.md`, `docs/DEVELOPMENT.md`, `docs/PLAN_M2.md`, `docs/DECISIONS.md`, `docs/ROADMAP.md`, `docs/GAME_DESIGN.md` and `docs/ECONOMY.md`.
+## What M3 delivered
+- Food security derived from reserve coverage against a 60s target and whether production covers demand (0–1 score).
+- Housing access derived from housing capacity vs population (0–1 score).
+- Derived wellbeing score 0–100 and levels (`Thriving`, `Stable`, `Strained`, `Critical`) weighted 50/50 from food and housing in data (`data/economy.json` version 3); not stored in saves.
+- Transparent factor explanations on the settlement screen (Wellbeing panel).
+- Actionable warnings with cause and hint: low food reserves, shrinking food reserves, no food reserves, overcrowded housing, unstaffed buildings, full housing and unassigned workers.
+- Recoverable shortages: no deaths or irreversible failure; reassigning workers or upgrading housing restores wellbeing.
+- Documentation updated in `README.md`, `docs/DEVELOPMENT.md`, `docs/PLAN_M3.md`, `docs/DECISIONS.md`, `docs/ROADMAP.md`, `docs/GAME_DESIGN.md` and `docs/ECONOMY.md`.
 
 ## Tests performed
-- `godot --headless --path . -s res://tests/run_tests.gd` → 24 tests, 0 failures.
-  - Data definitions, initial state, production and consumption rates.
-  - Build/upgrade costs and rejection paths.
-  - Worker assignment capacity, pool exhaustion, unassign/reassign and unbuilt/housing rules.
-  - Production scaling with staffing and upgrade capacity.
-  - Food demand scaling, stock clamping and growth conditions.
-  - Growth paused by housing, food shortage and no food; growth capped at housing capacity.
-  - Step-size independence for production and growth.
-  - Save/load round trip, corrupt/invalid saves, schema v1 migration and validation.
-  - Project/main-scene smoke checks.
+- `godot --headless --path . -s res://tests/run_tests.gd` → 29 tests, 0 failures.
+  - Existing M1/M2 economy, labour, growth and persistence tests still pass.
+  - Initial wellbeing is Thriving (100) with positive food and housing factors.
+  - Food draining warning, empty reserve critical warning, no deaths, and recovery after reassigning a worker.
+  - Low food reserves warning and recovery after reserves rebuild.
+  - Overcrowding warning and recovery after Housing upgrade.
+  - Warning titles/messages/hints present; unstaffed building warning names building and clears when staffed.
 - `godot --headless --path . --quit-after 2` → main scene loads and exits 0.
-- Headless UI interaction check: People panel labels render correctly; building Forestry enables worker assignment; assigning a worker updates workforce and building labels; Save writes `user://savegame.json`.
+- Headless UI check: Wellbeing panel renders score, both factors and initial info warnings.
 
 ## Known limitations
-- No wellbeing score, needs warnings or recovery mechanics yet (M3).
-- No starvation deaths in M2; food shortage only pauses growth.
+- Wellbeing only models food security and housing access for now; health, education, leisure, equality and ecology factors remain later milestones.
+- No starvation deaths or irreversible failure in M3 (intentional recoverable shortages).
 - No offline progression yet (M4).
 - No storage limits or production-chain inputs (M5).
-- Workshop deferred to M5; Assembly hall and governance deferred to M6.
 - Android export still unverified end-to-end: only `android_release.apk` template is installed (no debug template), no release keystore is configured and no device test was performed.
 - Placeholder art; no audio or animations.
 
-## Next task — M3: Needs and wellbeing
-Implement only after reviewing M3 acceptance with the user. Planned features from `ROADMAP.md`:
-- Food security.
-- Housing access.
-- Basic wellbeing calculation.
-- Clear warnings and explanations.
-- Recovery from shortages.
+## Next task — M4: Offline progression and robust persistence
+Implement only after reviewing M4 acceptance with the user. Planned features from `ROADMAP.md`:
+- Timestamp-based offline progress.
+- Configurable cap.
+- Return summary.
+- Save versioning and validation.
+- Safe handling of app pause/resume.
 
 Acceptance:
-- Wellbeing responds to actual conditions.
-- UI explains major positive and negative factors.
-- Ordinary shortages do not create irreversible failure.
-- Automated tests cover wellbeing factors, shortage warnings and recovery; simulation remains FPS-independent.
+- Offline production is applied once.
+- Cap works.
+- Invalid or older saves are handled safely.
+- Tests cover time edge cases.
 - Update documentation, `NEXT_STEPS.md` and `docs/DECISIONS.md`.
 
-Open M3 design questions to resolve before coding:
-- Wellbeing scale and formula factors (food security, housing access, later services/leisure/ecology).
-- How food shortage is represented now that M2 only pauses growth (warnings, wellbeing penalty, temporary recovery path).
-- Housing access rule when population equals or exceeds capacity; overcrowding modelling.
-- Which warnings are shown and how they explain causes and remedies.
-- Whether wellbeing needs new save fields or can be derived from state.
+Open M4 design questions to resolve before coding:
+- Offline cap duration and whether it lives in data.
+- Whether offline simulation uses the existing 0.1s fixed-step loop with a bounded cap or an aggregate shortcut for long periods.
+- How the return summary is presented and dismissed.
+- Handling clock moving backwards, negative elapsed time and device timezone/clock changes.
+- Save backup/recovery behaviour and pause/resume save triggers.
 
 ## Decisions already established
 - Product: LA COMUNA, Android-first incremental/idle game.

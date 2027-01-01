@@ -77,7 +77,16 @@ The test approach is a lightweight project-native GDScript harness stored in `te
 
 ## Economy data
 
-All resource and building definitions, costs, growth factors, outputs, starting stocks and starting buildings live in `data/economy.json` (`version: 1`). The loader validates IDs, references and numeric ranges. Do not scatter balance values into UI scripts. The Android export preset includes `data/*.json` explicitly.
+All resource and building definitions, costs, growth factors, outputs, starting stocks, starting buildings, population rules and wellbeing configuration live in `data/economy.json` (`version: 3`). The loader validates IDs, references and numeric ranges. Do not scatter balance values into UI scripts. The Android export preset includes `data/*.json` explicitly.
+
+## Wellbeing rules (M3)
+
+- Wellbeing is derived from state and not stored in saves.
+- Food security = `0.5 * clamp(stock / (consumption * food_cover_target_seconds), 0, 1) + 0.5 * (net_food >= 0 ? 1 : 0)`.
+- Housing access = `1.0` when capacity covers population, otherwise `clamp(capacity / population, 0, 1)`.
+- Score = weighted average of factors × 100 using `food_weight` and `housing_weight` from data.
+- Levels use ordered thresholds from data (`thriving_threshold`, `stable_threshold`, `strained_threshold`).
+- Warnings are derived and include cause/hint; shortages are recoverable (no deaths in M3).
 
 ## Android export
 

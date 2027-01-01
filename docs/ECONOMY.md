@@ -135,6 +135,8 @@ Wellbeing should be derived from multiple factors, such as:
 
 Use bounded values and transparent explanations. Avoid a single opaque “happiness” number that hides the causes.
 
+**M3 implementation note:** wellbeing is derived (not saved) from food security and housing access, weighted 50/50 in data. Food security combines reserve coverage against a 60s demand target with whether net food rate is non-negative; housing access is capacity divided by population clamped to 1. Scores map to Thriving/Stable/Strained/Critical levels, with factor explanations and actionable warnings. Shortages are recoverable with no deaths. See D-017 to D-019 and `docs/PLAN_M3.md`.
+
 ## 11. Ecological model (planned)
 Introduce:
 - Renewable resource regeneration.

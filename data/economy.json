@@ -1,5 +1,13 @@
 {
-  "version": 2,
+  "version": 3,
+  "wellbeing": {
+    "food_weight": 0.5,
+    "housing_weight": 0.5,
+    "food_cover_target_seconds": 60.0,
+    "thriving_threshold": 90,
+    "stable_threshold": 70,
+    "strained_threshold": 45
+  },
   "starting_stocks": {
     "food": 40.0,
     "wood": 35.0,

@@ -26,6 +26,10 @@ var _population_label: Label
 var _workforce_label: Label
 var _food_demand_label: Label
 var _growth_label: Label
+var _wellbeing_score_label: Label
+var _wellbeing_food_label: Label
+var _wellbeing_housing_label: Label
+var _warnings_label: Label
 var _notification_label: Label
 var _save_button: Button
 var _refresh_elapsed := 0.0
@@ -131,6 +135,7 @@ func _build_ui() -> void:
 		return
 
 	layout.add_child(_build_people_panel())
+	layout.add_child(_build_wellbeing_panel())
 	layout.add_child(_build_resources_panel())
 
 	layout.add_child(_make_label("Buildings", 30, COLOR_TEXT))
@@ -175,6 +180,39 @@ func _build_people_panel() -> PanelContainer:
 	content.add_child(_workforce_label)
 	_food_demand_label = _make_label("", 24, COLOR_TEXT)
 	content.add_child(_food_demand_label)
+	return panel
+
+
+func _build_wellbeing_panel() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override(
+		"panel",
+		_make_style(COLOR_PANEL, 20, 18, COLOR_BORDER, 1)
+	)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 6)
+	panel.add_child(content)
+
+	var heading_row := HBoxContainer.new()
+	heading_row.add_theme_constant_override("separation", 12)
+	content.add_child(heading_row)
+	heading_row.add_child(_make_label("Wellbeing", 30, COLOR_TEXT))
+	_wellbeing_score_label = _make_label("", 24, COLOR_ACCENT)
+	_wellbeing_score_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_wellbeing_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_wellbeing_score_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	heading_row.add_child(_wellbeing_score_label)
+
+	_wellbeing_food_label = _make_label("", 24, COLOR_TEXT)
+	_wellbeing_food_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(_wellbeing_food_label)
+	_wellbeing_housing_label = _make_label("", 24, COLOR_TEXT)
+	_wellbeing_housing_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(_wellbeing_housing_label)
+
+	_warnings_label = _make_label("", 22, COLOR_MUTED)
+	_warnings_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(_warnings_label)
 	return panel
 
 
@@ -358,6 +396,55 @@ func _refresh_ui() -> void:
 		_growth_label.add_theme_color_override(
 			"font_color",
 			COLOR_MUTED if reason == "Housing full" else COLOR_WARNING
+		)
+
+	var report := _session.get_wellbeing_report()
+	var score := int(report.get("score", 0))
+	var wellbeing_level := str(report.get("level", ""))
+	_wellbeing_score_label.text = "%d / 100 · %s" % [score, wellbeing_level]
+	var score_color := COLOR_WARNING
+	if score >= _session.data.thriving_threshold:
+		score_color = COLOR_ACCENT
+	elif score >= _session.data.stable_threshold:
+		score_color = COLOR_ACCENT_DARK
+	_wellbeing_score_label.add_theme_color_override("font_color", score_color)
+
+	for factor in report.get("factors", []):
+		var factor_id := str(factor.get("id", ""))
+		var factor_text := "%s: %d%% — %s" % [
+			str(factor.get("label", "")),
+			int(factor.get("percent", 0)),
+			str(factor.get("summary", "")),
+		]
+		var factor_color := COLOR_TEXT \
+			if str(factor.get("status", "")) == "positive" else COLOR_WARNING
+		if factor_id == "food":
+			_wellbeing_food_label.text = factor_text
+			_wellbeing_food_label.add_theme_color_override("font_color", factor_color)
+		elif factor_id == "housing":
+			_wellbeing_housing_label.text = factor_text
+			_wellbeing_housing_label.add_theme_color_override("font_color", factor_color)
+
+	var warnings: Array = report.get("warnings", [])
+	if warnings.is_empty():
+		_warnings_label.text = "No warnings right now."
+		_warnings_label.add_theme_color_override("font_color", COLOR_MUTED)
+	else:
+		var lines: Array[String] = []
+		var has_urgent := false
+		for warning in warnings:
+			var severity := str(warning.get("severity", "info"))
+			if severity == "critical" or severity == "warning":
+				has_urgent = true
+			lines.append("• %s: %s %s" % [
+				str(warning.get("title", "")),
+				str(warning.get("message", "")),
+				str(warning.get("hint", "")),
+			])
+		_warnings_label.text = "\n".join(lines)
+		_warnings_label.add_theme_color_override(
+			"font_color",
+			COLOR_WARNING if has_urgent else COLOR_MUTED
 		)
 
 	for building_id in _session.data.building_ids:

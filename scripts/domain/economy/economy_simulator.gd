@@ -100,6 +100,234 @@ static func can_population_grow(data: GameData, state: GameState) -> bool:
 	return get_growth_block_reason(data, state).is_empty()
 
 
+static func compute_food_security(data: GameData, state: GameState) -> float:
+	var consumption_per_second := float(state.population) * data.food_consumption_per_person
+	if consumption_per_second <= 0.0:
+		return 1.0
+	var stock := state.get_stock("food")
+	var target_stock := consumption_per_second * data.food_cover_target_seconds
+	var coverage := 0.0
+	if target_stock > 0.0:
+		coverage = clampf(stock / target_stock, 0.0, 1.0)
+	var net_rates := compute_net_rates(data, state)
+	var net_food := float(net_rates.get("food", 0.0))
+	var sustainable := 1.0 if net_food >= -EPSILON else 0.0
+	return 0.5 * coverage + 0.5 * sustainable
+
+
+static func compute_housing_access(data: GameData, state: GameState) -> float:
+	var capacity := get_housing_capacity(data, state)
+	if state.population <= 0:
+		return 1.0
+	if capacity >= state.population:
+		return 1.0
+	return clampf(float(capacity) / float(state.population), 0.0, 1.0)
+
+
+static func compute_wellbeing_score(data: GameData, state: GameState) -> int:
+	var food_security := compute_food_security(data, state)
+	var housing_access := compute_housing_access(data, state)
+	var total_weight := data.wellbeing_food_weight + data.wellbeing_housing_weight
+	if total_weight <= 0.0:
+		return 0
+	var weighted := food_security * data.wellbeing_food_weight \
+		+ housing_access * data.wellbeing_housing_weight
+	return int(round(weighted / total_weight * 100.0))
+
+
+static func get_wellbeing_level(data: GameData, score: int) -> String:
+	if score >= data.thriving_threshold:
+		return "Thriving"
+	if score >= data.stable_threshold:
+		return "Stable"
+	if score >= data.strained_threshold:
+		return "Strained"
+	return "Critical"
+
+
+static func get_wellbeing_report(data: GameData, state: GameState) -> Dictionary:
+	var score := compute_wellbeing_score(data, state)
+	var food_security := compute_food_security(data, state)
+	var housing_access := compute_housing_access(data, state)
+
+	var consumption := float(state.population) * data.food_consumption_per_person
+	var production := float(compute_production_rates(data, state).get("food", 0.0))
+	var net_food := production - consumption
+	var food_stock := state.get_stock("food")
+	var food_status := "positive"
+	var food_summary := ""
+	if consumption <= 0.0:
+		food_summary = "No food is needed right now."
+	elif food_stock <= 0.0 and net_food < -EPSILON:
+		food_status = "critical"
+		food_summary = "There are no food reserves and production is below demand."
+	elif food_stock <= 0.0:
+		food_status = "warning"
+		food_summary = "Food reserves are empty, though production covers demand."
+	elif net_food < -EPSILON:
+		food_status = "warning"
+		food_summary = "Reserves are shrinking: demand is %s but production is %s." % [
+			_format_per_minute(consumption),
+			_format_per_minute(production),
+		]
+	elif food_security < 0.99:
+		food_status = "warning"
+		food_summary = "Production covers demand, but food reserves are still low."
+	else:
+		food_summary = "Production covers demand and food reserves are healthy."
+
+	var population := state.population
+	var housing_capacity := get_housing_capacity(data, state)
+	var housing_status := "positive"
+	var housing_summary := ""
+	if population <= 0:
+		housing_summary = "No residents yet."
+	elif housing_capacity >= population:
+		housing_summary = "Everyone has a home (%d people, %d housing places)." % [
+			population,
+			housing_capacity,
+		]
+	else:
+		var ratio := float(housing_capacity) / float(population)
+		housing_status = "critical" if ratio < 0.5 else "warning"
+		housing_summary = "Overcrowded: %d people share %d housing places." % [
+			population,
+			housing_capacity,
+		]
+
+	var factors: Array[Dictionary] = [
+		{
+			"id": "food",
+			"label": "Food security",
+			"score": food_security,
+			"percent": int(round(food_security * 100.0)),
+			"weight": data.wellbeing_food_weight,
+			"status": food_status,
+			"summary": food_summary,
+		},
+		{
+			"id": "housing",
+			"label": "Housing access",
+			"score": housing_access,
+			"percent": int(round(housing_access * 100.0)),
+			"weight": data.wellbeing_housing_weight,
+			"status": housing_status,
+			"summary": housing_summary,
+		},
+	]
+
+	var warnings: Array[Dictionary] = []
+	if consumption > 0.0:
+		if food_stock <= 0.0 and net_food < -EPSILON:
+			warnings.append({
+				"id": "food_shortage",
+				"severity": "critical",
+				"title": "No food reserves",
+				"message": "Demand is %s and production is %s." % [
+					_format_per_minute(consumption),
+					_format_per_minute(production),
+				],
+				"hint": "Assign workers to food production or upgrade Community garden.",
+			})
+		elif food_stock <= 0.0:
+			warnings.append({
+				"id": "food_empty",
+				"severity": "warning",
+				"title": "Food reserves empty",
+				"message": "Production covers demand, but there is no reserve.",
+				"hint": "Keep food production staffed so reserves can rebuild.",
+			})
+		elif net_food < -EPSILON:
+			warnings.append({
+				"id": "food_draining",
+				"severity": "warning",
+				"title": "Food reserves shrinking",
+				"message": "Demand is %s but production is only %s." % [
+					_format_per_minute(consumption),
+					_format_per_minute(production),
+				],
+				"hint": "Assign workers to food production or upgrade Community garden.",
+			})
+		elif food_security < 0.99:
+			var cover_seconds := int(floor(food_stock / consumption))
+			warnings.append({
+				"id": "low_food_reserves",
+				"severity": "warning",
+				"title": "Food reserves low",
+				"message": "Reserves cover about %ds of demand (target %ds)." % [
+					cover_seconds,
+					int(round(data.food_cover_target_seconds)),
+				],
+				"hint": "Keep food production staffed so reserves can rebuild.",
+			})
+
+	if population > housing_capacity:
+		var ratio := float(housing_capacity) / float(population) if population > 0 else 1.0
+		warnings.append({
+			"id": "overcrowded_housing",
+			"severity": "critical" if ratio < 0.5 else "warning",
+			"title": "Overcrowded housing",
+			"message": "%d people share %d housing places." % [population, housing_capacity],
+			"hint": "Upgrade Housing to give everyone a home.",
+		})
+
+	var unstaffed: Array[String] = []
+	for building_id in data.building_ids:
+		var level := state.get_level(building_id)
+		if level <= 0:
+			continue
+		var definition: BuildingDefinition = data.buildings[building_id]
+		if definition.outputs.is_empty():
+			continue
+		if definition.worker_capacity_per_level <= 0:
+			continue
+		if state.get_assigned(building_id) <= 0:
+			unstaffed.append(definition.display_name)
+	if not unstaffed.is_empty():
+		warnings.append({
+			"id": "unstaffed_buildings",
+			"severity": "warning",
+			"title": "Unstaffed buildings",
+			"message": "No workers are assigned to: %s." % ", ".join(unstaffed),
+			"hint": "Assign available workers using the + controls.",
+		})
+
+	if population > 0 and population == housing_capacity:
+		warnings.append({
+			"id": "housing_full",
+			"severity": "info",
+			"title": "Housing full",
+			"message": "Population has reached housing capacity (%d)." % housing_capacity,
+			"hint": "Upgrade Housing to allow further growth.",
+		})
+
+	var unassigned := get_unassigned_workers(data, state)
+	if unassigned > 0:
+		var verb := "is" if unassigned == 1 else "are"
+		var worker_word := "worker" if unassigned == 1 else "workers"
+		warnings.append({
+			"id": "unassigned_workers",
+			"severity": "info",
+			"title": "Unassigned workers",
+			"message": "%d %s %s not assigned." % [unassigned, worker_word, verb],
+			"hint": "Assign them to a building to raise production.",
+		})
+
+	return {
+		"score": score,
+		"level": get_wellbeing_level(data, score),
+		"factors": factors,
+		"warnings": warnings,
+	}
+
+
+static func _format_per_minute(per_second: float) -> String:
+	var per_minute := per_second * 60.0
+	if absf(per_minute - roundf(per_minute)) < 0.05:
+		return "%d/min" % int(roundf(per_minute))
+	return "%.1f/min" % per_minute
+
+
 static func advance(data: GameData, state: GameState, delta_seconds: float) -> void:
 	if delta_seconds <= 0.0 or not is_finite(delta_seconds):
 		return

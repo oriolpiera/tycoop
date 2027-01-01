@@ -2,6 +2,24 @@
 
 Record consequential decisions here. Newest entries go first.
 
+## D-019 — Recoverable shortages with actionable warnings
+**Status:** Accepted  
+**Decision:** M3 has no starvation deaths or irreversible failure. Warnings expose cause and remedy for food reserves, overcrowding, unstaffed buildings, full housing and unassigned workers; recovery happens by reassigning workers or upgrading housing.  
+**Context:** M3 requires clear warnings and recovery from ordinary shortages.  
+**Consequences:** Population remains stable during shortage; wellbeing can drop and recover as conditions improve. More severe consequences remain future design work.
+
+## D-018 — Food security and warning model
+**Status:** Accepted  
+**Decision:** Food security is half reserve coverage (`stock / (consumption * 60s)`) and half sustainability (`net food rate >= 0`), clamped to 0–1. Warnings cover low reserves, draining reserves, empty reserves with critical shortage, and give a hint.  
+**Context:** M3 needs food security that responds to both stock and production.  
+**Consequences:** Partial security is visible when reserves are low or shrinking; replenishing reserves or restoring sustainable production recovers the factor.
+
+## D-017 — Derived wellbeing score and factors
+**Status:** Accepted  
+**Decision:** Compute a 0–100 wellbeing score from food security and housing access using configurable weights in `data/economy.json` (currently 50/50) and thresholds (`Thriving` >= 90, `Stable` >= 70, `Strained` >= 45, else `Critical`). Wellbeing is derived from state and not saved. Data version bumps to 3; save schema stays 2.  
+**Context:** M3 requires a basic wellbeing calculation with transparent explanations and future extensibility.  
+**Consequences:** Additional factors can be added to the report later; old saves remain compatible because no wellbeing fields are persisted.
+
 ## D-016 — Save schema version 2 with v1 migration
 **Status:** Accepted  
 **Decision:** Bump local save schema to 2, adding population, assignments, growth progress and simulation remainder with validation; migrate version 1 saves by preserving stocks/buildings and adding M2 starting population, housing and assignment defaults.  
