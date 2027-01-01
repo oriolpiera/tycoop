@@ -24,7 +24,7 @@
 - Known limitations to state honestly: placeholder/ComfyUI-generated art unless replaced, no final audio pass beyond feedback chime, simplified partner communities, Android export/device verification pending CI/templates/hardware.
 
 ## Release checklist
-- [x] Automated headless tests pass (124 tests at current main).
+- [x] Automated headless tests pass (125 tests at current main).
 - [x] Save robustness tests (invalid/corrupt/older saves, backup recovery, migration).
 - [x] Privacy/no-network review documented.
 - [x] Art pass via ComfyUI integrated and documented/licenced.

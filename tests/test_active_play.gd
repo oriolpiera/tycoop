@@ -97,8 +97,11 @@ func test_collection_baskets_accrue_only_when_staffed_and_cap() -> void:
 	assert_almost_eq(float(info.get("interval", 0.0)), 25.0, 0.0001)
 	var bonus: Dictionary = info.get("bonus", {})
 	assert_almost_eq(float(bonus.get("food", 0.0)), 0.8, 0.0001)
-	# No workers -> no baskets.
+	# No workers -> no baskets and UI explains harvesting is paused.
 	session.state.set_assigned("garden", 0)
+	var paused_info := session.get_collection_info("garden")
+	assert_true(bool(paused_info.get("paused", false)))
+	assert_eq(str(paused_info.get("paused_reason", "")), "Needs workers")
 	session.advance(60.0)
 	assert_eq(session.get_collection_ready("garden"), 0,
 		"unstaffed building does not accrue harvest")
@@ -150,12 +153,40 @@ func test_collect_building_adds_bonus_and_respects_storage() -> void:
 	assert_true(not bool(session.collect_building("nonexistent").get("ok", true)))
 
 
+func test_unfuelled_workshop_does_not_accrue_baskets() -> void:
+	var session := _make_session()
+	if session == null:
+		return
+	_fund(session)
+	session.state.stocks["energy"] = 0.0
+	session.state.stocks["tools"] = 0.0
+	session.state.stocks["construction_materials"] = 0.0
+	assert_true(bool(session.build("workshop").get("ok", false)))
+	assert_true(bool(session.assign_worker("workshop").get("ok", false)))
+	var paused := session.get_collection_info("workshop")
+	assert_true(bool(paused.get("paused", false)))
+	assert_eq(str(paused.get("paused_reason", "")), "Missing inputs")
+	session.advance(30.0)
+	assert_eq(session.get_collection_ready("workshop"), 0,
+		"stopped workshop must not accrue harvest baskets")
+	assert_true(not bool(session.collect_building("workshop").get("ok", true)))
+	session.state.stocks["energy"] = 100.0
+	session.advance(26.0)
+	assert_eq(session.get_collection_ready("workshop"), 1,
+		"fuelled workshop accrues baskets")
+	var result := session.collect_building("workshop")
+	assert_true(bool(result.get("ok", false)))
+	var collected: Dictionary = result.get("collected", {})
+	assert_true(collected.has("tools") and collected.has("construction_materials"))
+
+
 func test_active_state_save_roundtrip_and_migrations() -> void:
 	_cleanup()
 	var session := _make_session()
 	if session == null:
 		return
 	_fund(session)
+	session.state.stocks["food"] = session.get_storage_capacity("food") - 20.0
 	# Fill 1 basket, keep some progress, and start a construction.
 	session.advance(27.0)
 	assert_eq(session.get_collection_ready("garden"), 1)
@@ -229,6 +260,9 @@ func test_map_ui_starts_construction_and_collects_on_tap() -> void:
 	assert_eq(session.get_level("forestry"), 1, "map construction completes")
 	assert_true(str(screen.get("_notification_label").text).contains("Forestry built"),
 		"completion feedback shown")
+	var detail_label: Label = screen.get("_map_detail_label")
+	assert_true(detail_label.text.contains("Harvest paused: Needs workers"),
+		"unstaffed harvest shows paused explanation instead of countdown")
 
 	# Garden harvest can be collected by tapping its map marker.
 	session.advance(25.1)

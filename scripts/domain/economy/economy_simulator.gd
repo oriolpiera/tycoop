@@ -664,18 +664,31 @@ static func get_collection_info(
 			"progress": 0.0,
 			"interval": interval,
 			"seconds_remaining": 0.0,
+			"paused": false,
+			"paused_reason": "",
 			"bonus": {},
 		}
 	var ready := state.get_collection_ready(building_id)
 	var progress := clampf(state.get_collection_progress(building_id), 0.0, interval)
 	var seconds_remaining := 0.0 if ready >= data.max_collect_baskets \
 		else maxf(0.0, interval - progress)
+	var paused_reason := ""
+	if definition.worker_capacity_per_level > 0 \
+			and state.get_assigned(building_id) <= 0:
+		paused_reason = "Needs workers"
+	else:
+		for resource_id in definition.inputs:
+			if state.get_stock(str(resource_id)) <= EPSILON:
+				paused_reason = "Missing inputs"
+				break
 	return {
 		"eligible": true,
 		"ready": ready,
 		"progress": progress,
 		"interval": interval,
 		"seconds_remaining": seconds_remaining,
+		"paused": not paused_reason.is_empty(),
+		"paused_reason": paused_reason,
 		"bonus": get_collection_bonus(data, state, building_id),
 	}
 
@@ -785,7 +798,12 @@ static func _step(data: GameData, state: GameState, delta_seconds: float) -> voi
 	FederationSimulator.advance(data, state, delta_seconds)
 	state.community_spirit = maxf(0.0, state.community_spirit - 0.0015 * delta_seconds)
 	_advance_constructions(state, delta_seconds)
-	_advance_collection(data, state, delta_seconds)
+	_advance_collection(
+		data,
+		state,
+		delta_seconds,
+		plan.get("building_factors", {})
+	)
 
 
 static func _advance_constructions(state: GameState, delta_seconds: float) -> void:
@@ -809,7 +827,8 @@ static func _advance_constructions(state: GameState, delta_seconds: float) -> vo
 static func _advance_collection(
 	data: GameData,
 	state: GameState,
-	delta_seconds: float
+	delta_seconds: float,
+	building_factors: Dictionary
 ) -> void:
 	var interval := maxf(0.001, data.collect_interval_seconds)
 	for building_id in data.building_ids:
@@ -819,13 +838,16 @@ static func _advance_collection(
 		var definition: BuildingDefinition = data.buildings.get(building_id)
 		if definition.outputs.is_empty():
 			continue
-		if definition.worker_capacity_per_level > 0 \
-				and state.get_assigned(building_id) <= 0:
+		# Only accrue while the building is actually producing: unstaffed
+		# buildings and buildings missing inputs have factor 0.
+		var factor := float(building_factors.get(building_id, 0.0))
+		if factor <= EPSILON:
 			continue
 		var ready := state.get_collection_ready(building_id)
 		if ready >= data.max_collect_baskets:
 			continue
-		var progress := state.get_collection_progress(building_id) + delta_seconds
+		var progress := state.get_collection_progress(building_id) \
+			+ delta_seconds * factor
 		while progress + EPSILON >= interval and ready < data.max_collect_baskets:
 			progress = maxf(0.0, progress - interval)
 			ready += 1

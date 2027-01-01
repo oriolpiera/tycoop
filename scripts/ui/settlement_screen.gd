@@ -1679,6 +1679,10 @@ func _refresh_settlement_map_ui() -> void:
 	if bool(collection.get("eligible", false)) and level > 0 and construction.is_empty():
 		if ready_count > 0:
 			detail_parts.append("Harvest ready x%d" % ready_count)
+		elif bool(collection.get("paused", false)):
+			detail_parts.append("Harvest paused: %s" % str(
+				collection.get("paused_reason", "")
+			))
 		else:
 			detail_parts.append("Next harvest %ds" % int(ceilf(
 				float(collection.get("seconds_remaining", 0.0))

@@ -1,7 +1,7 @@
 # NEXT_STEPS — LA COMUNA
 
 ## Project status
-- Overall status: Milestones M0–M13 delivered; releases `v0.1.0`, `v0.2.0` and `v0.3.0` published; GitHub Actions tests and signed Android release green; 124 tests passing.
+- Overall status: Milestones M0–M13 delivered; releases `v0.1.0`, `v0.2.0` and `v0.3.0` published; GitHub Actions tests and signed Android release green; 125 tests passing.
 - Last completed delivery: timed construction + tap-to-collect harvest baskets (active settlement loop); previously guided goals/HUD/tabs and interactive map released in `v0.2.0`/`v0.3.0`.
 - Current implementation status: Runnable Godot 4.8 with Settlement (resource HUD, interactive map with construction/collection progress, goal card, buildings), Community (onboarding checklist, people, wellbeing, services, ecology, detailed resources), Assembly, Research, Federation and Settings views; 8 data-driven sequential goals with claimable rewards; save schema v12 with v1–v11 migration; ComfyUI art assets integrated.
 - Remaining: real-device Android testing/store review (see `docs/RELEASE.md`), and player feedback on whether the guided loop feels more Township-like.
@@ -23,7 +23,7 @@
 - Tests: `tests/test_goals.gd` covers data validation, full 8-goal progression, incomplete-condition blocks, reward overflow handling, save roundtrip/v10 migration and goal/HUD UI.
 
 ## Tests performed
-- `godot --headless --path . -s res://tests/run_tests.gd` → 124 tests, 0 failures.
+- `godot --headless --path . -s res://tests/run_tests.gd` → 125 tests, 0 failures.
 - `godot --headless --path . --quit-after 2` → main scene loads and exits 0.
 
 ## Remaining release tasks
