@@ -1,0 +1,168 @@
+# Economy and Simulation Design
+
+## 1. Purpose
+Define a transparent, extensible economy that supports incremental gameplay without becoming a full macroeconomic simulator.
+
+The economy exists to model the relationship between resources, production, labour, needs, distribution and ecological constraints.
+
+## 2. Resource categories
+### Physical stocks
+Initial:
+- Food
+- Wood
+- Stone
+- Energy
+
+Planned:
+- Water
+- Tools
+- Metal
+- Construction materials
+- Machinery
+- Electronics
+- Medicine
+- Research materials
+
+### Knowledge and social capacities
+Knowledge, organizational capacity, skills and cultural capacity may be represented as progress values or capacities rather than ordinary stockpiled commodities. Do not treat every social value as a spendable currency.
+
+### Social indicators
+- Wellbeing
+- Equality
+- Participation
+- Sustainability
+- Autonomy
+- Leisure time
+
+These are indicators derived from conditions and policies, not resources to spend.
+
+## 3. Production model
+A building definition describes:
+- Inputs per simulation time unit.
+- Outputs per simulation time unit.
+- Worker requirement/capacity.
+- Efficiency modifiers.
+- Upgrade effects.
+- Unlock conditions.
+- Optional maintenance.
+
+Effective production should be affected by:
+- Assigned workers / required workers.
+- Technology.
+- Input availability.
+- Relevant policy.
+- Environmental conditions in later phases.
+
+A building with missing inputs should reduce or stop production predictably. The UI must explain why.
+
+## 4. Initial economy loop
+Initial example, values are placeholders for balancing:
+- Community garden produces food.
+- Forestry produces wood.
+- Quarry produces stone.
+- Housing consumes construction resources and increases capacity.
+- Assembly hall improves coordination or unlocks governance.
+- Workshop may convert wood/stone into tools in a later MVP iteration.
+
+The first prototype should use a small number of buildings and avoid unnecessary resource dependencies.
+
+## 5. Population needs
+Food demand should scale with population. Housing capacity constrains growth. Later needs may include water, healthcare, education, energy and cultural access.
+
+Do not simulate individual hunger timers in the initial version. Use aggregate demand and clear community status.
+
+## 6. Labour
+Track total workforce, assignments and unassigned workers.
+
+A worker allocation rule must be explicit:
+- Buildings may require a minimum number of workers.
+- Production scales up to a defined capacity.
+- Over-assignment is impossible.
+- Unassigned people remain available for future buildings and non-production activities.
+
+Later, split time into:
+- Necessary work.
+- Care and community work.
+- Education/research.
+- Leisure.
+
+The player should be able to turn productivity improvements into reduced working time rather than always increasing output.
+
+## 7. Distribution
+Policies may include:
+- Needs-based allocation.
+- Equal basic allocation.
+- Contribution-sensitive supplementary allocation.
+- Community reserves.
+- Emergency prioritization.
+
+These are policy parameters, not necessarily separate currencies.
+
+Effects should depend on context. For example, needs-based allocation can improve protection during scarcity; reserves can improve resilience; equal allocation can improve perceived fairness but may not address unequal needs by itself.
+
+Avoid a single policy being best in all situations.
+
+## 8. Economic balance and bottlenecks
+The game should create understandable bottlenecks:
+- Not enough workers.
+- Missing input resources.
+- Insufficient storage.
+- Inadequate infrastructure.
+- Ecological constraints in later phases.
+
+Always show the player the cause of a bottleneck and at least one plausible response.
+
+## 9. Costs and progression curves
+Use data-driven cost formulas. A typical building upgrade may use:
+`cost(level) = base_cost * growth_factor ^ level`
+
+This is a candidate formula, not a fixed requirement. Balance each resource independently and test that costs do not create dead ends.
+
+Avoid runaway exponential costs that make progress depend on long idle waits.
+
+## 10. Wellbeing model
+Wellbeing should be derived from multiple factors, such as:
+- Food security.
+- Housing access.
+- Healthcare access (later).
+- Education (later).
+- Leisure time.
+- Equality.
+- Ecological quality.
+- Participation and autonomy.
+
+Use bounded values and transparent explanations. Avoid a single opaque “happiness” number that hides the causes.
+
+## 11. Ecological model (planned)
+Introduce:
+- Renewable resource regeneration.
+- Non-renewable stock depletion.
+- Pollution.
+- Land and water impacts.
+- Recycling and repair.
+- Biodiversity and resilience.
+
+Production should have environmental costs where appropriate. Ecological indicators should respond over time, not only as instant penalties.
+
+## 12. Offline simulation
+Prefer aggregate simulation over per-frame loops:
+- Compute elapsed seconds.
+- Apply production and consumption using stable rates.
+- Apply caps and storage limits.
+- For interacting chains, use bounded simulation steps or a deterministic solver.
+- Persist the last simulation timestamp.
+
+Document any simplifications. Test edge cases: zero workers, missing inputs, full storage, app closed for longer than cap, clock moving backwards and save version changes.
+
+## 13. Testing
+Create unit tests for:
+- Production rates.
+- Input shortages.
+- Worker allocation.
+- Population consumption.
+- Construction costs.
+- Upgrade costs.
+- Storage caps.
+- Offline elapsed-time caps.
+- Save/load round trips.
+- Deterministic simulation results.

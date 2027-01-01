@@ -1,0 +1,153 @@
+# Game Design Document
+
+## 1. Genre and format
+- Incremental / idle management game.
+- Android-first, single-player.
+- 2D settlement view with management panels.
+- Offline production and local saves.
+- No competitive leaderboard in the initial scope.
+
+## 2. Core loop
+1. Observe resource stocks, rates and community needs.
+2. Build or upgrade a facility.
+3. Assign or rebalance workers.
+4. Allow production and consumption to run.
+5. Resolve a community decision or event.
+6. Unlock a technology or service.
+7. Improve wellbeing and unlock the next stage.
+
+The loop must be understandable from the UI: show production rates, consumption rates, bottlenecks and the effects of policies.
+
+## 3. Main interface
+### Settlement
+A visual view of the community and its buildings. Select a building to inspect production, workforce, inputs, outputs, upgrades and status.
+
+### Economy
+Resource stock, production/consumption rates, storage capacity and bottleneck warnings.
+
+### People
+Population, housing, workforce, assignments, needs, services and leisure.
+
+### Research
+Technology tree, research progress and unlocked capabilities.
+
+### Assembly
+Current proposals, decisions, policy settings and community priorities.
+
+The first vertical slice may combine these into fewer screens, but navigation should not prevent later separation.
+
+## 4. Initial MVP content
+### Resources
+- Food
+- Wood
+- Stone
+- Energy
+
+Tools and knowledge may be introduced as secondary resources in the next content pass, but should not be required for the first functional loop unless implementation planning finds a compelling reason.
+
+### Buildings
+1. Community garden — produces food; consumes water only when water is introduced.
+2. Forestry — produces wood; later affected by regeneration and biodiversity.
+3. Quarry — produces stone; later affects land and resource depletion.
+4. Workshop — converts raw materials into tools; can be introduced after the basic loop.
+5. Housing — increases population capacity and requires construction materials.
+6. Assembly hall — improves participation/coordination and unlocks decisions.
+
+For the smallest M1 slice, the workshop may be simplified or deferred if it adds too much complexity. The roadmap must record the decision.
+
+## 5. Building lifecycle
+Each building has:
+- Stable ID.
+- Display name and description.
+- Construction cost.
+- Production inputs and outputs.
+- Worker capacity or requirement.
+- Upgrade levels.
+- Maintenance requirements where relevant.
+- Unlock conditions.
+- Optional visual stage.
+
+Buildings should be data-driven. Balance values must not be scattered through UI scripts.
+
+## 6. Population
+Population is a group-level simulation initially, not a detailed individual life simulator.
+
+Track:
+- Total inhabitants.
+- Housing capacity.
+- Available workforce.
+- Assigned workers by building.
+- Unassigned workers.
+- Basic food demand.
+- Wellbeing.
+- Available leisure time (initially simplified).
+
+Later, population may gain skill categories, education, age structure and more detailed needs. Do not implement individual agents or pathfinding in the MVP.
+
+## 7. Events and decisions
+Events introduce dilemmas and variety:
+- A neighbouring settlement requests help.
+- A storm damages production.
+- Workers propose a shorter workday.
+- A new farming technique becomes available.
+- The community debates investing in a clinic or expanding production.
+
+Each event must have:
+- Trigger conditions.
+- Choices.
+- Immediate effects.
+- Long-term effects where applicable.
+- Clear explanation of consequences.
+- A way to avoid repeated or exploitative event farming.
+
+## 8. Incremental progression
+Use a combination of:
+- Passive resource generation.
+- Building upgrades.
+- Milestone unlocks.
+- Research.
+- New production chains.
+- New community institutions.
+- New settlement eras.
+
+Avoid excessive exponential inflation. Cost curves should create planning choices, not arbitrary grind.
+
+## 9. Offline progression
+When the app resumes:
+- Calculate elapsed time from a saved timestamp.
+- Apply simulation for elapsed time, capped by a configurable maximum.
+- Avoid running thousands of per-frame ticks.
+- Apply deterministic aggregate production where possible.
+- Show a summary of resources gained and any important shortages.
+- Handle clock changes and negative elapsed time safely.
+
+Offline progression must not silently create impossible resource states. The simulation design must decide whether consumption and production are applied continuously or using a bounded step simulation.
+
+## 10. Retention without manipulation
+Use:
+- Clear medium-term goals.
+- Unlockable content.
+- Optional daily community projects.
+- Meaningful milestones.
+- Visual settlement evolution.
+
+Do not use:
+- Energy systems that block play.
+- Artificially punishing streak loss.
+- Loot boxes.
+- Pay-to-win upgrades.
+- Excessive push notifications.
+- Time-limited pressure as the main progression mechanism.
+
+## 11. Failure and recovery
+The game may represent shortages, pollution, low participation or poor coordination. Ordinary mistakes should be recoverable.
+
+Avoid instant game-over for a single bad decision. Provide warnings, mitigation options and recovery paths.
+
+## 12. Accessibility
+- Scalable text and clear contrast.
+- Colour is never the only way to communicate status.
+- Large touch targets.
+- No essential information conveyed only by animation.
+- Adjustable sound and haptics.
+- Respect Android safe areas and different aspect ratios.

@@ -1,0 +1,49 @@
+# Art Direction
+
+## 1. Visual identity
+A warm, original indie-game world. The settlement should feel lived-in, diverse and evolving.
+
+Preferred direction:
+- Stylized 2D or pixel art.
+- Isometric or top-down settlement.
+- Readable silhouettes.
+- Warm natural palette with clear status colours.
+- Small animated inhabitants and environmental details.
+
+Final choice between pixel art and stylized illustration can be made after a small visual prototype.
+
+## 2. Avoid
+- Direct imitation of existing commercial game art.
+- A purely Soviet propaganda aesthetic.
+- Overly sterile utopian architecture.
+- Tiny details that become unreadable on mobile.
+- Using political symbols as a substitute for coherent art direction.
+
+Historical references may appear as optional visual easter eggs, not as the entire identity.
+
+## 3. Visual progression
+Buildings should visibly change as they are upgraded:
+- Basic structures.
+- Improved infrastructure.
+- Efficient and accessible facilities.
+- Renewable and low-impact systems.
+- Advanced but human-scale technology.
+
+## 4. Characters
+Inhabitants should be varied in age, appearance, clothing and roles. Avoid assigning social value based on productivity. Care, education, maintenance, culture and leisure should be visibly represented.
+
+## 5. Animation
+Prioritize lightweight loops:
+- Walking.
+- Working.
+- Transporting goods.
+- Gathering in assembly.
+- Community celebrations.
+- Environmental cycles.
+
+Animation must not be required to understand system state.
+
+## 6. Asset pipeline
+Use placeholder shapes during early simulation development. Replace them only after core mechanics are validated.
+
+Keep source assets organized and document licences and attribution. Do not use generated assets that imitate identifiable copyrighted characters or game-specific art.

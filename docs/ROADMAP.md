@@ -1,0 +1,240 @@
+# Roadmap and Delivery Plan
+
+## Delivery rules
+- Each milestone must result in a runnable, testable build.
+- Complete the smallest coherent vertical slice.
+- Do not begin the next milestone until acceptance criteria are met or explicitly deferred.
+- Future milestones inform architecture, but are not an excuse to implement them early.
+- Update `NEXT_STEPS.md` after every delivery.
+
+## M0 — Repository discovery and project baseline
+**Goal:** understand the repository and establish a reliable Godot baseline.
+
+Tasks:
+- Inspect existing files, Git status and project configuration.
+- Confirm Godot 4 version and Android export requirements.
+- Decide test approach.
+- Create or adapt project structure.
+- Record architecture decisions.
+
+Acceptance:
+- Project opens in the selected Godot version.
+- A minimal scene runs.
+- Development and export instructions exist.
+- No unexplained repository changes.
+
+## M1 — First playable economic loop
+**Goal:** demonstrate resource production and construction.
+
+Features:
+- One settlement.
+- Food, wood, stone and energy resource display.
+- Basic production.
+- Six initial building definitions, with scope trimmed if necessary.
+- Build and upgrade.
+- Simple resource rates.
+- Basic save/load.
+
+Acceptance:
+- Player can build and upgrade.
+- Production rates update correctly.
+- Costs are deducted correctly.
+- Save/load round trip works.
+- Simulation is independent of render FPS.
+
+## M2 — Population and labour
+**Goal:** make people central to production.
+
+Features:
+- Population count and housing capacity.
+- Workforce pool.
+- Worker assignment to buildings.
+- Production affected by assigned workers.
+- Basic food consumption.
+- Basic growth conditions.
+
+Acceptance:
+- Workers cannot be assigned twice.
+- Unassigned workforce is visible.
+- Food demand scales with population.
+- Housing capacity constrains growth.
+
+## M3 — Needs and wellbeing
+**Goal:** connect economic output to quality of life.
+
+Features:
+- Food security.
+- Housing access.
+- Basic wellbeing calculation.
+- Clear warnings and explanations.
+- Recovery from shortages.
+
+Acceptance:
+- Wellbeing responds to actual conditions.
+- UI explains major positive and negative factors.
+- Ordinary shortages do not create irreversible failure.
+
+## M4 — Offline progression and robust persistence
+**Goal:** make the idle loop reliable.
+
+Features:
+- Timestamp-based offline progress.
+- Configurable cap.
+- Return summary.
+- Save versioning and validation.
+- Safe handling of app pause/resume.
+
+Acceptance:
+- Offline production is applied once.
+- Cap works.
+- Invalid or older saves are handled safely.
+- Tests cover time edge cases.
+
+## M5 — Production chains and tools
+**Goal:** introduce interdependent production.
+
+Features:
+- Workshop.
+- Tools and construction materials.
+- Inputs and outputs.
+- Storage limits.
+- Bottleneck explanations.
+
+Acceptance:
+- Missing inputs stop or reduce production predictably.
+- Production chains are data-driven.
+- Player can identify and fix bottlenecks.
+
+## M6 — Assemblies and first governance policies
+**Goal:** make collective decisions affect the simulation.
+
+Features:
+- Assembly screen.
+- Proposals and choices.
+- Basic policy settings.
+- Participation and coordination indicators.
+- First events.
+
+Acceptance:
+- Decisions change documented simulation values.
+- Consequences are visible and understandable.
+- Policies are not merely cosmetic.
+
+## M7 — Organizational approaches
+**Goal:** introduce composable institutional principles.
+
+Features:
+- Democratic planning.
+- Worker cooperatives.
+- Self-management/federation.
+- Representative institutions.
+- Initial combinations and trade-offs.
+
+Acceptance:
+- At least two combinations are viable.
+- No approach is universally dominant.
+- Effects are transparent and tested.
+
+## M8 — Research and technology
+**Goal:** provide medium- and long-term progression.
+
+Features:
+- Research categories.
+- Unlocks.
+- Efficiency and capability technologies.
+- Education and knowledge systems.
+
+Acceptance:
+- Research unlocks meaningful new options.
+- No progression dead ends.
+- Technology data is maintainable.
+
+## M9 — Public services and social development
+**Goal:** expand beyond subsistence.
+
+Features:
+- Healthcare.
+- Education.
+- Culture.
+- Public transport or equivalent shared infrastructure.
+- More detailed needs and wellbeing.
+
+Acceptance:
+- Services improve identifiable needs.
+- Resource and labour costs are clear.
+- Quality of life is more than a single score.
+
+## M10 — Automation and working-time choices
+**Goal:** turn productivity into social choices.
+
+Features:
+- Advanced machinery.
+- Automation.
+- Reduced labour requirements.
+- Work-time allocation.
+- Leisure, care and cultural development.
+
+Acceptance:
+- Automation can reduce necessary labour.
+- Player can choose how saved time is used.
+- Increased production is not always the best choice.
+
+## M11 — Ecological systems
+**Goal:** make environmental limits part of the economy.
+
+Features:
+- Regeneration and depletion.
+- Pollution.
+- Recycling and repair.
+- Renewable energy.
+- Biodiversity or ecosystem resilience.
+
+Acceptance:
+- Environmental effects persist over time.
+- Short-term and long-term trade-offs exist.
+- Sustainable strategies are viable.
+
+## M12 — Multiple communities and federation
+**Goal:** expand from one settlement to a network.
+
+Features:
+- Additional communities with different conditions.
+- Specialization.
+- Resource exchange.
+- Shared projects.
+- Federation governance.
+
+Acceptance:
+- Communities have distinct but understandable roles.
+- Transfers are explicit and testable.
+- Cooperation offers benefits without making local autonomy meaningless.
+
+## M13 — Content, polish and release preparation
+**Goal:** produce a coherent public release.
+
+Features:
+- Art and animation pass.
+- Sound and accessibility options.
+- Tutorial and onboarding.
+- Balance pass.
+- Android performance and lifecycle testing.
+- Privacy and store listing review.
+
+Acceptance:
+- No critical bugs.
+- Core loop is understandable.
+- Saves are robust.
+- Android build is tested on real hardware.
+- All included content has appropriate licences.
+
+## Prioritization rule
+If time is limited, prioritize:
+1. Correct simulation.
+2. Understandable feedback.
+3. Satisfying progression.
+4. Reliable saves/offline progress.
+5. Visual polish.
+6. Additional content.
+
+## Release strategy
+Use internal Android APK builds for testing. Consider AAB / Play Store distribution only when the game is stable and the release requirements are known.
