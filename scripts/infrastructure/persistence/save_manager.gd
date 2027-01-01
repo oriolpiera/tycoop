@@ -2,7 +2,7 @@ class_name SaveManager
 extends RefCounted
 
 const DEFAULT_PATH := "user://savegame.json"
-const SCHEMA_VERSION := 7
+const SCHEMA_VERSION := 8
 const BACKUP_SUFFIX := ".bak"
 const TEMP_SUFFIX := ".tmp"
 const LEGACY_V1_RESOURCE_IDS := ["food", "wood", "stone", "energy"]
@@ -44,6 +44,7 @@ static func serialize(state: GameState, data: GameData) -> Dictionary:
 		"events": state.events.duplicate(),
 		"approaches": state.approaches.duplicate(),
 		"researched": state.researched.duplicate(),
+		"ecology": state.ecology.duplicate(),
 	}
 
 
@@ -97,6 +98,19 @@ static func deserialize(payload: Variant, data: GameData) -> GameState:
 		if not _apply_approaches_state(raw, v6_state, data):
 			return null
 		return v6_state
+	if version == 7:
+		var v7_state := _deserialize_state_fields(raw, data, data.resource_ids)
+		if v7_state == null:
+			return null
+		if not _apply_timestamp(v7_state, raw):
+			return null
+		if not _apply_governance_state(raw, v7_state, data):
+			return null
+		if not _apply_approaches_state(raw, v7_state, data):
+			return null
+		if not _apply_research_state(raw, v7_state, data):
+			return null
+		return v7_state
 	if version != SCHEMA_VERSION:
 		return null
 
@@ -111,7 +125,34 @@ static func deserialize(payload: Variant, data: GameData) -> GameState:
 		return null
 	if not _apply_research_state(raw, state, data):
 		return null
+	if not _apply_ecology_state(raw, state, data):
+		return null
 	return state
+
+
+static func _apply_ecology_state(
+	raw: Dictionary,
+	state: GameState,
+	data: GameData
+) -> bool:
+	var ecology_data := data.ecology
+	if ecology_data == null:
+		return true
+	var ecology_value: Variant = raw.get("ecology")
+	if not ecology_value is Dictionary:
+		return false
+	var ecology_raw: Dictionary = ecology_value
+	for metric_id in ecology_data.metric_ids:
+		if not ecology_raw.has(metric_id):
+			return false
+		var value: Variant = ecology_raw[metric_id]
+		if not (value is int or value is float):
+			return false
+		var number := float(value)
+		if not is_finite(number) or number < 0.0 or number > 1.0:
+			return false
+		state.ecology[metric_id] = number
+	return true
 
 
 static func _apply_approaches_state(
@@ -313,6 +354,7 @@ static func _deserialize_state_fields(
 	if remainder_number >= EconomySimulator.FIXED_STEP + 0.0001:
 		return null
 	state.simulation_remainder = remainder_number
+	state.ecology = EcologySimulator.get_starting_values(data)
 
 	return state
 

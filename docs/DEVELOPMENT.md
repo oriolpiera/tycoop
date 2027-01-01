@@ -20,6 +20,7 @@ res://
     governance.json                   Policies, approaches, proposals, events and indicators config
     research.json                     Research categories, technologies, costs and unlocks
     services.json                     Public service definitions (healthcare/education/culture/mobility)
+    ecology.json                      Ecological metrics, regeneration and building impacts
   scenes/settlement/
     settlement_screen.tscn            Single settlement screen (main scene)
   scripts/
@@ -39,6 +40,9 @@ res://
     domain/services/
       service_data.gd                 Public service definitions parser/validator
       service_simulator.gd            Service coverage and status report
+    domain/ecology/
+      ecology_data.gd                 Ecology metrics/impacts parser/validator
+      ecology_simulator.gd            Regeneration, impacts and ecology report
     infrastructure/persistence/
       save_manager.gd                 Versioned validated local save/load with .bak recovery
     infrastructure/time/
@@ -71,7 +75,7 @@ Headless smoke check (loads the main scene and quits):
 godot --headless --path . --quit-after 2
 ```
 
-Saves are written to `user://savegame.json` (on Linux typically under `~/.local/share/godot/app_userdata/LA COMUNA/`). The current save schema is version 7; version 1–6 saves are migrated on load (new resources default to 0 or starting values, governance/approach/research state defaults empty; legacy stock validation requires their original resource sets). A valid previous save is rotated to `savegame.json.bak` and used for recovery if the main save is missing or invalid.
+Saves are written to `user://savegame.json` (on Linux typically under `~/.local/share/godot/app_userdata/LA COMUNA/`). The current save schema is version 8; version 1–7 saves are migrated on load (new resources/ecology default to starting values, governance/approach/research state defaults empty; legacy stock validation requires their original resource sets). A valid previous save is rotated to `savegame.json.bak` and used for recovery if the main save is missing or invalid.
 
 ## Simulation rules (M2)
 
@@ -91,7 +95,14 @@ The test approach is a lightweight project-native GDScript harness stored in `te
 
 ## Economy data
 
-All resource and building definitions, storage capacities, costs, growth factors, inputs, outputs, starting stocks, starting buildings, population rules, wellbeing configuration and offline cap live in `data/economy.json` (`version: 9`). Governance content lives in `data/governance.json` (`version: 3`). Research content lives in `data/research.json` (`version: 2`). Public service definitions live in `data/services.json` (`version: 1`). The loader validates IDs, references and numeric ranges across all files. Do not scatter balance values into UI scripts. The Android export preset includes `data/*.json` explicitly.
+All resource and building definitions, storage capacities, costs, growth factors, inputs, outputs, starting stocks, starting buildings, population rules, wellbeing configuration and offline cap live in `data/economy.json` (`version: 10`). Governance content lives in `data/governance.json` (`version: 3`). Research content lives in `data/research.json` (`version: 3`). Public service definitions live in `data/services.json` (`version: 1`). Ecology metrics/regeneration/impacts live in `data/ecology.json` (`version: 1`). The loader validates IDs, references and numeric ranges across all files. Do not scatter balance values into UI scripts. The Android export preset includes `data/*.json` explicitly.
+
+## Ecology rules (M11)
+
+- Metrics: forest_health, soil_health, air_quality, biodiversity (0–1); natural regeneration per second plus staffed building impacts scaled by building level × staffing factor, clamped 0–1.
+- Materials extraction/industry degrade metrics; unstaffed damaging buildings cause no impact; restorative/renewable buildings (recycling centre, solar array, community transport) improve metrics while staffed.
+- EcologySimulator advances every simulation step including offline; report gives percent/status (healthy ≥0.7, strained ≥0.4, critical <0.4) and overall ecosystem health.
+- Save schema v8 stores ecology; v1–v7 default to starting values; v8 validates all metrics numeric in [0,1].
 
 ## Automation and working time (M10)
 

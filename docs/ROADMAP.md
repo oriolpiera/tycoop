@@ -214,6 +214,8 @@ Acceptance:
 - Short-term and long-term trade-offs exist.
 - Sustainable strategies are viable.
 
+**Implementation note (M11 delivered):** `data/ecology.json` v1 with forest/soil/air/biodiversity metrics, regeneration and staffed building impacts; Recycling and repair centre + Solar array buildings and Circular repair/Renewable grid research; EcologySimulator each step/offline; Ecology UI panel and building effects; save schema v8 with validation/legacy defaults; economy data v10, research v3. Tests cover depletion/regeneration, restorative/renewable improvements, persistence/migration/UI. See D-045 to D-047 and `docs/PLAN_M11.md`.
+
 ## M12 — Multiple communities and federation
 **Goal:** expand from one settlement to a network.
 

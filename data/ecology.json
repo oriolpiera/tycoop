@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "metrics": [
+    {
+      "id": "forest_health",
+      "display_name": "Forest health",
+      "description": "Health and regrowth of community woodlands.",
+      "starting_value": 0.75,
+      "regeneration_per_second": 0.00025
+    },
+    {
+      "id": "soil_health",
+      "display_name": "Soil health",
+      "description": "Fertility and resilience of shared growing land.",
+      "starting_value": 0.75,
+      "regeneration_per_second": 0.00020
+    },
+    {
+      "id": "air_quality",
+      "display_name": "Air quality",
+      "description": "Clean air and low pollution from community activity.",
+      "starting_value": 0.80,
+      "regeneration_per_second": 0.00030
+    },
+    {
+      "id": "biodiversity",
+      "display_name": "Biodiversity",
+      "description": "Variety of life and ecosystem resilience around the settlement.",
+      "starting_value": 0.70,
+      "regeneration_per_second": 0.00015
+    }
+  ],
+  "building_impacts": {
+    "garden": {
+      "soil_health": -0.00005,
+      "biodiversity": 0.00002
+    },
+    "forestry": {
+      "forest_health": -0.00090,
+      "biodiversity": -0.00035
+    },
+    "quarry": {
+      "soil_health": -0.00080,
+      "biodiversity": -0.00050
+    },
+    "energy": {
+      "air_quality": 0.00005,
+      "biodiversity": 0.00002
+    },
+    "workshop": {
+      "air_quality": -0.00050
+    },
+    "greenhouse": {
+      "soil_health": -0.00020,
+      "biodiversity": -0.00010
+    },
+    "automated_workshop": {
+      "air_quality": -0.00080
+    },
+    "community_transport": {
+      "air_quality": 0.00035,
+      "biodiversity": 0.00005
+    },
+    "recycling_centre": {
+      "air_quality": 0.00030,
+      "soil_health": 0.00025,
+      "biodiversity": 0.00020
+    },
+    "solar_array": {
+      "air_quality": 0.00010,
+      "biodiversity": 0.00005
+    }
+  }
+}

@@ -1,7 +1,7 @@
 class_name GameData
 extends RefCounted
 
-const SUPPORTED_DATA_VERSION := 9
+const SUPPORTED_DATA_VERSION := 10
 
 var data_version: int = 0
 var resource_ids: Array[String] = []
@@ -25,6 +25,7 @@ var offline_cap_seconds: float = 28800.0
 var governance: GovernanceData = null
 var research: ResearchData = null
 var services: ServiceData = null
+var ecology: EcologyData = null
 
 
 static func load_from_file(path: String) -> GameData:
@@ -73,7 +74,24 @@ static func load_from_file(path: String) -> GameData:
 			var building: BuildingDefinition = data.buildings[building_id]
 			if not building.service_type.is_empty():
 				return null
+	var ecology_path := path.get_base_dir().path_join("ecology.json")
+	if FileAccess.file_exists(ecology_path):
+		var ecology := EcologyData.load_from_file(ecology_path)
+		if ecology == null or not _validate_ecology(data, ecology):
+			push_error("Invalid ecology data in %s" % ecology_path)
+			return null
+		data.ecology = ecology
 	return data
+
+
+static func _validate_ecology(data: GameData, ecology: EcologyData) -> bool:
+	for building_id in ecology.building_impacts:
+		if not data.buildings.has(building_id):
+			return false
+		for metric_id in ecology.building_impacts[building_id]:
+			if not ecology.metrics.has(metric_id):
+				return false
+	return true
 
 
 static func _validate_services(data: GameData, services: ServiceData) -> bool:

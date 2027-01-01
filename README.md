@@ -8,17 +8,17 @@ The game explores socialist and cooperative ideas through gameplay: collective o
 
 ## Current status
 
-**M10 — Automation and working-time choices implemented.** The Godot 4.8 project opens and runs on Settlement, Assembly and Research views with production chains, storage, population/workforce, wellbeing, governance, research, public services, automation/working-time choices, quality-of-life dimensions, offline progression and robust local saves.
+**M11 — Ecological systems implemented.** The Godot 4.8 project includes Settlement, Assembly and Research views with production chains, storage, population/workforce, wellbeing, governance, research, public services, automation/work-time, persistent ecological metrics, quality-of-life dimensions, offline progression and robust local saves.
 
 Implemented so far:
 - **M1–M4:** economy loop, population/workforce, wellbeing/warnings, offline progression and robust saves.
 - **M5–M8:** production chains/storage, assemblies/policies, organizational approaches, research/knowledge/technology unlocks.
-- **M9:** public services (healthcare, education, culture, shared mobility) and quality-of-life dimensions.
-- **M10:** Automation and work research category; Advanced machinery (+4% production) and Automation (unlocks Automated workshop: 0 workers, energy input, tools/construction materials output); Work-time allocation policy with standard/more leisure/care & community/culture & learning/more production options; time-autonomy quality-of-life dimension and service-capacity multiplier; Assembly/UI transparency and docs.
+- **M9–M10:** public services and quality-of-life dimensions; automation and working-time choices.
+- **M11:** `data/ecology.json` with Forest health, Soil health, Air quality and Biodiversity (natural regeneration + staffed building impacts, persistent); Recycling and repair centre and Solar array buildings; research category Ecology and circularity with Circular repair and Renewable grid technologies; Ecology UI panel and building ecology effect text; save schema v8 with legacy defaults.
 
-Not yet implemented: ecology (M11), federation networks (M12), release polish (M13).
+Not yet implemented: federation networks (M12), release polish (M13).
 
-See `AGENTS.md`, `NEXT_STEPS.md`, `docs/DEVELOPMENT.md`, `docs/PLAN_M0_M1.md` … `docs/PLAN_M10.md`, design docs and `docs/DECISIONS.md`.
+See `AGENTS.md`, `NEXT_STEPS.md`, `docs/DEVELOPMENT.md`, `docs/PLAN_M0_M1.md` … `docs/PLAN_M11.md`, design docs and `docs/DECISIONS.md`.
 
 ## Technology direction
 

@@ -2,6 +2,24 @@
 
 Record consequential decisions here. Newest entries go first.
 
+## D-047 — Save schema v8 for persistent ecology
+**Status:** Accepted  
+**Decision:** Save schema v8 stores `ecology` metric values; v1–v7 migrate with starting ecology defaults; v8 requires all metrics numeric in [0,1], rejects missing/non-numeric/out-of-range values and ignores unknown metric IDs.  
+**Context:** M11 requires environmental effects to persist across time/saves while older saves stay loadable.  
+**Consequences:** Ecology changes survive save/load and offline progression; invalid v8 ecology rejected with backup recovery.
+
+## D-046 — Ecology data, metrics and staffed building impacts
+**Status:** Accepted  
+**Decision:** Add `data/ecology.json` v1 with metrics (forest health, soil health, air quality, biodiversity), starting values, natural regeneration per second and per-building impacts; EcologySimulator advances metrics each simulation step (online/offline), applying impacts scaled by building level and staffing factor and clamping 0–1. Report exposes percent/status/overall; Settlement shows Ecology panel and building cards show ecology effects.  
+**Context:** M11 requires regeneration/depletion, pollution, biodiversity/resilience and short/long-term trade-offs.  
+**Consequences:** Extraction and industrial activity degrade ecosystems unless offset by regeneration and restorative buildings; unstaffed damaging buildings do not degrade; sustainable strategies can recover metrics over time.
+
+## D-045 — Ecology research and restorative/renewable buildings
+**Status:** Accepted  
+**Decision:** Research data v3 adds category Ecology and circularity with Circular repair (unlocks Repair and recycling centre) and Renewable grid (unlocks Solar array); economy data v10 adds those buildings. Recycling centre restores air/soil/biodiversity while staffed; Solar array produces 0.30 energy/s cleanly with small ecological gains; existing wind energy remains clean.  
+**Context:** M11 requires recycling/repair and renewable energy options.  
+**Consequences:** Players can invest research/materials/worker time to offset ecological damage or choose renewable energy; trade-offs remain transparent and tested.
+
 ## D-044 — Work-time allocation policy and time-autonomy dimension
 **Status:** Accepted  
 **Decision:** Governance data v3 adds `work_time` policy with five options (standard, more leisure, care and community, culture and learning, more production) and indicator `time_autonomy_base` (0.25). Modifiers introduce `service_capacity_multiplier` (multiplies service coverage capacity) and `leisure_bonus` (adds to time autonomy). Quality-of-life report gains a seventh dimension `time_autonomy`; UI shows Time autonomy and Assembly active-effects includes Service capacity/Time autonomy.  

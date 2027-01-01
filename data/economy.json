@@ -1,5 +1,5 @@
 {
-  "version": 9,
+  "version": 10,
   "offline_progression": {
     "cap_seconds": 28800.0
   },
@@ -319,6 +319,37 @@
       "outputs": {
         "tools": 0.04,
         "construction_materials": 0.05
+      }
+    },
+    {
+      "id": "recycling_centre",
+      "display_name": "Repair and recycling centre",
+      "description": "Repairs goods and recycles materials, reducing pollution and restoring ecosystems.",
+      "base_cost": {
+        "wood": 50,
+        "stone": 30,
+        "tools": 6,
+        "construction_materials": 10
+      },
+      "cost_growth": 1.6,
+      "worker_capacity_per_level": 1,
+      "required_technology": "circular_repair"
+    },
+    {
+      "id": "solar_array",
+      "display_name": "Solar array",
+      "description": "Community-owned solar panels producing clean renewable energy.",
+      "base_cost": {
+        "wood": 40,
+        "stone": 20,
+        "tools": 6,
+        "construction_materials": 12
+      },
+      "cost_growth": 1.6,
+      "worker_capacity_per_level": 1,
+      "required_technology": "renewable_grid",
+      "outputs": {
+        "energy": 0.30
       }
     }
   ]

@@ -209,11 +209,12 @@ func test_research_view_elements_exist() -> void:
 	var joined := "\n".join(labels.map(func(label: Node) -> String: return (label as Label).text))
 	for needle in [
 		"Research",
-		"Completed research: 0 / 7",
+		"Completed research: 0 / 9",
 		"Food systems",
 		"Education and knowledge",
 		"Organization and coordination",
 		"Automation and work",
+		"Ecology and circularity",
 		"Crop rotation",
 		"Public education",
 		"Season extension",
@@ -221,6 +222,8 @@ func test_research_view_elements_exist() -> void:
 		"Participatory planning",
 		"Advanced machinery",
 		"Automation",
+		"Circular repair",
+		"Renewable grid",
 		"Learning centre",
 		"Community library",
 		"Greenhouse",
@@ -317,6 +320,33 @@ func test_service_card_applies_service_capacity_multiplier() -> void:
 			healthcare = service
 	assert_eq(int(healthcare.get("percent", -1)), 90,
 		"service coverage report also uses multiplier")
+	screen.free()
+	_cleanup()
+
+
+func test_ecology_ui_and_effect_text() -> void:
+	_cleanup()
+	var data := _make_data()
+	if data == null:
+		return
+	var scene: PackedScene = load("res://scenes/settlement/settlement_screen.tscn")
+	var screen: Control = scene.instantiate()
+	screen.set("save_path", TEST_SAVE_PATH)
+	screen.call("_ready")
+	var labels: Array[Node] = screen.find_children("*", "Label", true, false)
+	var joined := "\n".join(labels.map(func(label: Node) -> String: return (label as Label).text))
+	for needle in [
+		"Ecology",
+		"Ecosystem health: 75% (Healthy)",
+		"Forest health: 75% (Healthy)",
+		"Soil health: 75% (Healthy)",
+		"Air quality: 80% (Healthy)",
+		"Biodiversity: 70% (Healthy)",
+	]:
+		assert_true(joined.contains(needle), "ecology UI contains: %s" % needle)
+	var effect := str(screen.call("_describe_effect", data.buildings["forestry"]))
+	assert_true(effect.contains("Ecology:"), "forestry effect lists ecology")
+	assert_true(effect.contains("forest health -"), "forestry effect lists forest impact")
 	screen.free()
 	_cleanup()
 

@@ -259,6 +259,14 @@ func get_service_coverage(service_id: String) -> float:
 	return ServiceSimulator.get_coverage(data, state, service_id)
 
 
+func get_ecology_report() -> Dictionary:
+	return EcologySimulator.compute_report(data, state)
+
+
+func get_ecology_value(metric_id: String) -> float:
+	return EcologySimulator.get_value(data, state, metric_id)
+
+
 func get_quality_of_life_report() -> Dictionary:
 	var wellbeing := EconomySimulator.get_wellbeing_report(data, state)
 	var service_report := ServiceSimulator.compute_report(data, state)

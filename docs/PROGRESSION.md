@@ -62,6 +62,8 @@ Research should unlock capabilities and choices, not only percentage bonuses.
 
 **M10 implementation note:** Automation and work research adds Advanced machinery (+4% production) and Automation (Automated workshop without workers, consuming energy); Work-time allocation policy lets players convert productivity into leisure, care, culture or more production with explicit trade-offs; quality-of-life includes Time autonomy. See D-042 to D-044 and `docs/PLAN_M10.md`.
 
+**M11 implementation note:** Ecology and circularity research adds Circular repair (Repair and recycling centre) and Renewable grid (Solar array); persistent ecological metrics and respectful extraction/recycling trade-offs support sustainable strategies. See D-045 to D-047 and `docs/PLAN_M11.md`.
+
 ## 5. Milestones
 Examples:
 - Food security achieved.
