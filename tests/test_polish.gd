@@ -67,8 +67,9 @@ func test_settings_and_tutorial_ui_progress_and_persistence() -> void:
 		"tutorial step checked after building forestry")
 
 	var settlement_view = screen.get("_settlement_view")
-	assert_true(settlement_view.get_child(0) is ScrollContainer,
-		"settlement content lives in a shared scroll area")
+	assert_true(settlement_view.get_child(0) is Control,
+		"settlement view hosts the isometric world")
+	assert_true(screen.get("_world") != null, "world control exists")
 	var community_view = screen.get("_community_view")
 	assert_true(community_view.get_child(0) is ScrollContainer,
 		"community content lives in a shared scroll area")

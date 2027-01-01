@@ -118,8 +118,8 @@ func test_map_panel_and_action_buttons_ui() -> void:
 	screen.set("save_path", TEST_SAVE_PATH)
 	screen.set("settings_path", settings_path)
 	screen.call("_ready")
-	var map = screen.get("_settlement_map")
-	assert_true(map != null, "settlement map control created")
+	var world = screen.get("_world")
+	assert_true(world != null, "isometric settlement world control created")
 	var buttons: Array[Node] = screen.find_children("*", "Button", true, false)
 	var meal_button: Button = null
 	var auto_button: Button = null

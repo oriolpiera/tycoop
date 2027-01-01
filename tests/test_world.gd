@@ -1,0 +1,240 @@
+extends "res://tests/test_case.gd"
+
+const DATA_PATH := "res://data/economy.json"
+const TEST_SAVE_PATH := "user://test_lacomuna_world.json"
+
+
+func _make_session() -> GameSession:
+	var data := GameData.load_from_file(DATA_PATH)
+	assert_true(data != null, "economy data must load")
+	if data == null:
+		return null
+	return GameSession.new(data)
+
+
+func _fund(session: GameSession) -> void:
+	for resource_id in session.data.resource_ids:
+		session.state.stocks[resource_id] = session.get_storage_capacity(resource_id)
+
+
+func _cleanup() -> void:
+	for suffix in ["", ".tmp", ".bak"]:
+		var path: String = TEST_SAVE_PATH + str(suffix)
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+
+
+func test_world_data_and_initial_tiles() -> void:
+	var data := GameData.load_from_file(DATA_PATH)
+	assert_true(data != null)
+	if data == null:
+		return
+	assert_eq(data.data_version, 12)
+	assert_eq(data.world_grid_size, 7)
+	assert_eq(data.world_initial_min, 1)
+	assert_eq(data.world_initial_max, 5)
+	assert_almost_eq(data.world_unlock_cost_growth, 1.35, 0.0001)
+	var session := GameSession.new(data)
+	assert_true(session.is_tile_unlocked(3, 3), "center plot starts unlocked")
+	assert_true(session.is_tile_unlocked(1, 1), "inner corner unlocked")
+	assert_true(session.is_tile_unlocked(5, 5), "inner corner unlocked")
+	assert_true(not session.is_tile_unlocked(0, 0), "outer ring starts locked")
+	assert_true(not session.is_tile_unlocked(6, 6), "outer ring starts locked")
+	assert_true(not session.is_tile_in_bounds(-1, 3))
+	assert_true(not session.is_tile_in_bounds(7, 3))
+	assert_eq(session.get_extra_unlocked_count(), 0)
+
+
+func test_unlock_tile_cost_growth_and_validation() -> void:
+	var session := _make_session()
+	if session == null:
+		return
+	session.state.stocks["wood"] = 0.0
+	session.state.stocks["stone"] = 0.0
+	var poor := session.unlock_tile(0, 0)
+	assert_true(not bool(poor.get("ok", true)), "needs resources to unlock")
+	assert_true(not session.is_tile_unlocked(0, 0))
+	var initial_cost := session.get_unlock_cost()
+	assert_almost_eq(float(initial_cost.get("wood", 0.0)), 20.0, 0.0001)
+	assert_almost_eq(float(initial_cost.get("stone", 0.0)), 10.0, 0.0001)
+	session.state.stocks["wood"] = 100.0
+	session.state.stocks["stone"] = 100.0
+	var unlocked := session.unlock_tile(0, 0)
+	assert_true(bool(unlocked.get("ok", false)))
+	assert_true(session.is_tile_unlocked(0, 0))
+	assert_almost_eq(session.state.get_stock("wood"), 80.0, 0.0001)
+	assert_almost_eq(session.state.get_stock("stone"), 90.0, 0.0001)
+	assert_eq(session.get_extra_unlocked_count(), 1)
+	var next_cost := session.get_unlock_cost()
+	assert_almost_eq(float(next_cost.get("wood", 0.0)), 27.0, 0.0001)
+	assert_almost_eq(float(next_cost.get("stone", 0.0)), 14.0, 0.0001)
+	assert_true(not bool(session.unlock_tile(0, 0).get("ok", true)),
+		"cannot unlock twice")
+	assert_true(not bool(session.unlock_tile(2, 2).get("ok", true)),
+		"initial plot already unlocked")
+	assert_true(not bool(session.unlock_tile(9, 9).get("ok", true)),
+		"out of bounds rejected")
+
+
+func test_world_layout_and_placement_rules() -> void:
+	var session := _make_session()
+	if session == null:
+		return
+	session.ensure_world_layout()
+	assert_eq(session.get_building_tile("housing"), Vector2i(2, 2))
+	assert_eq(session.get_building_tile("garden"), Vector2i(3, 3))
+	assert_eq(session.get_building_at_tile(2, 2), "housing")
+	assert_eq(session.get_building_at_tile(3, 3), "garden")
+	var occupied: Dictionary = {}
+	for building_id in session.data.building_ids:
+		var tile := session.get_building_tile(building_id)
+		if tile.x < 0:
+			continue
+		assert_true(session.is_tile_unlocked(tile.x, tile.y), "placed on unlocked land")
+		assert_true(not occupied.has(tile), "layout has unique tiles")
+		occupied[tile] = true
+
+	_fund(session)
+	var placed := session.start_build_at("forestry", 4, 2)
+	assert_true(bool(placed.get("ok", false)))
+	assert_true(session.has_construction("forestry"))
+	assert_eq(session.get_building_tile("forestry"), Vector2i(4, 2))
+	assert_eq(session.get_building_at_tile(4, 2), "forestry")
+	assert_true(not bool(session.start_build_at("quarry", 4, 2).get("ok", true)),
+		"occupied plot rejected")
+	assert_true(not bool(session.start_build_at("quarry", 0, 0).get("ok", true)),
+		"locked plot rejected")
+	assert_true(not bool(session.start_build_at("quarry", 9, 9).get("ok", true)),
+		"out of bounds plot rejected")
+	session.advance(10.2)
+	assert_eq(session.get_level("forestry"), 1)
+	assert_eq(session.get_building_tile("forestry"), Vector2i(4, 2),
+		"placement survives completion")
+
+	assert_true(bool(session.unlock_tile(0, 0).get("ok", false)))
+	var quarry := session.start_build_at("quarry", 0, 0)
+	assert_true(bool(quarry.get("ok", false)), "can build on newly unlocked land")
+	assert_eq(session.get_building_tile("quarry"), Vector2i(0, 0))
+
+	# Immediate helper builds without placement still get a valid free tile.
+	assert_true(bool(session.build("workshop").get("ok", false)))
+	session.ensure_world_layout()
+	var workshop_tile := session.get_building_tile("workshop")
+	assert_true(workshop_tile.x >= 0 and session.is_tile_unlocked(
+		workshop_tile.x,
+		workshop_tile.y
+	), "legacy build auto-placed on unlocked free tile")
+	assert_eq(session.get_building_at_tile(workshop_tile.x, workshop_tile.y), "workshop")
+	assert_true(not occupied.has(workshop_tile), "auto placement avoids existing tiles")
+
+
+func test_world_save_roundtrip_and_migrations() -> void:
+	_cleanup()
+	var session := _make_session()
+	if session == null:
+		return
+	_fund(session)
+	assert_true(bool(session.unlock_tile(0, 0).get("ok", false)))
+	assert_true(bool(session.start_build_at("forestry", 4, 2).get("ok", false)))
+	assert_true(session.save_to_file(TEST_SAVE_PATH, 1000.0))
+	var restored := GameSession.new(session.data)
+	assert_true(restored.load_from_file(TEST_SAVE_PATH, 1000.0))
+	assert_true(restored.is_tile_unlocked(0, 0))
+	assert_eq(restored.get_building_tile("forestry"), Vector2i(4, 2))
+
+	var payload := SaveManager.serialize(session.state, session.data)
+	var v12_payload := payload.duplicate(true)
+	v12_payload["schema_version"] = 12
+	v12_payload.erase("placements")
+	v12_payload.erase("unlocked_plots")
+	var migrated := SaveManager.deserialize(v12_payload, session.data)
+	assert_true(migrated != null, "v12 save migrates")
+	if migrated != null:
+		assert_true(migrated.placements.is_empty())
+		assert_true(migrated.unlocked_plots.is_empty())
+
+	var missing_placements := payload.duplicate(true)
+	missing_placements.erase("placements")
+	assert_true(SaveManager.deserialize(missing_placements, session.data) == null,
+		"v13 missing placements rejected")
+	var missing_unlocked := payload.duplicate(true)
+	missing_unlocked.erase("unlocked_plots")
+	assert_true(SaveManager.deserialize(missing_unlocked, session.data) == null,
+		"v13 missing unlocked plots rejected")
+	var out_of_bounds := payload.duplicate(true)
+	out_of_bounds["placements"]["forestry"] = {"x": 9, "y": 4}
+	assert_true(SaveManager.deserialize(out_of_bounds, session.data) == null,
+		"placement out of bounds rejected")
+	var duplicate_tile := payload.duplicate(true)
+	duplicate_tile["placements"]["housing"] = {"x": 4, "y": 2}
+	assert_true(SaveManager.deserialize(duplicate_tile, session.data) == null,
+		"duplicate tile placement rejected")
+	var bad_plots := payload.duplicate(true)
+	bad_plots["unlocked_plots"] = [12]
+	assert_true(SaveManager.deserialize(bad_plots, session.data) == null,
+		"invalid unlocked plots rejected")
+	var bad_plot_coord := payload.duplicate(true)
+	bad_plot_coord["unlocked_plots"] = ["0"]
+	assert_true(SaveManager.deserialize(bad_plot_coord, session.data) == null,
+		"malformed plot coordinate rejected")
+	_cleanup()
+
+
+func test_world_view_ui_camera_build_bar_and_context() -> void:
+	_cleanup()
+	var settings_path := "user://test_lacomuna_world_settings.cfg"
+	if FileAccess.file_exists(settings_path):
+		DirAccess.remove_absolute(settings_path)
+	var scene: PackedScene = load("res://scenes/settlement/settlement_screen.tscn")
+	var screen: Control = scene.instantiate()
+	screen.set("save_path", TEST_SAVE_PATH)
+	screen.set("settings_path", settings_path)
+	screen.call("_ready")
+	var world: SettlementWorld = screen.get("_world")
+	assert_true(world != null, "isometric world exists")
+	var session: GameSession = screen.get("_session")
+	world.reset_camera()
+	var probe := Vector2i(3, 2)
+	assert_eq(world.screen_to_tile(world.tile_to_screen(probe)), probe,
+		"screen/tile mapping round-trips")
+	world.pan_by(Vector2(70.0, -35.0))
+	world.zoom_at(Vector2(400.0, 500.0), 1.5)
+	assert_true(world.get_zoom() > 1.0, "zoom changes")
+	assert_eq(world.screen_to_tile(world.tile_to_screen(probe)), probe,
+		"mapping round-trips after pan/zoom")
+
+	# Build bar tabs and placement flow.
+	assert_true(screen.get("_world_category_buttons").has("production"))
+	screen.call("_on_world_category_pressed", "production")
+	var buttons: Dictionary = screen.get("_world_build_buttons")
+	assert_true(buttons.has("forestry"))
+	var forestry_button: Button = buttons["forestry"]
+	assert_true(not forestry_button.disabled, "affordable unbuilt forestry selectable")
+	forestry_button.emit_signal("pressed")
+	assert_eq(str(screen.get("_placement_building_id")), "forestry")
+	var place_tile := Vector2i(4, 2)
+	world._emit_tap(world.tile_to_screen(place_tile))
+	assert_eq(session.get_building_at_tile(place_tile.x, place_tile.y), "forestry")
+	assert_true(session.has_construction("forestry"), "world tap placed construction site")
+	var context_panel: PanelContainer = screen.get("_world_context_panel")
+	assert_true(context_panel.visible, "context panel opens on placed building")
+	assert_true(str(screen.get("_world_context_title").text).contains("Forestry"))
+	assert_true(str(screen.get("_world_stats_label").text).contains("Spirit:"))
+	assert_true(str(screen.get("_world_stats_label").text).contains("Wellbeing"))
+
+	# Tapping a locked tile opens unlock context and can unlock it.
+	session.state.stocks["wood"] = 100.0
+	session.state.stocks["stone"] = 100.0
+	screen.call("_refresh_ui")
+	var locked_tile := Vector2i(0, 0)
+	world._emit_tap(world.tile_to_screen(locked_tile))
+	assert_true(context_panel.visible)
+	assert_true(str(screen.get("_world_context_title").text).contains("Wild land"))
+	var primary: Button = screen.get("_world_context_primary_button")
+	assert_true(primary.text == "Unlock" and not primary.disabled)
+	primary.emit_signal("pressed")
+	assert_true(session.is_tile_unlocked(0, 0), "unlock action works from world UI")
+	screen.free()
+	if FileAccess.file_exists(settings_path):
+		DirAccess.remove_absolute(settings_path)
+	_cleanup()

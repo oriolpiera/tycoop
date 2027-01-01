@@ -574,6 +574,215 @@ func research_technology(technology_id: String) -> Dictionary:
 	return {"ok": true, "message": message, "missing": {}}
 
 
+func get_world_grid_size() -> int:
+	return data.world_grid_size
+
+
+func _tile_key(x: int, y: int) -> String:
+	return "%d,%d" % [x, y]
+
+
+func is_tile_in_bounds(x: int, y: int) -> bool:
+	var grid := data.world_grid_size
+	return x >= 0 and y >= 0 and x < grid and y < grid
+
+
+func is_tile_unlocked(x: int, y: int) -> bool:
+	if not is_tile_in_bounds(x, y):
+		return false
+	if x >= data.world_initial_min and x <= data.world_initial_max \
+			and y >= data.world_initial_min and y <= data.world_initial_max:
+		return true
+	return state.unlocked_plots.has(_tile_key(x, y))
+
+
+func get_extra_unlocked_count() -> int:
+	return state.unlocked_plots.size()
+
+
+func get_unlock_cost() -> Dictionary:
+	var cost: Dictionary = {}
+	var factor := pow(
+		data.world_unlock_cost_growth,
+		float(state.unlocked_plots.size())
+	)
+	for resource_id in data.world_unlock_base_cost:
+		var amount := ceilf(float(data.world_unlock_base_cost[resource_id]) * factor)
+		if amount > 0.0:
+			cost[str(resource_id)] = amount
+	return cost
+
+
+func unlock_tile(x: int, y: int) -> Dictionary:
+	if not is_tile_in_bounds(x, y):
+		return _failure("That land is outside the settlement.")
+	if is_tile_unlocked(x, y):
+		return _failure("This land is already part of the settlement.")
+	var cost := get_unlock_cost()
+	var missing := EconomySimulator.get_missing(state, cost)
+	if not missing.is_empty():
+		return {
+			"ok": false,
+			"message": _missing_message(missing),
+			"missing": missing,
+		}
+	EconomySimulator.deduct_cost(state, cost)
+	state.unlocked_plots.append(_tile_key(x, y))
+	return {
+		"ok": true,
+		"message": "New land unlocked and cleared for the community!",
+		"missing": {},
+	}
+
+
+func _preferred_tile(building_id: String) -> Vector2i:
+	match building_id:
+		"housing":
+			return Vector2i(2, 2)
+		"garden":
+			return Vector2i(3, 3)
+		"forestry":
+			return Vector2i(4, 2)
+		"quarry":
+			return Vector2i(4, 4)
+		"workshop":
+			return Vector2i(3, 4)
+		"storehouse":
+			return Vector2i(2, 4)
+		"energy":
+			return Vector2i(5, 3)
+		"assembly_hall":
+			return Vector2i(3, 2)
+		"learning_centre":
+			return Vector2i(2, 3)
+		"library":
+			return Vector2i(4, 3)
+		"greenhouse":
+			return Vector2i(2, 5)
+		"clinic":
+			return Vector2i(5, 2)
+		"community_centre":
+			return Vector2i(5, 4)
+		"community_transport":
+			return Vector2i(4, 5)
+		"automated_workshop":
+			return Vector2i(1, 4)
+		"recycling_centre":
+			return Vector2i(1, 2)
+		"solar_array":
+			return Vector2i(1, 3)
+	return Vector2i(-1, -1)
+
+
+func _find_free_unlocked_tile(occupied: Dictionary) -> Vector2i:
+	var grid := data.world_grid_size
+	for radius in range(1, grid):
+		for y in range(0, grid):
+			for x in range(0, grid):
+				var tile := Vector2i(x, y)
+				if not is_tile_unlocked(x, y) or occupied.has(tile):
+					continue
+				# Prefer tiles near the initial centre.
+				var center := Vector2i(grid / 2, grid / 2)
+				if absi(x - center.x) + absi(y - center.y) > radius + 2:
+					continue
+				return tile
+	for y in range(0, grid):
+		for x in range(0, grid):
+			var tile := Vector2i(x, y)
+			if is_tile_unlocked(x, y) and not occupied.has(tile):
+				return tile
+	return Vector2i(-1, -1)
+
+
+func ensure_world_layout() -> void:
+	var occupied: Dictionary = {}
+	for building_id in data.building_ids:
+		if not state.placements.has(building_id):
+			continue
+		var exists := state.get_level(building_id) > 0 or state.has_construction(building_id)
+		var raw_value: Variant = state.placements[building_id]
+		if not raw_value is Dictionary:
+			state.placements.erase(building_id)
+			continue
+		var raw: Dictionary = raw_value
+		var x_value: Variant = raw.get("x")
+		var y_value: Variant = raw.get("y")
+		if not (x_value is int or x_value is float) \
+				or not (y_value is int or y_value is float):
+			state.placements.erase(building_id)
+			continue
+		var tile := Vector2i(int(x_value), int(y_value))
+		if not is_tile_in_bounds(tile.x, tile.y) or occupied.has(tile):
+			state.placements.erase(building_id)
+			continue
+		if not exists:
+			state.placements.erase(building_id)
+			continue
+		occupied[tile] = building_id
+	for building_id in data.building_ids:
+		if state.get_level(building_id) <= 0 and not state.has_construction(building_id):
+			continue
+		if state.placements.has(building_id):
+			continue
+		var tile := _preferred_tile(building_id)
+		if not is_tile_unlocked(tile.x, tile.y) or occupied.has(tile):
+			tile = _find_free_unlocked_tile(occupied)
+		if tile.x < 0:
+			continue
+		state.placements[building_id] = {"x": tile.x, "y": tile.y}
+		occupied[tile] = building_id
+
+
+func get_building_at_tile(x: int, y: int) -> String:
+	ensure_world_layout()
+	for building_id in data.building_ids:
+		if not state.placements.has(building_id):
+			continue
+		var raw: Dictionary = state.placements[building_id]
+		if int(raw.get("x", -1)) != x or int(raw.get("y", -1)) != y:
+			continue
+		if state.get_level(building_id) <= 0 and not state.has_construction(building_id):
+			continue
+		return building_id
+	return ""
+
+
+func get_building_tile(building_id: String) -> Vector2i:
+	if not data.buildings.has(building_id):
+		return Vector2i(-1, -1)
+	if state.get_level(building_id) <= 0 and not state.has_construction(building_id):
+		return Vector2i(-1, -1)
+	if state.placements.has(building_id):
+		var raw: Dictionary = state.placements[building_id]
+		return Vector2i(int(raw.get("x", -1)), int(raw.get("y", -1)))
+	ensure_world_layout()
+	if state.placements.has(building_id):
+		var raw: Dictionary = state.placements[building_id]
+		return Vector2i(int(raw.get("x", -1)), int(raw.get("y", -1)))
+	return Vector2i(-1, -1)
+
+
+func start_build_at(building_id: String, x: int, y: int) -> Dictionary:
+	if not data.buildings.has(building_id):
+		return _failure("Unknown building.")
+	var definition: BuildingDefinition = data.buildings[building_id]
+	if state.get_level(building_id) > 0:
+		return _failure("%s is already built." % definition.display_name)
+	if state.has_construction(building_id):
+		return _failure("%s is already under construction." % definition.display_name)
+	if not is_tile_in_bounds(x, y):
+		return _failure("That plot is outside the settlement.")
+	if not is_tile_unlocked(x, y):
+		return _failure("This land is locked. Unlock it first.")
+	if not get_building_at_tile(x, y).is_empty():
+		return _failure("That plot already has a building on it.")
+	var result := start_build(building_id)
+	if bool(result.get("ok", false)):
+		state.placements[building_id] = {"x": x, "y": y}
+	return result
+
+
 func start_build(building_id: String) -> Dictionary:
 	if not data.buildings.has(building_id):
 		return _failure("Unknown building.")
