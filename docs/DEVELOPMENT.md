@@ -51,6 +51,8 @@ res://
       save_manager.gd                 Versioned validated local save/load with .bak recovery
     infrastructure/time/
       time_service.gd                 Unix time source for offline progression
+    infrastructure/settings/
+      settings_store.gd               Local accessibility/feedback settings
     ui/settlement_screen.gd           Presentation only; sends actions to GameSession
   tests/
     run_tests.gd                      Headless test runner
