@@ -103,3 +103,44 @@ func test_new_settlement_requires_confirmation_and_resets_state() -> void:
 	assert_true(str(screen.get("_notification_label").text).contains("New settlement started"))
 	screen.free()
 	_cleanup()
+
+func test_reset_save_failure_warning_is_not_overwritten() -> void:
+	_cleanup()
+	var blocked_path := "user://test_lacomuna_reset_blocked/save.json"
+	var blocked_tmp := blocked_path + ".tmp"
+	var blocked_dir := "user://test_lacomuna_reset_blocked"
+	if FileAccess.file_exists(blocked_tmp + "/keep"):
+		DirAccess.remove_absolute(blocked_tmp + "/keep")
+	if DirAccess.dir_exists_absolute(blocked_tmp):
+		DirAccess.remove_absolute(blocked_tmp)
+	if DirAccess.dir_exists_absolute(blocked_dir):
+		DirAccess.remove_absolute(blocked_dir)
+	DirAccess.make_dir_recursive_absolute(blocked_tmp)
+	var keep := FileAccess.open(blocked_tmp + "/keep", FileAccess.WRITE)
+	if keep != null:
+		keep.store_string("block")
+		keep.close()
+	var scene: PackedScene = load("res://scenes/settlement/settlement_screen.tscn")
+	var screen: Control = scene.instantiate()
+	screen.set("save_path", blocked_path)
+	screen.set("settings_path", TEST_SETTINGS_PATH)
+	screen.call("_ready")
+	var new_game_button: Button = screen.get("_new_game_button")
+	var confirm_button: Button = screen.get("_new_game_confirm_button")
+	new_game_button.emit_signal("pressed")
+	confirm_button.emit_signal("pressed")
+	var message := str(screen.get("_notification_label").text)
+	assert_true(message.contains("Could not save"),
+		"save failure warning stays visible: %s" % message)
+	assert_true(not message.contains("New settlement started"),
+		"success message does not mask save failure")
+	screen.free()
+	if FileAccess.file_exists(blocked_tmp + "/keep"):
+		DirAccess.remove_absolute(blocked_tmp + "/keep")
+	if DirAccess.dir_exists_absolute(blocked_tmp):
+		DirAccess.remove_absolute(blocked_tmp)
+	if DirAccess.dir_exists_absolute(blocked_dir):
+		DirAccess.remove_absolute(blocked_dir)
+	if FileAccess.file_exists(TEST_SETTINGS_PATH):
+		DirAccess.remove_absolute(TEST_SETTINGS_PATH)
+	_cleanup()

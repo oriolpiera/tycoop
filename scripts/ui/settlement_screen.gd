@@ -2412,7 +2412,10 @@ func _on_new_game_confirmed() -> void:
 		_world.set_session(_session)
 		_world.reset_camera()
 	_refresh_ui()
-	_save_game(false)
+	var saved := _save_game(false)
+	if not saved:
+		# Keep the save-failure warning raised by _save_game() visible.
+		return
 	if removed:
 		_show_message("New settlement started.", COLOR_ACCENT)
 	else:
