@@ -17,6 +17,7 @@ const COLOR_WARNING := Color(0.706, 0.325, 0.165, 1.0)
 const COLOR_DISABLED_BG := Color(0.81, 0.77, 0.71, 1.0)
 const COLOR_WHITE := Color(1.0, 1.0, 1.0, 1.0)
 
+var save_path: String = SAVE_PATH
 var _session: GameSession
 var _resource_stock_labels: Dictionary = {}
 var _resource_rate_labels: Dictionary = {}
@@ -59,8 +60,10 @@ func _load_session() -> void:
 		push_error("Unable to load game data from %s" % DATA_PATH)
 		return
 	_session = GameSession.new(data)
-	if FileAccess.file_exists(SAVE_PATH):
-		if _session.load_from_file(SAVE_PATH):
+	var has_main := FileAccess.file_exists(save_path)
+	var has_backup := FileAccess.file_exists(save_path + SaveManager.BACKUP_SUFFIX)
+	if has_main or has_backup:
+		if _session.load_from_file(save_path):
 			_pending_message = "Saved settlement loaded."
 			_pending_message_color = COLOR_ACCENT
 		else:
@@ -754,7 +757,7 @@ func _on_save_pressed() -> void:
 func _save_game(show_error: bool) -> bool:
 	if _session == null:
 		return false
-	var saved := _session.save_to_file(SAVE_PATH)
+	var saved := _session.save_to_file(save_path)
 	if not saved and show_error:
 		_show_message("Could not save the settlement.", COLOR_WARNING)
 	return saved
