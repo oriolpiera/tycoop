@@ -1,12 +1,18 @@
 # NEXT_STEPS — LA COMUNA
 
 ## Project status
-- Overall status: Milestones M0–M13 delivered plus playability iterations; releases `v0.1.0`–`v0.3.0` published; GitHub Actions tests and signed Android release green; 142 tests passing.
-- Last completed delivery: building spacing rule on a 9×9 world + prev/next building cycling buttons.
-- Current implementation status: Runnable Godot 4.8 with an isometric Settlement world (9x9 plots, pan/zoom, build bar, spaced building placement, prev/next building cycling, contextual building/tile actions, land unlock, residents, construction/harvest feedback), Community (quick actions, onboarding, people, wellbeing, services, ecology, resources, detailed building cards), Assembly, Research, Federation and Settings; 8 guided goals; save schema v13; ComfyUI UI art + isometric sprites for all 17 world buildings (procedural fallback kept as safety net).
+- Overall status: Milestones M0–M13 delivered plus playability iterations; releases `v0.1.0`–`v0.3.0` published; GitHub Actions tests and signed Android release green; 146 tests passing.
+- Last completed delivery: touch-drag scrolling for all scrollable tabs and horizontal nav/build strips.
+- Current implementation status: Runnable Godot 4.8 with an isometric Settlement world (9x9 plots, pan/zoom, build bar, spaced building placement, prev/next building cycling, contextual building/tile actions, land unlock, residents, construction/harvest feedback), Community (quick actions, onboarding, people, wellbeing, services, ecology, resources, detailed building cards), Assembly, Research, Federation and Settings with touch-drag scrolling; 8 guided goals; save schema v13; ComfyUI UI art + isometric sprites for all 17 world buildings (procedural fallback kept as safety net).
 - Remaining: real-device Android testing/store review (see `docs/RELEASE.md`), and player feedback on whether the guided loop feels more Township-like.
 
-## Latest delivery — building spacing and prev/next building cycling
+## Latest delivery — touch-drag scrolling for mobile views
+- New `scripts/ui/touch_scroll_container.gd` (`TouchScrollContainer`, extends `ScrollContainer`): tracks single-finger `InputEventScreenTouch`/`InputEventScreenDrag` inside the visible rect, translates drags into vertical/horizontal scroll changes with a 24 px tap deadzone and sub-pixel accumulation, ignores disabled axes and visible scrollbar grabs.
+- Once a drag leaves the deadzone it injects one synthetic far-away drag so any Button under the initial touch clears its pressed state; releasing after a scroll does not activate buttons or cards, while normal taps still work.
+- Replaced all eight `ScrollContainer` instances in `settlement_screen.gd` (Community, Assembly, Research, Federation, Settings, top nav, build category tabs and build cards strip) with `TouchScrollContainer`.
+- Tests: `tests/test_touch_scroll.gd` covers vertical drag scrolling, button-click cancellation during drag, tap still working, deadzone jitter, horizontal-only strips ignoring vertical drags, screen-wide wiring and an end-to-end Community touch drag. Full suite: 146 tests, 0 failures.
+
+## Previous delivery — building spacing and prev/next building cycling
 - Economy data v13 adds `world.building_min_distance = 2` on a 9×9 grid (initial unlocked 1..5 area unchanged; camera centres on the initial area). New placements require a one-plot gap (Chebyshev distance ≥ 2) between buildings; `start_build_at` rejects too-close plots with an explanatory message.
 - Automatic/legacy layout (`ensure_world_layout`, `_find_free_unlocked_tile`) uses spaced preferred tiles for all 17 buildings and keeps fallback placements apart; existing saves with adjacent buildings still load unchanged (save schema remains v13).
 - Placement mode highlights only legal spaced plots (`SettlementWorld._placeable_tiles` via `GameSession.get_placeable_tiles`), and the placement hint/card text says "highlighted plot".
