@@ -338,3 +338,115 @@ func test_placement_mode_uses_covered_empty_tile_over_foreground_building() -> v
 	if FileAccess.file_exists(settings_path):
 		DirAccess.remove_absolute(settings_path)
 	_cleanup()
+
+func test_mobile_playability_sizes_and_context_focus() -> void:
+	_cleanup()
+	var settings_path := "user://test_lacomuna_mobile_settings.cfg"
+	if FileAccess.file_exists(settings_path):
+		DirAccess.remove_absolute(settings_path)
+	var scene: PackedScene = load("res://scenes/settlement/settlement_screen.tscn")
+	var screen: Control = scene.instantiate()
+	screen.set("save_path", TEST_SAVE_PATH)
+	screen.set("settings_path", settings_path)
+	screen.call("_ready")
+
+	# World readability: bigger default zoom and readable map markers.
+	assert_true(SettlementWorld.DEFAULT_ZOOM >= 1.3, "world starts zoomed for mobile")
+	assert_true(SettlementWorld.MARKER_FONT_SIZE >= 32, "map marker text readable")
+	assert_true(SettlementWorld.BUBBLE_RADIUS >= 24.0, "harvest bubble readable")
+	assert_true(SettlementWorld.TAP_SLOP >= 24.0, "touch drag tolerance")
+
+	# HUD, nav, goal and build bar use mobile text and touch sizes.
+	var nav_settlement: Button = screen.get("_nav_settlement_button")
+	assert_true(nav_settlement.custom_minimum_size.y >= 96.0, "nav touch height")
+	assert_true(nav_settlement.get_theme_font_size("font_size") >= 36,
+		"nav label readable")
+	var stock_label: Label = screen.get("_hud_stock_labels")["food"]
+	assert_true(stock_label.get_theme_font_size("font_size") >= 32,
+		"HUD stock text readable")
+	var stats_label: Label = screen.get("_world_stats_label")
+	assert_true(stats_label.get_theme_font_size("font_size") >= 34,
+		"HUD summary text readable")
+	var claim_button: Button = screen.get("_goal_claim_button")
+	assert_true(claim_button.custom_minimum_size.y >= 96.0, "goal claim touch height")
+	assert_true(claim_button.get_theme_font_size("font_size") >= 30,
+		"goal claim text readable")
+	var goal_panel: PanelContainer = screen.get("_world_goal_panel")
+	assert_true(goal_panel.custom_minimum_size.x >= 600.0, "goal card has room for text")
+
+	screen.call("_on_world_category_pressed", "production")
+	var tabs: Dictionary = screen.get("_world_category_buttons")
+	for category_id in tabs:
+		var tab: Button = tabs[category_id]
+		assert_true(tab.custom_minimum_size.y >= 96.0, "category tab touch height")
+		assert_true(tab.get_theme_font_size("font_size") >= 30,
+			"category tab readable")
+	var buttons: Dictionary = screen.get("_world_build_buttons")
+	for building_id in buttons:
+		var build_button: Button = buttons[building_id]
+		assert_true(build_button.custom_minimum_size.y >= 140.0,
+			"build card touch height")
+		assert_true(build_button.get_theme_font_size("font_size") >= 30,
+			"build card text readable")
+
+	# Selection opens a focused bottom sheet and frees the build bar area.
+	var build_bar: PanelContainer = screen.get("_world_build_bar")
+	var context_panel: PanelContainer = screen.get("_world_context_panel")
+	assert_true(build_bar.visible, "build bar visible by default")
+	assert_true(goal_panel.visible, "goal card visible by default")
+	screen.call("_on_world_tile_tapped", Vector2i(0, 0))
+	assert_true(context_panel.visible, "locked tile opens context panel")
+	assert_true(not build_bar.visible, "context panel replaces build bar")
+	assert_true(not goal_panel.visible, "context panel hides goal card for focus")
+	var primary: Button = screen.get("_world_context_primary_button")
+	assert_true(primary.custom_minimum_size.y >= 104.0, "context primary touch height")
+	assert_true(primary.get_theme_font_size("font_size") >= 34,
+		"context primary text readable")
+	var close_button: Button = screen.get("_world_context_close_button")
+	assert_true(close_button.custom_minimum_size.y >= 96.0, "close touch height")
+	var context_title: Label = screen.get("_world_context_title")
+	assert_true(context_title.get_theme_font_size("font_size") >= 40,
+		"context title readable")
+	var context_body: Label = screen.get("_world_context_body")
+	assert_true(context_body.get_theme_font_size("font_size") >= 32,
+		"context body readable")
+	screen.call("_on_world_context_close")
+	assert_true(not context_panel.visible, "close hides context panel")
+	assert_true(build_bar.visible, "build bar returns after closing context")
+	assert_true(goal_panel.visible, "goal card returns after closing context")
+
+	screen.free()
+	if FileAccess.file_exists(settings_path):
+		DirAccess.remove_absolute(settings_path)
+	_cleanup()
+
+func test_tap_on_enlarged_harvest_bubble_collects_building() -> void:
+	_cleanup()
+	var settings_path := "user://test_lacomuna_world_bubble_settings.cfg"
+	if FileAccess.file_exists(settings_path):
+		DirAccess.remove_absolute(settings_path)
+	var scene: PackedScene = load("res://scenes/settlement/settlement_screen.tscn")
+	var screen: Control = scene.instantiate()
+	screen.set("save_path", TEST_SAVE_PATH)
+	screen.set("settings_path", settings_path)
+	screen.call("_ready")
+	var session: GameSession = screen.get("_session")
+	var world: SettlementWorld = screen.get("_world")
+	session.state.set_collection_ready("garden", 1)
+	screen.call("_refresh_ui")
+	var garden_tile := session.get_building_tile("garden")
+	var garden_center := world.tile_to_screen(garden_tile)
+	var anchor := world._building_anchor("garden", garden_center, 1)
+	var bubble_center := world._building_bubble_center(anchor)
+	assert_eq(world.building_at_screen(bubble_center), "garden",
+		"bubble center hits garden building")
+	var food_before: float = session.state.get_stock("food")
+	world._emit_tap(bubble_center)
+	assert_eq(session.get_collection_ready("garden"), 0,
+		"tapping bubble harvests garden")
+	assert_almost_eq(session.state.get_stock("food"), food_before + 0.8, 0.0001)
+	assert_eq(screen.get("_world_selected_tile"), garden_tile)
+	screen.free()
+	if FileAccess.file_exists(settings_path):
+		DirAccess.remove_absolute(settings_path)
+	_cleanup()
