@@ -68,12 +68,23 @@ func test_touch_scroll_container_vertical_drag_and_button_cancel() -> void:
 	await tree.process_frame
 	await tree.process_frame
 
-	# Drag upward starting on a button: scrolls and does not click the button.
-	_drag_vertical(tree, Vector2(200, 150), 10, Vector2(0, -20))
+	# Drag upward starting on a button and release inside the moved button:
+	# scrolling works and the button press is cancelled.
+	_drag_vertical(tree, Vector2(200, 150), 5, Vector2(0, -20))
 	await tree.process_frame
-	assert_true(scroll.scroll_vertical > 100, "vertical touch drag scrolls content")
-	assert_eq(clicks[0], 0, "drag over button does not activate it")
+	assert_true(scroll.scroll_vertical > 50, "vertical touch drag scrolls content")
+	assert_eq(clicks[0], 0, "drag released inside button does not activate it")
 	assert_true(not button.button_pressed, "dragged button is not left pressed")
+
+	# Drag downward at the top (content cannot move) and release inside the
+	# button: crossing the deadzone must still cancel the pending click.
+	scroll.scroll_vertical = 0
+	await tree.process_frame
+	_drag_vertical(tree, Vector2(200, 60), 3, Vector2(0, 20))
+	await tree.process_frame
+	assert_eq(scroll.scroll_vertical, 0, "dragging down at top does not scroll")
+	assert_eq(clicks[0], 0, "top-overdrag release inside button does not click")
+	assert_true(not button.button_pressed, "top-overdrag button is not left pressed")
 
 	# A normal tap still works.
 	scroll.scroll_vertical = 0
