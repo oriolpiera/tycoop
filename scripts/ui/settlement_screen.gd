@@ -167,6 +167,9 @@ var _world_context_collect_button: Button
 var _world_context_minus_button: Button
 var _world_context_plus_button: Button
 var _world_context_close_button: Button
+var _world_cycle_prev_button: Button
+var _world_cycle_next_button: Button
+var _world_cycle_label: Label
 var _world_placement_hint: Label
 var _world_selected_tile := Vector2i(-1, -1)
 var _placement_building_id := ""
@@ -1573,6 +1576,27 @@ func _build_world_view() -> Control:
 	side_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	side_row.add_child(side_spacer)
 
+	var cycle_box := VBoxContainer.new()
+	cycle_box.size_flags_horizontal = Control.SIZE_SHRINK_END
+	cycle_box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	cycle_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cycle_box.add_theme_constant_override("separation", 6)
+	side_row.add_child(cycle_box)
+	_world_cycle_prev_button = _make_compact_button("Prev")
+	_world_cycle_prev_button.custom_minimum_size = Vector2(120, TOUCH_MIN_HEIGHT)
+	_world_cycle_prev_button.tooltip_text = "Previous building"
+	_world_cycle_prev_button.pressed.connect(_on_world_cycle_prev)
+	cycle_box.add_child(_world_cycle_prev_button)
+	_world_cycle_label = _make_label("0 / 0", 14, COLOR_TEXT, true)
+	_world_cycle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_world_cycle_label.custom_minimum_size = Vector2(120, 0)
+	cycle_box.add_child(_world_cycle_label)
+	_world_cycle_next_button = _make_compact_button("Next")
+	_world_cycle_next_button.custom_minimum_size = Vector2(120, TOUCH_MIN_HEIGHT)
+	_world_cycle_next_button.tooltip_text = "Next building"
+	_world_cycle_next_button.pressed.connect(_on_world_cycle_next)
+	cycle_box.add_child(_world_cycle_next_button)
+
 	var middle_spacer := Control.new()
 	middle_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	middle_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1984,6 +2008,7 @@ func _refresh_world_ui() -> void:
 	_world.set_placement_mode(_placement_building_id)
 	_refresh_world_build_bar()
 	_refresh_world_context()
+	_refresh_world_cycle_buttons()
 	var has_context := _world_context_panel != null and _world_context_panel.visible
 	if _world_goal_panel != null:
 		_world_goal_panel.visible = not has_context
@@ -1996,11 +2021,89 @@ func _refresh_world_ui() -> void:
 		]
 		_world_placement_hint.visible = true
 		_world_placement_hint.text = \
-			"Tap an empty unlocked plot to place %s · tap the build button again to cancel" \
+			"Tap a highlighted plot to place %s · tap the build button again to cancel" \
 			% placement_def.display_name
 	else:
 		_world_placement_hint.visible = false
 	_world.queue_redraw()
+
+
+func _get_placed_building_ids() -> Array[String]:
+	var result: Array[String] = []
+	if _session == null:
+		return result
+	_session.ensure_world_layout()
+	for building_id in _session.data.building_ids:
+		var tile := _session.get_building_tile(building_id)
+		if tile.x >= 0:
+			result.append(building_id)
+	return result
+
+
+func _refresh_world_cycle_buttons() -> void:
+	if _world_cycle_prev_button == null or _session == null:
+		return
+	var building_ids := _get_placed_building_ids()
+	var selected_id := ""
+	if _world_selected_tile.x >= 0:
+		selected_id = _session.get_building_at_tile(
+			_world_selected_tile.x,
+			_world_selected_tile.y
+		)
+	var index := -1
+	if not selected_id.is_empty():
+		index = building_ids.find(selected_id)
+	if building_ids.is_empty():
+		_world_cycle_label.text = "0 / 0"
+	else:
+		_world_cycle_label.text = "%d / %d" % [
+			index + 1 if index >= 0 else 0,
+			building_ids.size(),
+		]
+	var can_cycle := building_ids.size() > 1
+	_world_cycle_prev_button.disabled = not can_cycle
+	_world_cycle_next_button.disabled = not can_cycle
+
+
+func _on_world_cycle_prev() -> void:
+	_cycle_world_building(-1)
+
+
+func _on_world_cycle_next() -> void:
+	_cycle_world_building(1)
+
+
+func _cycle_world_building(step: int) -> void:
+	if _session == null or _world == null:
+		return
+	var building_ids := _get_placed_building_ids()
+	if building_ids.is_empty():
+		return
+	var selected_id := ""
+	if _world_selected_tile.x >= 0:
+		selected_id = _session.get_building_at_tile(
+			_world_selected_tile.x,
+			_world_selected_tile.y
+		)
+	var index := -1
+	if not selected_id.is_empty():
+		index = building_ids.find(selected_id)
+	var next_index := 0
+	if index >= 0:
+		next_index = (index + step + building_ids.size()) % building_ids.size()
+	elif step < 0:
+		next_index = building_ids.size() - 1
+	var building_id := building_ids[next_index]
+	var tile := _session.get_building_tile(building_id)
+	if tile.x < 0:
+		return
+	_placement_building_id = ""
+	_world_selected_tile = tile
+	_world.set_placement_mode("")
+	_world.set_selected_tile(tile)
+	_world.ensure_tile_visible(tile)
+	_world.pulse_building(building_id)
+	_refresh_ui()
 
 
 func _refresh_world_build_bar() -> void:
@@ -2042,7 +2145,7 @@ func _refresh_world_build_bar() -> void:
 			var cost := _session.get_next_cost(building_id)
 			var missing := _session.get_missing_for_cost(cost)
 			if building_id == _placement_building_id:
-				detail_text = "Tap an empty plot"
+				detail_text = "Tap a highlighted plot"
 				name_label.text = "▾ %s" % short_name
 			else:
 				detail_text = _format_world_cost(cost)
@@ -3638,6 +3741,18 @@ func _make_button(text: String) -> Button:
 	button.add_theme_stylebox_override("pressed", _make_button_style(COLOR_ACCENT_DARK))
 	button.add_theme_stylebox_override("focus", _make_button_style(COLOR_ACCENT))
 	button.add_theme_stylebox_override("disabled", _make_button_style(COLOR_DISABLED_BG))
+	return button
+
+
+func _make_compact_button(text: String) -> Button:
+	var button := _make_button(text)
+	button.custom_minimum_size = Vector2(0, TOUCH_MIN_HEIGHT)
+	button.add_theme_font_size_override("font_size", _sp(16))
+	button.add_theme_stylebox_override("normal", _make_button_style(COLOR_ACCENT, 12.0, 12.0, 20))
+	button.add_theme_stylebox_override("hover", _make_button_style(COLOR_ACCENT_DARK, 12.0, 12.0, 20))
+	button.add_theme_stylebox_override("pressed", _make_button_style(COLOR_ACCENT_DARK, 12.0, 12.0, 20))
+	button.add_theme_stylebox_override("focus", _make_button_style(COLOR_ACCENT, 12.0, 12.0, 20))
+	button.add_theme_stylebox_override("disabled", _make_button_style(COLOR_DISABLED_BG, 12.0, 12.0, 20))
 	return button
 
 

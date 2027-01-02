@@ -68,6 +68,7 @@ var _zoom := DEFAULT_ZOOM
 var _pan := Vector2.ZERO
 var _selected_tile := Vector2i(-1, -1)
 var _placement_building_id := ""
+var _placeable_tiles: Dictionary = {}
 var _floating_texts: Array[Dictionary] = []
 var _pulses: Dictionary = {}
 var _walkers: Array[Dictionary] = []
@@ -99,6 +100,7 @@ func set_session(session: GameSession) -> void:
 	_walkers.clear()
 	_floating_texts.clear()
 	_pulses.clear()
+	_placeable_tiles.clear()
 	if _session != null:
 		_session.ensure_world_layout()
 		_load_textures()
@@ -124,6 +126,10 @@ func set_selected_tile(tile: Vector2i) -> void:
 
 func set_placement_mode(building_id: String) -> void:
 	_placement_building_id = building_id
+	_placeable_tiles.clear()
+	if not building_id.is_empty() and _session != null:
+		for tile in _session.get_placeable_tiles():
+			_placeable_tiles[tile] = true
 	queue_redraw()
 
 
@@ -138,6 +144,20 @@ func get_pan() -> Vector2:
 func reset_camera() -> void:
 	_zoom = DEFAULT_ZOOM
 	_pan = Vector2.ZERO
+	queue_redraw()
+
+
+func ensure_tile_visible(tile: Vector2i) -> void:
+	var screen_pos := tile_to_screen(tile)
+	var left := size.x * 0.10
+	var right := size.x * 0.90
+	var top := size.y * 0.20
+	var bottom := size.y * 0.78
+	if screen_pos.x >= left and screen_pos.x <= right \
+			and screen_pos.y >= top and screen_pos.y <= bottom:
+		return
+	_pan += _base_center() - screen_pos
+	_clamp_pan()
 	queue_redraw()
 
 
@@ -173,6 +193,11 @@ func _clamp_pan() -> void:
 func _grid_center() -> float:
 	if _session == null:
 		return 3.0
+	var initial_center := float(
+		_session.data.world_initial_min + _session.data.world_initial_max
+	) * 0.5
+	if initial_center > 0.0:
+		return initial_center
 	return float(_session.data.world_grid_size - 1) * 0.5
 
 
@@ -1083,7 +1108,7 @@ func _draw_hover_and_placement(grid: int, building_tiles: Dictionary) -> void:
 		for y in range(0, grid):
 			for x in range(0, grid):
 				var tile := Vector2i(x, y)
-				if not _session.is_tile_unlocked(x, y) or building_tiles.has(tile):
+				if not _placeable_tiles.has(tile):
 					continue
 				var pos := tile_to_screen(tile)
 				var fill := PackedVector2Array([

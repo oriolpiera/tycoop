@@ -1,12 +1,19 @@
 # NEXT_STEPS — LA COMUNA
 
 ## Project status
-- Overall status: Milestones M0–M13 delivered plus playability iterations; releases `v0.1.0`–`v0.3.0` published; GitHub Actions tests and signed Android release green; 138 tests passing.
-- Last completed delivery: all 17 ComfyUI isometric building sprites generated/integrated + mobile playability UI pass (mobile-scale text and touch targets, focused context bottom sheet, compact HUD, scrollable build cards, readable world markers).
-- Current implementation status: Runnable Godot 4.8 with an isometric Settlement world (7x7 plots, pan/zoom, build bar, contextual building/tile actions, land unlock, residents, construction/harvest feedback), Community (quick actions, onboarding, people, wellbeing, services, ecology, resources, detailed building cards), Assembly, Research, Federation and Settings; 8 guided goals; save schema v13; ComfyUI UI art + isometric sprites for all 17 world buildings (procedural fallback kept as safety net).
+- Overall status: Milestones M0–M13 delivered plus playability iterations; releases `v0.1.0`–`v0.3.0` published; GitHub Actions tests and signed Android release green; 139 tests passing.
+- Last completed delivery: building spacing rule on a 9×9 world + prev/next building cycling buttons.
+- Current implementation status: Runnable Godot 4.8 with an isometric Settlement world (9x9 plots, pan/zoom, build bar, spaced building placement, prev/next building cycling, contextual building/tile actions, land unlock, residents, construction/harvest feedback), Community (quick actions, onboarding, people, wellbeing, services, ecology, resources, detailed building cards), Assembly, Research, Federation and Settings; 8 guided goals; save schema v13; ComfyUI UI art + isometric sprites for all 17 world buildings (procedural fallback kept as safety net).
 - Remaining: real-device Android testing/store review (see `docs/RELEASE.md`), and player feedback on whether the guided loop feels more Township-like.
 
-## Latest delivery — all 17 building sprites via ComfyUI
+## Latest delivery — building spacing and prev/next building cycling
+- Economy data v13 adds `world.building_min_distance = 2` on a 9×9 grid (initial unlocked 1..5 area unchanged; camera centres on the initial area). New placements require a one-plot gap (Chebyshev distance ≥ 2) between buildings; `start_build_at` rejects too-close plots with an explanatory message.
+- Automatic/legacy layout (`ensure_world_layout`, `_find_free_unlocked_tile`) uses spaced preferred tiles for all 17 buildings and keeps fallback placements apart; existing saves with adjacent buildings still load unchanged (save schema remains v13).
+- Placement mode highlights only legal spaced plots (`SettlementWorld._placeable_tiles` via `GameSession.get_placeable_tiles`), and the placement hint/card text says "highlighted plot".
+- Prev/Next buttons with a `current / total` counter at the top-right of the Settlement overlay cycle through placed buildings, open the focused context sheet, cancel placement mode, pulse the target and pan only when the building is off the comfortable viewport area.
+- Tests: `test_world_layout_and_placement_rules` covers spacing rejection/highlighting/auto-layout gaps; `test_placement_mode_highlights_only_spaced_plots`; `test_world_cycle_building_buttons_and_focus` covers cycling/wrap/placement-cancel/focus; `test_world_save_roundtrip_and_migrations` covers legacy adjacent saves. Full suite: 139 tests, 0 failures.
+
+## Previous delivery — all 17 building sprites via ComfyUI
 - Generated the remaining 13 isometric building sprites with local ComfyUI (`energy`, `workshop`, `storehouse`, `assembly_hall`, `learning_centre`, `library`, `greenhouse`, `clinic`, `community_centre`, `community_transport`, `automated_workshop`, `recycling_centre`, `solar_array`); keyed magenta backgrounds, trimmed, imported and documented with prompts/seeds in `assets/world/README.md`.
 - Cleaned pink chroma spill from greenhouse glass panes; procedural isometric fallback kept only as a safety net when a sprite is missing.
 - Test `test_all_building_sprites_are_present` verifies all 17 sprite files resolve and load as textures.
