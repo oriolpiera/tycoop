@@ -4,6 +4,7 @@ const SAVE_PATH := "user://savegame.json"
 const AUTOSAVE_INTERVAL := 5.0
 const REFRESH_INTERVAL := 0.1
 const DATA_PATH := "res://data/economy.json"
+const TouchScrollContainerScript := preload("res://scripts/ui/touch_scroll_container.gd")
 const WORLD_BUILD_CATEGORIES := [
 	{"id": "housing", "label": "Housing", "buildings": ["housing"]},
 	{"id": "production", "label": "Production", "buildings": [
@@ -320,7 +321,7 @@ func _build_ui() -> void:
 	_offline_summary_panel = _build_offline_summary_panel()
 	layout.add_child(_offline_summary_panel)
 
-	var nav_scroll := ScrollContainer.new()
+	var nav_scroll := TouchScrollContainerScript.new()
 	nav_scroll.custom_minimum_size = Vector2(0, NAV_BUTTON_HEIGHT)
 	nav_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	nav_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -559,7 +560,7 @@ func _format_duration(seconds: float) -> String:
 
 
 func _build_assembly_view() -> void:
-	var scroll := ScrollContainer.new()
+	var scroll := TouchScrollContainerScript.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1028,7 +1029,7 @@ func _format_signed_percent(value: float) -> String:
 
 
 func _build_research_view() -> void:
-	var scroll := ScrollContainer.new()
+	var scroll := TouchScrollContainerScript.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1225,7 +1226,7 @@ func _refresh_research_ui() -> void:
 
 
 func _build_federation_view() -> void:
-	var scroll := ScrollContainer.new()
+	var scroll := TouchScrollContainerScript.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1680,7 +1681,7 @@ func _build_world_build_bar() -> PanelContainer:
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 8)
 	panel.add_child(content)
-	var tabs_scroll := ScrollContainer.new()
+	var tabs_scroll := TouchScrollContainerScript.new()
 	tabs_scroll.custom_minimum_size = Vector2(0, TOUCH_MIN_HEIGHT)
 	tabs_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	tabs_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1695,7 +1696,7 @@ func _build_world_build_bar() -> PanelContainer:
 		tab.pressed.connect(_on_world_category_pressed.bind(category_id))
 		tabs.add_child(tab)
 		_world_category_buttons[category_id] = tab
-	var buttons_scroll := ScrollContainer.new()
+	var buttons_scroll := TouchScrollContainerScript.new()
 	buttons_scroll.custom_minimum_size = Vector2(0, 176)
 	buttons_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	buttons_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1830,7 +1831,7 @@ func _build_world_context_panel() -> PanelContainer:
 
 
 func _build_scrollable_community_content() -> ScrollContainer:
-	var scroll := ScrollContainer.new()
+	var scroll := TouchScrollContainerScript.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -2562,7 +2563,7 @@ func _refresh_tutorial_ui() -> void:
 
 
 func _build_settings_view() -> void:
-	var scroll := ScrollContainer.new()
+	var scroll := TouchScrollContainerScript.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
