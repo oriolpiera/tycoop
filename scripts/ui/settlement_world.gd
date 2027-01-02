@@ -5,10 +5,13 @@ signal tile_tapped(tile: Vector2i)
 
 const TILE_W := 148.0
 const TILE_H := 74.0
-const MIN_ZOOM := 0.65
-const MAX_ZOOM := 2.2
-const TAP_SLOP := 16.0
-const DEFAULT_ZOOM := 1.12
+const MIN_ZOOM := 0.8
+const MAX_ZOOM := 2.4
+const TAP_SLOP := 28.0
+const DEFAULT_ZOOM := 1.35
+const CONTENT_Y_BIAS := 0.055
+const MARKER_FONT_SIZE := 34
+const BUBBLE_RADIUS := 28.0
 const SPRITE_WIDTH_FACTOR := 1.22
 const SPRITE_ANCHOR_Y := 0.68
 const SPRITE_LEVEL_GROWTH := 0.05
@@ -77,6 +80,7 @@ var _touches: Dictionary = {}
 var _pinch_distance := 0.0
 var _pinch_center := Vector2.ZERO
 var _hover_tile := Vector2i(-1, -1)
+var _marker_font: Font
 
 
 func _ready() -> void:
@@ -142,9 +146,10 @@ func zoom_at(screen_pos: Vector2, factor: float) -> void:
 	var new_zoom := clampf(old_zoom * factor, MIN_ZOOM, MAX_ZOOM)
 	if is_equal_approx(new_zoom, old_zoom):
 		return
-	var local := (screen_pos - (size * 0.5 + _pan)) / old_zoom
+	var base_center := _base_center()
+	var local := (screen_pos - (base_center + _pan)) / old_zoom
 	_zoom = new_zoom
-	_pan = screen_pos - size * 0.5 - local * new_zoom
+	_pan = screen_pos - base_center - local * new_zoom
 	_clamp_pan()
 	queue_redraw()
 
@@ -179,8 +184,21 @@ func _iso_raw(tile_x: float, tile_y: float) -> Vector2:
 	)
 
 
+func _base_center() -> Vector2:
+	return Vector2(size.x * 0.5, size.y * (0.5 + CONTENT_Y_BIAS))
+
+
 func _screen_center() -> Vector2:
-	return size * 0.5 + _pan
+	return _base_center() + _pan
+
+
+func _get_marker_font() -> Font:
+	if _marker_font == null:
+		var variation := FontVariation.new()
+		variation.base_font = ThemeDB.fallback_font
+		variation.variation_embolden = 0.9
+		_marker_font = variation
+	return _marker_font
 
 
 func tile_to_screen(tile: Vector2i) -> Vector2:
@@ -506,7 +524,7 @@ func _draw() -> void:
 	draw_circle(Vector2(size.x * 0.30, size.y * 0.96), size.x * 0.46, COLOR_HILL)
 	if _session == null:
 		return
-	var font := ThemeDB.fallback_font
+	var font := _get_marker_font()
 	var grid := _session.data.world_grid_size
 	var building_tiles: Dictionary = {}
 	for building_id in _session.data.building_ids:
@@ -857,19 +875,20 @@ func _draw_construction_site(pos: Vector2, construction: Dictionary, font: Font)
 	var arm := post + Vector2(-16.0 * z, -42.0 * z)
 	draw_line(arm, arm + Vector2(34.0 * z, 0.0), Color(0.45, 0.31, 0.18, 1.0), 4.0 * z)
 	var remaining := int(ceilf(float(construction.get("remaining", 0.0))))
+	var bar_center := pos + Vector2(0.0, -124.0 * z)
 	_draw_bar(
-		pos + Vector2(0.0, -124.0 * z),
-		46.0 * z,
-		6.0 * z,
+		bar_center,
+		92.0 * z,
+		14.0 * z,
 		float(construction.get("fraction", 0.0)),
 		COLOR_CONSTRUCTION
 	)
 	_draw_text_centered(
 		font,
 		pos.x,
-		pos.y - 134.0 * z,
+		bar_center.y - 12.0 * z,
 		"%ds" % remaining,
-		15,
+		MARKER_FONT_SIZE,
 		COLOR_CONSTRUCTION
 	)
 
@@ -887,17 +906,17 @@ func _draw_building_effects(
 		var remaining := int(ceilf(float(construction.get("remaining", 0.0))))
 		_draw_bar(
 			anchor,
-			46.0 * z,
-			6.0 * z,
+			92.0 * z,
+			14.0 * z,
 			float(construction.get("fraction", 0.0)),
 			COLOR_CONSTRUCTION
 		)
 		_draw_text_centered(
 			font,
 			anchor.x,
-			anchor.y - 10.0 * z,
+			anchor.y - 12.0 * z,
 			"%ds" % remaining,
-			14,
+			MARKER_FONT_SIZE,
 			COLOR_CONSTRUCTION
 		)
 		return
@@ -906,25 +925,25 @@ func _draw_building_effects(
 		return
 	var ready := int(collection.get("ready", 0))
 	if ready > 0:
-		var bubble_center := anchor + Vector2(14.0 * z, -6.0 * z)
-		var bubble_radius := (13.0 + sin(_time * 5.0) * 1.5) * z
+		var bubble_center := anchor + Vector2(34.0 * z, -14.0 * z)
+		var bubble_radius := BUBBLE_RADIUS + sin(_time * 5.0) * 3.0
 		draw_circle(bubble_center, bubble_radius, COLOR_HARVEST)
 		draw_arc(
 			bubble_center,
 			bubble_radius,
 			0.0,
 			TAU,
-			20,
+			28,
 			Color(0.32, 0.22, 0.04, 0.95),
-			2.2 * z,
+			4.0,
 			true
 		)
 		_draw_text_centered(
 			font,
 			bubble_center.x,
-			bubble_center.y + 5.0 * z,
+			bubble_center.y + 12.0,
 			str(ready),
-			15,
+			MARKER_FONT_SIZE,
 			COLOR_HARVEST_TEXT
 		)
 		return
@@ -933,7 +952,7 @@ func _draw_building_effects(
 	var interval := maxf(0.001, float(collection.get("interval", 1.0)))
 	var progress := clampf(float(collection.get("progress", 0.0)) / interval, 0.0, 1.0)
 	if progress > 0.03:
-		_draw_bar(anchor, 38.0 * z, 5.0 * z, progress, COLOR_COLLECT_PROGRESS)
+		_draw_bar(anchor, 76.0 * z, 12.0 * z, progress, COLOR_COLLECT_PROGRESS)
 
 
 func _draw_bar(center: Vector2, width: float, height: float, fraction: float, fill: Color) -> void:
@@ -1015,7 +1034,7 @@ func _draw_floating_texts(font: Font) -> void:
 			pos.x,
 			pos.y,
 			str(entry.get("text", "")),
-			18,
+			MARKER_FONT_SIZE,
 			color
 		)
 
@@ -1080,16 +1099,18 @@ func _draw_text_centered(
 	font_size: int,
 	color: Color
 ) -> void:
+	if text.is_empty():
+		return
 	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size)
 	var position := Vector2(center_x - text_size.x * 0.5, baseline_y)
 	draw_string(
 		font,
-		position + Vector2(1.0, 1.0),
+		position + Vector2(2.0, 2.0),
 		text,
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1.0,
 		font_size,
-		Color(0.02, 0.03, 0.02, 0.7)
+		Color(0.02, 0.03, 0.02, 0.85)
 	)
 	draw_string(
 		font,

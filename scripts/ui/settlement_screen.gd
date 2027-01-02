@@ -58,8 +58,18 @@ const COLOR_MUTED := Color(0.478, 0.435, 0.373, 1.0)
 const COLOR_ACCENT := Color(0.247, 0.49, 0.353, 1.0)
 const COLOR_ACCENT_DARK := Color(0.184, 0.38, 0.27, 1.0)
 const COLOR_WARNING := Color(0.706, 0.325, 0.165, 1.0)
-const COLOR_DISABLED_BG := Color(0.81, 0.77, 0.71, 1.0)
+const COLOR_DISABLED_BG := Color(0.88, 0.86, 0.82, 1.0)
+const COLOR_DISABLED_TEXT := Color(0.34, 0.31, 0.26, 1.0)
 const COLOR_WHITE := Color(1.0, 1.0, 1.0, 1.0)
+
+# The game canvas is 1080x1920 for a 360dp-wide phone, so 1dp == 3 canvas px.
+# Base sizes were authored for desktop pixels; UI_TEXT_SCALE converts them to
+# legible mobile sizes (body text >= ~40 px, touch targets >= ~100 px tall).
+const UI_TEXT_SCALE := 2.0
+const UI_METRIC_SCALE := 1.5
+const NAV_BUTTON_HEIGHT := 104.0
+const TOUCH_MIN_HEIGHT := 104.0
+const GOAL_PANEL_WIDTH := 680.0
 
 var save_path: String = SAVE_PATH
 var settings_path: String = SettingsStore.DEFAULT_PATH
@@ -145,8 +155,11 @@ var _world_stats_label: Label
 var _world_build_category := "housing"
 var _world_category_buttons: Dictionary = {}
 var _world_build_buttons: Dictionary = {}
-var _world_build_buttons_container: HFlowContainer
+var _world_build_card_labels: Dictionary = {}
+var _world_build_buttons_container: HBoxContainer
 var _world_context_panel: PanelContainer
+var _world_goal_panel: PanelContainer
+var _world_build_bar: PanelContainer
 var _world_context_title: Label
 var _world_context_body: Label
 var _world_context_primary_button: Button
@@ -162,6 +175,7 @@ var _new_game_button: Button
 var _new_game_confirm_row: HBoxContainer
 var _new_game_confirm_button: Button
 var _new_game_cancel_button: Button
+var _bold_font: Font
 
 
 func _ready() -> void:
@@ -251,13 +265,13 @@ func _build_ui() -> void:
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.add_theme_constant_override("margin_left", 20)
-	margin.add_theme_constant_override("margin_top", 20)
+	margin.add_theme_constant_override("margin_top", 18)
 	margin.add_theme_constant_override("margin_right", 20)
-	margin.add_theme_constant_override("margin_bottom", 16)
+	margin.add_theme_constant_override("margin_bottom", 14)
 	add_child(margin)
 
 	var layout := VBoxContainer.new()
-	layout.add_theme_constant_override("separation", 8)
+	layout.add_theme_constant_override("separation", 10)
 	margin.add_child(layout)
 
 	var header := HBoxContainer.new()
@@ -267,7 +281,7 @@ func _build_ui() -> void:
 	if ResourceLoader.exists("res://assets/ui/icon.png"):
 		var icon_rect := TextureRect.new()
 		icon_rect.texture = load("res://assets/ui/icon.png")
-		icon_rect.custom_minimum_size = Vector2(46, 46)
+		icon_rect.custom_minimum_size = Vector2(78, 78)
 		icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -278,30 +292,36 @@ func _build_ui() -> void:
 	title_box.add_theme_constant_override("separation", 0)
 	header.add_child(title_box)
 
-	title_box.add_child(_make_label("LA COMUNA", 34, COLOR_TEXT))
-	title_box.add_child(_make_label("Shared settlement", 18, COLOR_MUTED))
+	title_box.add_child(_make_label("LA COMUNA", 27, COLOR_TEXT))
+	title_box.add_child(_make_label("Shared settlement", 15, COLOR_MUTED))
 
 	_save_button = _make_button("Save")
-	_save_button.custom_minimum_size = Vector2(110, 46)
-	_save_button.add_theme_font_size_override("font_size", 18)
+	_save_button.custom_minimum_size = Vector2(184, 100)
+	_save_button.add_theme_font_size_override("font_size", _sp(20))
 	_save_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_save_button.pressed.connect(_on_save_pressed)
 	header.add_child(_save_button)
 
-	_notification_label = _make_label("", 21, COLOR_ACCENT)
-	_notification_label.custom_minimum_size = Vector2(0, 26)
+	_notification_label = _make_label("", 17, COLOR_ACCENT)
+	_notification_label.custom_minimum_size = Vector2(0, 44)
+	_notification_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	layout.add_child(_notification_label)
 
 	if _session == null:
-		layout.add_child(_make_label("Game data could not be loaded.", 28, COLOR_WARNING))
+		layout.add_child(_make_label("Game data could not be loaded.", 22, COLOR_WARNING))
 		return
 
 	_offline_summary_panel = _build_offline_summary_panel()
 	layout.add_child(_offline_summary_panel)
 
+	var nav_scroll := ScrollContainer.new()
+	nav_scroll.custom_minimum_size = Vector2(0, NAV_BUTTON_HEIGHT)
+	nav_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	nav_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	layout.add_child(nav_scroll)
 	var nav := HBoxContainer.new()
-	nav.add_theme_constant_override("separation", 6)
-	layout.add_child(nav)
+	nav.add_theme_constant_override("separation", 8)
+	nav_scroll.add_child(nav)
 	_nav_settlement_button = _make_nav_button("Settlement")
 	_nav_settlement_button.pressed.connect(_show_view.bind("settlement"))
 	nav.add_child(_nav_settlement_button)
@@ -386,13 +406,43 @@ func _show_view(view_name: String) -> void:
 		_nav_federation_button.disabled = view_name == "federation"
 	if _nav_settings_button != null:
 		_nav_settings_button.disabled = view_name == "settings"
+	_apply_nav_styles(view_name)
+
+
+func _apply_nav_styles(view_name: String) -> void:
+	var nav_buttons := {
+		"settlement": _nav_settlement_button,
+		"community": _nav_community_button,
+		"assembly": _nav_assembly_button,
+		"research": _nav_research_button,
+		"federation": _nav_federation_button,
+		"settings": _nav_settings_button,
+	}
+	for key in nav_buttons:
+		var button: Button = nav_buttons[key]
+		if button == null:
+			continue
+		var active := str(key) == view_name
+		if active:
+			button.add_theme_stylebox_override("disabled", _make_outlined_button_style(
+				COLOR_ACCENT_DARK, 24.0, 12.0, COLOR_ACCENT_DARK, 2))
+			button.add_theme_color_override("font_disabled_color", COLOR_WHITE)
+		else:
+			button.add_theme_stylebox_override("normal", _make_outline_button_style(COLOR_PANEL))
+			button.add_theme_stylebox_override("hover", _make_outline_button_style(COLOR_CARD))
+			button.add_theme_stylebox_override("pressed", _make_outline_button_style(COLOR_CARD))
+			button.add_theme_stylebox_override("focus", _make_outline_button_style(COLOR_PANEL))
 
 
 func _make_nav_button(text: String) -> Button:
 	var button := _make_button(text)
-	button.custom_minimum_size = Vector2(0, 40)
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.add_theme_font_size_override("font_size", 17)
+	button.custom_minimum_size = Vector2(0, NAV_BUTTON_HEIGHT)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	button.add_theme_font_size_override("font_size", _sp(20))
+	button.add_theme_color_override("font_color", COLOR_ACCENT_DARK)
+	button.add_theme_color_override("font_hover_color", COLOR_ACCENT_DARK)
+	button.add_theme_color_override("font_pressed_color", COLOR_ACCENT_DARK)
+	button.add_theme_color_override("font_focus_color", COLOR_ACCENT_DARK)
 	return button
 
 
@@ -412,7 +462,7 @@ func _build_offline_summary_panel() -> PanelContainer:
 	_offline_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(_offline_summary_label)
 	_offline_summary_button = _make_button("Continue")
-	_offline_summary_button.custom_minimum_size = Vector2(0, 60)
+	_offline_summary_button.custom_minimum_size = Vector2(0, TOUCH_MIN_HEIGHT)
 	_offline_summary_button.pressed.connect(_on_offline_summary_dismiss)
 	content.add_child(_offline_summary_button)
 	panel.visible = false
@@ -515,7 +565,13 @@ func _build_assembly_view() -> void:
 	scroll.add_child(content)
 
 	content.add_child(_make_label("Assembly", 38, COLOR_TEXT))
-	content.add_child(_make_label("Collective decisions shape the settlement.", 24, COLOR_MUTED))
+	var assembly_subtitle := _make_label(
+		"Collective decisions shape the settlement.",
+		24,
+		COLOR_MUTED
+	)
+	assembly_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(assembly_subtitle)
 	_assembly_notice_label = _make_label("", 22, COLOR_WARNING)
 	_assembly_notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(_assembly_notice_label)
@@ -588,7 +644,9 @@ func _build_policy_card(policy: Dictionary) -> PanelContainer:
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 8)
 	card.add_child(content)
-	content.add_child(_make_label(str(policy.get("display_name", "")), 28, COLOR_TEXT))
+	var policy_title := _make_label(str(policy.get("display_name", "")), 28, COLOR_TEXT)
+	policy_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(policy_title)
 	var description := _make_label(str(policy.get("description", "")), 22, COLOR_MUTED)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(description)
@@ -605,7 +663,13 @@ func _build_policy_card(policy: Dictionary) -> PanelContainer:
 		text_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		text_box.add_theme_constant_override("separation", 2)
 		row.add_child(text_box)
-		text_box.add_child(_make_label(str(option.get("display_name", option_id)), 24, COLOR_TEXT))
+		var option_title := _make_label(
+			str(option.get("display_name", option_id)),
+			24,
+			COLOR_TEXT
+		)
+		option_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text_box.add_child(option_title)
 		var details := _make_label(
 			"%s — %s" % [
 				str(option.get("description", "")),
@@ -635,15 +699,11 @@ func _build_approach_card(approach: Dictionary) -> PanelContainer:
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 8)
 	card.add_child(content)
-	var heading := HBoxContainer.new()
-	heading.add_theme_constant_override("separation", 12)
-	content.add_child(heading)
 	var title := _make_label(str(approach.get("display_name", "")), 28, COLOR_TEXT)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading.add_child(title)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(title)
 	var status_label := _make_label("Not adopted", 22, COLOR_MUTED)
-	status_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	heading.add_child(status_label)
+	content.add_child(status_label)
 	var description := _make_label(str(approach.get("description", "")), 22, COLOR_MUTED)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(description)
@@ -676,7 +736,9 @@ func _build_proposal_card(proposal: Dictionary) -> PanelContainer:
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 8)
 	card.add_child(content)
-	content.add_child(_make_label(str(proposal.get("title", "")), 28, COLOR_TEXT))
+	var proposal_title := _make_label(str(proposal.get("title", "")), 28, COLOR_TEXT)
+	proposal_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(proposal_title)
 	var description := _make_label(str(proposal.get("description", "")), 22, COLOR_MUTED)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(description)
@@ -712,7 +774,9 @@ func _build_event_card(event: Dictionary) -> PanelContainer:
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 8)
 	card.add_child(content)
-	content.add_child(_make_label(str(event.get("title", "")), 28, COLOR_TEXT))
+	var event_title := _make_label(str(event.get("title", "")), 28, COLOR_TEXT)
+	event_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(event_title)
 	var description := _make_label(str(event.get("description", "")), 22, COLOR_MUTED)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(description)
@@ -739,7 +803,9 @@ func _build_choice_row(choice: Dictionary, callback: Callable) -> Dictionary:
 	text_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text_box.add_theme_constant_override("separation", 2)
 	row.add_child(text_box)
-	text_box.add_child(_make_label(str(choice.get("label", "")), 24, COLOR_TEXT))
+	var choice_label := _make_label(str(choice.get("label", "")), 24, COLOR_TEXT)
+	choice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text_box.add_child(choice_label)
 	var details_text := str(choice.get("description", ""))
 	var effects_summary := str(choice.get("effects_summary", ""))
 	if not effects_summary.is_empty():
@@ -758,8 +824,8 @@ func _build_choice_row(choice: Dictionary, callback: Callable) -> Dictionary:
 
 func _make_choice_button(text: String) -> Button:
 	var button := _make_button(text)
-	button.custom_minimum_size = Vector2(170, 56)
-	button.add_theme_font_size_override("font_size", 22)
+	button.custom_minimum_size = Vector2(0, _sp(56))
+	button.add_theme_font_size_override("font_size", _sp(22))
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return button
 
@@ -968,7 +1034,13 @@ func _build_research_view() -> void:
 	scroll.add_child(content)
 
 	content.add_child(_make_label("Research", 38, COLOR_TEXT))
-	content.add_child(_make_label("Shared learning unlocks new capabilities.", 24, COLOR_MUTED))
+	var research_subtitle := _make_label(
+		"Shared learning unlocks new capabilities.",
+		24,
+		COLOR_MUTED
+	)
+	research_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(research_subtitle)
 
 	var research := _session.data.research
 	if research == null:
@@ -1016,15 +1088,12 @@ func _build_research_card(technology: Dictionary) -> PanelContainer:
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 8)
 	card.add_child(content)
-	var heading := HBoxContainer.new()
-	heading.add_theme_constant_override("separation", 12)
-	content.add_child(heading)
 	var title := _make_label(str(technology.get("display_name", "")), 28, COLOR_TEXT)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading.add_child(title)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(title)
 	var status_label := _make_label("", 22, COLOR_MUTED)
-	status_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	heading.add_child(status_label)
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(status_label)
 	var description := _make_label(str(technology.get("description", "")), 22, COLOR_MUTED)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(description)
@@ -1040,6 +1109,7 @@ func _build_research_card(technology: Dictionary) -> PanelContainer:
 		22,
 		COLOR_TEXT
 	)
+	cost_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(cost_label)
 	var prerequisites: Array = technology.get("prerequisites", [])
 	if not prerequisites.is_empty():
@@ -1059,7 +1129,8 @@ func _build_research_card(technology: Dictionary) -> PanelContainer:
 		prereq_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		content.add_child(prereq_label)
 	var missing_label := _make_label("", 22, COLOR_WARNING)
-	missing_label.custom_minimum_size = Vector2(0, 26)
+	missing_label.custom_minimum_size = Vector2(0, _sp(26))
+	missing_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(missing_label)
 	var button := _make_choice_button("Research")
 	button.pressed.connect(
@@ -1159,11 +1230,13 @@ func _build_federation_view() -> void:
 	scroll.add_child(content)
 
 	content.add_child(_make_label("Federation", 38, COLOR_TEXT))
-	content.add_child(_make_label(
+	var federation_subtitle := _make_label(
 		"Voluntary cooperation between communities that keep their own stocks and decisions.",
 		22,
 		COLOR_MUTED
-	))
+	)
+	federation_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(federation_subtitle)
 	var federation := _session.data.federation
 	if federation == null:
 		content.add_child(_make_label("Federation data could not be loaded.", 24, COLOR_WARNING))
@@ -1178,11 +1251,13 @@ func _build_federation_view() -> void:
 	var governance_box := VBoxContainer.new()
 	governance_box.add_theme_constant_override("separation", 6)
 	governance_panel.add_child(governance_box)
-	governance_box.add_child(_make_label(
+	var governance_title := _make_label(
 		str(federation.governance.get("display_name", "Federation council")),
 		28,
 		COLOR_TEXT
-	))
+	)
+	governance_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	governance_box.add_child(governance_title)
 	var governance_description := _make_label(
 		str(federation.governance.get("description", "")),
 		22,
@@ -1213,15 +1288,14 @@ func _build_federation_community_card(definition: Dictionary) -> PanelContainer:
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 6)
 	card.add_child(content)
-	var heading := HBoxContainer.new()
-	heading.add_theme_constant_override("separation", 12)
-	content.add_child(heading)
 	var title := _make_label(str(definition.get("display_name", "")), 28, COLOR_TEXT)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading.add_child(title)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(title)
 	var status_label := _make_label("", 22, COLOR_MUTED)
-	heading.add_child(status_label)
-	content.add_child(_make_label(str(definition.get("role", "")), 22, COLOR_ACCENT_DARK))
+	content.add_child(status_label)
+	var role_label := _make_label(str(definition.get("role", "")), 22, COLOR_ACCENT_DARK)
+	role_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(role_label)
 	var description := _make_label(str(definition.get("description", "")), 22, COLOR_MUTED)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(description)
@@ -1244,16 +1318,15 @@ func _build_federation_community_card(definition: Dictionary) -> PanelContainer:
 	var send_buttons: Dictionary = {}
 	var imports: Array = definition.get("imports", [])
 	if not imports.is_empty():
-		var send_row := HBoxContainer.new()
-		send_row.add_theme_constant_override("separation", 8)
+		content.add_child(_make_label("Send:", 20, COLOR_MUTED))
+		var send_row := HFlowContainer.new()
+		send_row.add_theme_constant_override("h_separation", 8)
+		send_row.add_theme_constant_override("v_separation", 8)
 		content.add_child(send_row)
-		var send_label := _make_label("Send:", 20, COLOR_MUTED)
-		send_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		send_row.add_child(send_label)
 		for resource_id in imports:
 			var button := _make_choice_button("Send 5 %s" % _resource_display_lower(str(resource_id)))
-			button.custom_minimum_size = Vector2(190, 52)
-			button.add_theme_font_size_override("font_size", 20)
+			button.custom_minimum_size = Vector2(0, TOUCH_MIN_HEIGHT)
+			button.add_theme_font_size_override("font_size", _sp(18))
 			button.pressed.connect(
 				_on_send_to_community_pressed.bind(
 					str(definition.get("id", "")),
@@ -1266,8 +1339,8 @@ func _build_federation_community_card(definition: Dictionary) -> PanelContainer:
 	var request_button := _make_choice_button(
 		"Request 5 %s" % _resource_display_lower(specialization)
 	)
-	request_button.custom_minimum_size = Vector2(220, 52)
-	request_button.add_theme_font_size_override("font_size", 20)
+	request_button.custom_minimum_size = Vector2(0, TOUCH_MIN_HEIGHT)
+	request_button.add_theme_font_size_override("font_size", _sp(18))
 	request_button.pressed.connect(
 		_on_request_from_community_pressed.bind(
 			str(definition.get("id", "")),
@@ -1294,14 +1367,12 @@ func _build_federation_project_card(project: Dictionary) -> PanelContainer:
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 6)
 	card.add_child(content)
-	var heading := HBoxContainer.new()
-	heading.add_theme_constant_override("separation", 12)
-	content.add_child(heading)
 	var title := _make_label(str(project.get("title", "")), 28, COLOR_TEXT)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading.add_child(title)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(title)
 	var status_label := _make_label("", 22, COLOR_MUTED)
-	heading.add_child(status_label)
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(status_label)
 	var description := _make_label(str(project.get("description", "")), 22, COLOR_MUTED)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(description)
@@ -1312,11 +1383,13 @@ func _build_federation_project_card(project: Dictionary) -> PanelContainer:
 	)
 	effects.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(effects)
-	content.add_child(_make_label(
+	var project_cost_label := _make_label(
 		"Cost: %s" % _format_cost(project.get("cost", {})),
 		22,
 		COLOR_TEXT
-	))
+	)
+	project_cost_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(project_cost_label)
 	var prerequisites: Array = project.get("prerequisites", [])
 	if not prerequisites.is_empty():
 		var names: Array[String] = []
@@ -1325,9 +1398,16 @@ func _build_federation_project_card(project: Dictionary) -> PanelContainer:
 				str(prerequisite_id)
 			)
 			names.append(str(prerequisite.get("title", prerequisite_id)))
-		content.add_child(_make_label("Requires: %s" % ", ".join(names), 20, COLOR_MUTED))
+		var prerequisite_label := _make_label(
+			"Requires: %s" % ", ".join(names),
+			20,
+			COLOR_MUTED
+		)
+		prerequisite_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		content.add_child(prerequisite_label)
 	var missing_label := _make_label("", 22, COLOR_WARNING)
-	missing_label.custom_minimum_size = Vector2(0, 26)
+	missing_label.custom_minimum_size = Vector2(0, _sp(26))
+	missing_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(missing_label)
 	var button := _make_choice_button("Complete project")
 	button.pressed.connect(
@@ -1463,10 +1543,10 @@ func _build_world_view() -> Control:
 	var overlay := MarginContainer.new()
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	overlay.add_theme_constant_override("margin_left", 10)
-	overlay.add_theme_constant_override("margin_top", 10)
-	overlay.add_theme_constant_override("margin_right", 10)
-	overlay.add_theme_constant_override("margin_bottom", 10)
+	overlay.add_theme_constant_override("margin_left", 8)
+	overlay.add_theme_constant_override("margin_top", 8)
+	overlay.add_theme_constant_override("margin_right", 8)
+	overlay.add_theme_constant_override("margin_bottom", 8)
 	root.add_child(overlay)
 
 	var column := VBoxContainer.new()
@@ -1483,10 +1563,10 @@ func _build_world_view() -> Control:
 	side_row.add_theme_constant_override("separation", 8)
 	column.add_child(side_row)
 
-	var goal_panel := _build_goal_panel()
-	goal_panel.custom_minimum_size = Vector2(360, 0)
-	goal_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	side_row.add_child(goal_panel)
+	_world_goal_panel = _build_goal_panel()
+	_world_goal_panel.custom_minimum_size = Vector2(GOAL_PANEL_WIDTH, 0)
+	_world_goal_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	side_row.add_child(_world_goal_panel)
 
 	var side_spacer := Control.new()
 	side_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1502,13 +1582,16 @@ func _build_world_view() -> Control:
 	_world_context_panel = _build_world_context_panel()
 	column.add_child(_world_context_panel)
 
-	_world_placement_hint = _make_label("", 18, COLOR_ACCENT_DARK)
+	_world_placement_hint = _make_label("", 16, COLOR_ACCENT_DARK, true)
 	_world_placement_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_world_placement_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_world_placement_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_add_text_outline(_world_placement_hint, 8, Color(1.0, 0.98, 0.94, 0.95))
 	_world_placement_hint.visible = false
 	column.add_child(_world_placement_hint)
 
-	column.add_child(_build_world_build_bar())
+	_world_build_bar = _build_world_build_bar()
+	column.add_child(_world_build_bar)
 	return root
 
 
@@ -1516,32 +1599,44 @@ func _build_resource_hud() -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override(
 		"panel",
-		_make_style(Color(1.0, 0.98, 0.94, 0.94), 16, 8, COLOR_BORDER, 1)
+		_make_style(Color(1.0, 0.98, 0.94, 0.96), 16, 8, COLOR_BORDER, 1)
 	)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 4)
+	content.add_theme_constant_override("separation", 6)
 	panel.add_child(content)
-	_world_stats_label = _make_label("", 19, COLOR_TEXT)
+	_world_stats_label = _make_label("", 18, COLOR_TEXT, true)
+	_world_stats_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(_world_stats_label)
-	var resources_row := HBoxContainer.new()
-	resources_row.add_theme_constant_override("separation", 4)
-	content.add_child(resources_row)
+	var resources_grid := GridContainer.new()
+	resources_grid.columns = 2
+	resources_grid.add_theme_constant_override("h_separation", 8)
+	resources_grid.add_theme_constant_override("v_separation", 4)
+	content.add_child(resources_grid)
 	for resource_id in _session.data.resource_ids:
 		var definition: ResourceDefinition = _session.data.resources[resource_id]
-		var box := VBoxContainer.new()
-		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		box.add_theme_constant_override("separation", 0)
-		resources_row.add_child(box)
+		var row := HBoxContainer.new()
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_theme_constant_override("separation", 4)
+		resources_grid.add_child(row)
 		var short_name := str(WORLD_RESOURCE_NAMES.get(
 			resource_id,
 			definition.display_name
 		))
-		box.add_child(_make_label(short_name, 12, COLOR_MUTED))
-		var stock_label := _make_label("0 / 0", 15, COLOR_TEXT)
-		box.add_child(stock_label)
-		var rate_label := _make_label("+0/m", 12, COLOR_MUTED)
-		box.add_child(rate_label)
+		var name_label := _make_label(short_name, 14, COLOR_MUTED)
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		name_label.clip_text = true
+		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		row.add_child(name_label)
+		var stock_label := _make_label("0 / 0", 17, COLOR_TEXT, true)
+		stock_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(stock_label)
+		var rate_label := _make_label("+0/m", 13, COLOR_MUTED)
+		rate_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		rate_label.custom_minimum_size = Vector2(90, 0)
+		rate_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(rate_label)
 		_hud_stock_labels[resource_id] = stock_label
 		_hud_rate_labels[resource_id] = rate_label
 	return panel
@@ -1555,24 +1650,31 @@ func _build_world_build_bar() -> PanelContainer:
 	)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 6)
+	content.add_theme_constant_override("separation", 8)
 	panel.add_child(content)
+	var tabs_scroll := ScrollContainer.new()
+	tabs_scroll.custom_minimum_size = Vector2(0, TOUCH_MIN_HEIGHT)
+	tabs_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	tabs_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	content.add_child(tabs_scroll)
 	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 6)
-	content.add_child(tabs)
+	tabs.add_theme_constant_override("separation", 8)
+	tabs_scroll.add_child(tabs)
 	for category in WORLD_BUILD_CATEGORIES:
 		var category_id := str(category.get("id", ""))
-		var tab := _make_choice_button(str(category.get("label", category_id)))
-		tab.custom_minimum_size = Vector2(0, 40)
-		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tab.add_theme_font_size_override("font_size", 15)
+		var tab := _make_tab_button(str(category.get("label", category_id)))
+		tab.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		tab.pressed.connect(_on_world_category_pressed.bind(category_id))
 		tabs.add_child(tab)
 		_world_category_buttons[category_id] = tab
-	_world_build_buttons_container = HFlowContainer.new()
-	_world_build_buttons_container.add_theme_constant_override("h_separation", 6)
-	_world_build_buttons_container.add_theme_constant_override("v_separation", 6)
-	content.add_child(_world_build_buttons_container)
+	var buttons_scroll := ScrollContainer.new()
+	buttons_scroll.custom_minimum_size = Vector2(0, 176)
+	buttons_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	buttons_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	content.add_child(buttons_scroll)
+	_world_build_buttons_container = HBoxContainer.new()
+	_world_build_buttons_container.add_theme_constant_override("separation", 8)
+	buttons_scroll.add_child(_world_build_buttons_container)
 	_populate_world_build_buttons()
 	return panel
 
@@ -1584,6 +1686,7 @@ func _populate_world_build_buttons() -> void:
 		_world_build_buttons_container.remove_child(child)
 		child.free()
 	_world_build_buttons.clear()
+	_world_build_card_labels.clear()
 	var building_ids: Array = []
 	for category in WORLD_BUILD_CATEGORIES:
 		if str(category.get("id", "")) == _world_build_category:
@@ -1594,60 +1697,105 @@ func _populate_world_build_buttons() -> void:
 		if not _session.data.buildings.has(building_id):
 			continue
 		var button := _make_choice_button("")
-		button.custom_minimum_size = Vector2(150, 72)
-		button.add_theme_font_size_override("font_size", 14)
+		button.custom_minimum_size = Vector2(400, 172)
+		button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		button.clip_contents = true
+		var card_margin := MarginContainer.new()
+		card_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		card_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card_margin.add_theme_constant_override("margin_left", 12)
+		card_margin.add_theme_constant_override("margin_right", 12)
+		card_margin.add_theme_constant_override("margin_top", 10)
+		card_margin.add_theme_constant_override("margin_bottom", 10)
+		button.add_child(card_margin)
+		var card_box := VBoxContainer.new()
+		card_box.alignment = BoxContainer.ALIGNMENT_CENTER
+		card_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card_box.add_theme_constant_override("separation", 2)
+		card_margin.add_child(card_box)
+		var name_label := _make_label("", 16, COLOR_WHITE, true)
+		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		card_box.add_child(name_label)
+		var detail_label := _make_label("", 14, COLOR_WHITE)
+		detail_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		card_box.add_child(detail_label)
 		button.pressed.connect(_on_world_build_button_pressed.bind(building_id))
 		_world_build_buttons_container.add_child(button)
 		_world_build_buttons[building_id] = button
+		_world_build_card_labels[building_id] = {
+			"name": name_label,
+			"detail": detail_label,
+		}
+
+
+func _format_world_cost(cost: Dictionary) -> String:
+	var parts: Array[String] = []
+	for resource_id in _session.data.resource_ids:
+		if not cost.has(resource_id):
+			continue
+		var short_name := str(WORLD_RESOURCE_NAMES.get(
+			resource_id,
+			resource_id
+		)).to_lower()
+		parts.append("%d %s" % [
+			int(round(float(cost[resource_id]))),
+			short_name,
+		])
+	return ", ".join(parts)
 
 
 func _build_world_context_panel() -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override(
 		"panel",
-		_make_style(COLOR_PANEL, 16, 10, COLOR_ACCENT_DARK, 2)
+		_make_style(COLOR_PANEL, 16, 12, COLOR_ACCENT_DARK, 3)
 	)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel.visible = false
 	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 4)
+	content.add_theme_constant_override("separation", 8)
 	panel.add_child(content)
 	var title_row := HBoxContainer.new()
-	title_row.add_theme_constant_override("separation", 8)
+	title_row.add_theme_constant_override("separation", 10)
 	content.add_child(title_row)
-	_world_context_title = _make_label("", 22, COLOR_TEXT)
+	_world_context_title = _make_label("", 22, COLOR_TEXT, true)
 	_world_context_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_world_context_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_world_context_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title_row.add_child(_world_context_title)
-	_world_context_close_button = _make_choice_button("Close")
-	_world_context_close_button.custom_minimum_size = Vector2(84, 38)
-	_world_context_close_button.add_theme_font_size_override("font_size", 15)
+	_world_context_close_button = _make_tab_button("Close")
+	_world_context_close_button.custom_minimum_size = Vector2(140, TOUCH_MIN_HEIGHT)
+	_world_context_close_button.add_theme_font_size_override("font_size", _sp(15))
+	_world_context_close_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_world_context_close_button.pressed.connect(_on_world_context_close)
 	title_row.add_child(_world_context_close_button)
-	_world_context_body = _make_label("", 16, COLOR_MUTED)
+	_world_context_body = _make_label("", 17, COLOR_MUTED)
 	_world_context_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(_world_context_body)
 	var buttons_row := HBoxContainer.new()
-	buttons_row.add_theme_constant_override("separation", 6)
+	buttons_row.add_theme_constant_override("separation", 8)
 	content.add_child(buttons_row)
 	_world_context_minus_button = _make_choice_button("-")
-	_world_context_minus_button.custom_minimum_size = Vector2(50, 44)
-	_world_context_minus_button.add_theme_font_size_override("font_size", 22)
+	_world_context_minus_button.custom_minimum_size = Vector2(108, 112)
+	_world_context_minus_button.add_theme_font_size_override("font_size", _sp(24))
 	_world_context_minus_button.pressed.connect(_on_world_worker_minus)
 	buttons_row.add_child(_world_context_minus_button)
 	_world_context_plus_button = _make_choice_button("+")
-	_world_context_plus_button.custom_minimum_size = Vector2(50, 44)
-	_world_context_plus_button.add_theme_font_size_override("font_size", 22)
+	_world_context_plus_button.custom_minimum_size = Vector2(108, 112)
+	_world_context_plus_button.add_theme_font_size_override("font_size", _sp(24))
 	_world_context_plus_button.pressed.connect(_on_world_worker_plus)
 	buttons_row.add_child(_world_context_plus_button)
 	_world_context_collect_button = _make_choice_button("Harvest")
-	_world_context_collect_button.custom_minimum_size = Vector2(140, 44)
-	_world_context_collect_button.add_theme_font_size_override("font_size", 17)
+	_world_context_collect_button.custom_minimum_size = Vector2(220, 112)
+	_world_context_collect_button.add_theme_font_size_override("font_size", _sp(18))
 	_world_context_collect_button.pressed.connect(_on_world_context_collect)
 	buttons_row.add_child(_world_context_collect_button)
 	_world_context_primary_button = _make_choice_button("Upgrade")
-	_world_context_primary_button.custom_minimum_size = Vector2(200, 44)
+	_world_context_primary_button.custom_minimum_size = Vector2(280, 112)
 	_world_context_primary_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_world_context_primary_button.add_theme_font_size_override("font_size", 17)
+	_world_context_primary_button.add_theme_font_size_override("font_size", _sp(18))
 	_world_context_primary_button.pressed.connect(_on_world_context_primary)
 	buttons_row.add_child(_world_context_primary_button)
 	return panel
@@ -1663,20 +1811,23 @@ func _build_scrollable_community_content() -> ScrollContainer:
 	content.add_theme_constant_override("separation", 14)
 	scroll.add_child(content)
 	content.add_child(_make_label("Community", 38, COLOR_TEXT))
-	content.add_child(_make_label(
+	var community_subtitle := _make_label(
 		"People, wellbeing, services, ecology and detailed stocks.",
 		22,
 		COLOR_MUTED
-	))
-	var actions_row := HBoxContainer.new()
-	actions_row.add_theme_constant_override("separation", 8)
+	)
+	community_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(community_subtitle)
+	var actions_row := HFlowContainer.new()
+	actions_row.add_theme_constant_override("h_separation", 8)
+	actions_row.add_theme_constant_override("v_separation", 8)
 	content.add_child(actions_row)
 	_meal_button = _make_choice_button("Share meal (5 food)")
-	_meal_button.add_theme_font_size_override("font_size", 20)
+	_meal_button.add_theme_font_size_override("font_size", _sp(20))
 	_meal_button.pressed.connect(_on_share_meal_pressed)
 	actions_row.add_child(_meal_button)
 	_auto_assign_button = _make_choice_button("Assign idle workers")
-	_auto_assign_button.add_theme_font_size_override("font_size", 20)
+	_auto_assign_button.add_theme_font_size_override("font_size", _sp(20))
 	_auto_assign_button.pressed.connect(_on_auto_assign_pressed)
 	actions_row.add_child(_auto_assign_button)
 	_tutorial_panel = _build_tutorial_panel()
@@ -1700,32 +1851,35 @@ func _build_goal_panel() -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override(
 		"panel",
-		_make_style(COLOR_CARD, 16, 10, COLOR_ACCENT, 2)
+		_make_style(COLOR_CARD, 16, 12, COLOR_ACCENT, 3)
 	)
 	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 4)
+	content.add_theme_constant_override("separation", 6)
 	panel.add_child(content)
 	var heading := HBoxContainer.new()
 	heading.add_theme_constant_override("separation", 8)
 	content.add_child(heading)
-	_goal_title_label = _make_label("", 20, COLOR_ACCENT_DARK)
+	_goal_title_label = _make_label("", 22, COLOR_ACCENT_DARK, true)
 	_goal_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_goal_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	heading.add_child(_goal_title_label)
-	_goal_progress_label = _make_label("", 15, COLOR_MUTED)
+	_goal_progress_label = _make_label("", 14, COLOR_MUTED)
+	_goal_progress_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	heading.add_child(_goal_progress_label)
-	_goal_description_label = _make_label("", 16, COLOR_TEXT)
+	_goal_description_label = _make_label("", 17, COLOR_TEXT)
 	_goal_description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(_goal_description_label)
 	var footer := HBoxContainer.new()
-	footer.add_theme_constant_override("separation", 6)
+	footer.add_theme_constant_override("separation", 8)
 	content.add_child(footer)
-	_goal_reward_label = _make_label("", 15, COLOR_ACCENT_DARK)
+	_goal_reward_label = _make_label("", 14, COLOR_ACCENT_DARK, true)
 	_goal_reward_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_goal_reward_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_goal_reward_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	footer.add_child(_goal_reward_label)
 	_goal_claim_button = _make_choice_button("Claim reward")
-	_goal_claim_button.custom_minimum_size = Vector2(116, 38)
-	_goal_claim_button.add_theme_font_size_override("font_size", 15)
+	_goal_claim_button.custom_minimum_size = Vector2(220, 100)
+	_goal_claim_button.add_theme_font_size_override("font_size", _sp(17))
 	_goal_claim_button.pressed.connect(_on_claim_goal_pressed)
 	footer.add_child(_goal_claim_button)
 	return panel
@@ -1830,6 +1984,11 @@ func _refresh_world_ui() -> void:
 	_world.set_placement_mode(_placement_building_id)
 	_refresh_world_build_bar()
 	_refresh_world_context()
+	var has_context := _world_context_panel != null and _world_context_panel.visible
+	if _world_goal_panel != null:
+		_world_goal_panel.visible = not has_context
+	if _world_build_bar != null:
+		_world_build_bar.visible = not has_context
 	if not _placement_building_id.is_empty() \
 			and _session.data.buildings.has(_placement_building_id):
 		var placement_def: BuildingDefinition = _session.data.buildings[
@@ -1849,7 +2008,9 @@ func _refresh_world_build_bar() -> void:
 		return
 	for category_id in _world_category_buttons:
 		var tab: Button = _world_category_buttons[category_id]
-		tab.disabled = str(category_id) == _world_build_category
+		var active := str(category_id) == _world_build_category
+		tab.disabled = active
+		_style_tab_button(tab, active)
 	for building_id in _world_build_buttons:
 		var button: Button = _world_build_buttons[building_id]
 		var definition: BuildingDefinition = _session.data.buildings[building_id]
@@ -1857,31 +2018,43 @@ func _refresh_world_build_bar() -> void:
 			building_id,
 			definition.display_name
 		))
+		var labels: Dictionary = _world_build_card_labels.get(building_id, {})
+		var name_label: Label = labels.get("name")
+		var detail_label: Label = labels.get("detail")
+		if name_label == null or detail_label == null:
+			continue
 		var level := _session.get_level(building_id)
 		var construction := _session.get_construction_info(building_id)
 		var unlocked := _session.is_building_unlocked(building_id)
+		var detail_text := ""
+		name_label.text = short_name
 		if not unlocked and level <= 0:
-			button.text = "%s\nLocked" % short_name
+			detail_text = "Locked"
 			button.disabled = true
 		elif not construction.is_empty():
 			var remaining := int(ceilf(float(construction.get("remaining", 0.0))))
-			button.text = "%s\nBuilding %ds" % [short_name, remaining]
+			detail_text = "Building %ds" % remaining
 			button.disabled = true
 		elif level > 0:
-			button.text = "%s\nBuilt Lv %d" % [short_name, level]
+			detail_text = "Built Lv %d" % level
 			button.disabled = true
 		else:
 			var cost := _session.get_next_cost(building_id)
 			var missing := _session.get_missing_for_cost(cost)
 			if building_id == _placement_building_id:
-				button.text = "▾ %s\nTap a plot" % short_name
+				detail_text = "Tap an empty plot"
+				name_label.text = "▾ %s" % short_name
 			else:
-				button.text = "%s\n%s" % [short_name, _format_cost(cost)]
+				detail_text = _format_world_cost(cost)
 			button.disabled = not missing.is_empty()
 			button.tooltip_text = "%s — %s" % [
 				definition.display_name,
 				_format_cost(cost),
 			]
+		detail_label.text = detail_text
+		var label_color := COLOR_WHITE if not button.disabled else COLOR_DISABLED_TEXT
+		name_label.add_theme_color_override("font_color", label_color)
+		detail_label.add_theme_color_override("font_color", label_color)
 
 
 func _refresh_world_context() -> void:
@@ -2197,6 +2370,7 @@ func _build_tutorial_panel() -> PanelContainer:
 	]
 	for step_text in step_texts:
 		var label := _make_label("[ ] %s" % step_text, 22, COLOR_TEXT)
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		content.add_child(label)
 		_tutorial_step_labels.append(label)
 	return panel
@@ -2242,7 +2416,13 @@ func _build_settings_view() -> void:
 	content.add_theme_constant_override("separation", 14)
 	scroll.add_child(content)
 	content.add_child(_make_label("Settings", 38, COLOR_TEXT))
-	content.add_child(_make_label("Accessibility, feedback and onboarding preferences.", 22, COLOR_MUTED))
+	var settings_subtitle := _make_label(
+		"Accessibility, feedback and onboarding preferences.",
+		22,
+		COLOR_MUTED
+	)
+	settings_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(settings_subtitle)
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override(
 		"panel",
@@ -2282,7 +2462,7 @@ func _build_settings_view() -> void:
 	reset_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	reset_box.add_child(reset_note)
 	_new_game_button = _make_choice_button("Start a new settlement")
-	_new_game_button.add_theme_font_size_override("font_size", 20)
+	_new_game_button.add_theme_font_size_override("font_size", _sp(20))
 	_new_game_button.pressed.connect(_on_new_game_pressed)
 	reset_box.add_child(_new_game_button)
 	_new_game_confirm_row = HBoxContainer.new()
@@ -2298,11 +2478,11 @@ func _build_settings_view() -> void:
 	confirm_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_new_game_confirm_row.add_child(confirm_label)
 	_new_game_cancel_button = _make_choice_button("Cancel")
-	_new_game_cancel_button.add_theme_font_size_override("font_size", 18)
+	_new_game_cancel_button.add_theme_font_size_override("font_size", _sp(18))
 	_new_game_cancel_button.pressed.connect(_on_new_game_cancel)
 	_new_game_confirm_row.add_child(_new_game_cancel_button)
 	_new_game_confirm_button = _make_choice_button("Erase and restart")
-	_new_game_confirm_button.add_theme_font_size_override("font_size", 18)
+	_new_game_confirm_button.add_theme_font_size_override("font_size", _sp(18))
 	_new_game_confirm_button.pressed.connect(_on_new_game_confirmed)
 	_new_game_confirm_row.add_child(_new_game_confirm_button)
 
@@ -2313,6 +2493,8 @@ func _add_setting_row(box: VBoxContainer, label_text: String, callback: Callable
 	box.add_child(row)
 	var label := _make_label(label_text, 24, COLOR_TEXT)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(label)
 	var button := _make_choice_button("On")
 	button.pressed.connect(callback)
@@ -2471,13 +2653,17 @@ func _build_people_panel() -> PanelContainer:
 	_growth_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_growth_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_growth_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_growth_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	heading_row.add_child(_growth_label)
 
 	_population_label = _make_label("", 24, COLOR_TEXT)
+	_population_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(_population_label)
 	_workforce_label = _make_label("", 24, COLOR_TEXT)
+	_workforce_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(_workforce_label)
 	_food_demand_label = _make_label("", 24, COLOR_TEXT)
+	_food_demand_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(_food_demand_label)
 	return panel
 
@@ -2524,19 +2710,16 @@ func _build_services_panel() -> PanelContainer:
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 8)
 	panel.add_child(content)
-	var heading_row := HBoxContainer.new()
-	content.add_child(heading_row)
-	heading_row.add_child(_make_label("Public services", 28, COLOR_TEXT))
+	content.add_child(_make_label("Public services", 28, COLOR_TEXT))
 	_services_summary_label = _make_label("", 22, COLOR_MUTED)
-	_services_summary_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_services_summary_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	heading_row.add_child(_services_summary_label)
+	_services_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(_services_summary_label)
 	var services := _session.data.services
 	if services == null:
 		content.add_child(_make_label("Service data could not be loaded.", 22, COLOR_WARNING))
 		return panel
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 1
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 6)
 	content.add_child(grid)
@@ -2559,19 +2742,16 @@ func _build_ecology_panel() -> PanelContainer:
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 8)
 	panel.add_child(content)
-	var heading_row := HBoxContainer.new()
-	content.add_child(heading_row)
-	heading_row.add_child(_make_label("Ecology", 28, COLOR_TEXT))
+	content.add_child(_make_label("Ecology", 28, COLOR_TEXT))
 	_ecology_summary_label = _make_label("", 22, COLOR_MUTED)
-	_ecology_summary_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ecology_summary_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	heading_row.add_child(_ecology_summary_label)
+	_ecology_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(_ecology_summary_label)
 	var ecology := _session.data.ecology
 	if ecology == null:
 		content.add_child(_make_label("Ecology data could not be loaded.", 22, COLOR_WARNING))
 		return panel
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 1
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 6)
 	content.add_child(grid)
@@ -2599,10 +2779,11 @@ func _build_resources_panel() -> PanelContainer:
 	_housing_label = _make_label("", 24, COLOR_MUTED)
 	_housing_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_housing_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_housing_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	heading_row.add_child(_housing_label)
 
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 1
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 12)
 	content.add_child(grid)
@@ -2645,17 +2826,13 @@ func _build_building_card(building_id: String) -> PanelContainer:
 	content.add_theme_constant_override("separation", 8)
 	card.add_child(content)
 
-	var heading := HBoxContainer.new()
-	heading.add_theme_constant_override("separation", 12)
-	content.add_child(heading)
-
 	var name_label := _make_label(definition.display_name, 30, COLOR_TEXT)
-	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading.add_child(name_label)
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(name_label)
 
 	var level_label := _make_label("", 24, COLOR_ACCENT)
-	level_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	heading.add_child(level_label)
+	level_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(level_label)
 
 	var description_label := _make_label(definition.description, 22, COLOR_MUTED)
 	description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2684,14 +2861,14 @@ func _build_building_card(building_id: String) -> PanelContainer:
 		worker_row.add_child(workers_label)
 
 		assign_minus_button = _make_button("-")
-		assign_minus_button.custom_minimum_size = Vector2(72, 64)
-		assign_minus_button.add_theme_font_size_override("font_size", 34)
+		assign_minus_button.custom_minimum_size = Vector2(104, 104)
+		assign_minus_button.add_theme_font_size_override("font_size", _sp(24))
 		assign_minus_button.pressed.connect(_on_unassign_pressed.bind(building_id))
 		worker_row.add_child(assign_minus_button)
 
 		assign_plus_button = _make_button("+")
-		assign_plus_button.custom_minimum_size = Vector2(72, 64)
-		assign_plus_button.add_theme_font_size_override("font_size", 34)
+		assign_plus_button.custom_minimum_size = Vector2(104, 104)
+		assign_plus_button.add_theme_font_size_override("font_size", _sp(24))
 		assign_plus_button.pressed.connect(_on_assign_pressed.bind(building_id))
 		worker_row.add_child(assign_plus_button)
 
@@ -2700,7 +2877,7 @@ func _build_building_card(building_id: String) -> PanelContainer:
 	content.add_child(cost_label)
 
 	var missing_label := _make_label("", 22, COLOR_WARNING)
-	missing_label.custom_minimum_size = Vector2(0, 28)
+	missing_label.custom_minimum_size = Vector2(0, _sp(28))
 	missing_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(missing_label)
 
@@ -3417,24 +3594,45 @@ func _show_message(text: String, color: Color) -> void:
 	_message_time = 3.0
 
 
-func _make_label(text: String, font_size: int, color: Color) -> Label:
+func _sp(base: int) -> int:
+	return int(round(float(base) * UI_TEXT_SCALE))
+
+
+func _get_bold_font() -> Font:
+	if _bold_font == null:
+		var variation := FontVariation.new()
+		variation.base_font = ThemeDB.fallback_font
+		variation.variation_embolden = 0.8
+		_bold_font = variation
+	return _bold_font
+
+
+func _add_text_outline(label: Label, outline_size: int, color: Color) -> void:
+	label.add_theme_constant_override("outline_size", outline_size)
+	label.add_theme_color_override("font_outline_color", color)
+
+
+func _make_label(text: String, font_size: int, color: Color, bold: bool = false) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_font_size_override("font_size", _sp(font_size))
 	label.add_theme_color_override("font_color", color)
+	if bold or font_size >= 26:
+		label.add_theme_font_override("font", _get_bold_font())
 	return label
 
 
 func _make_button(text: String) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.custom_minimum_size = Vector2(0, 68)
-	button.add_theme_font_size_override("font_size", 28)
+	button.custom_minimum_size = Vector2(0, _sp(68))
+	button.add_theme_font_override("font", _get_bold_font())
+	button.add_theme_font_size_override("font_size", _sp(28))
 	button.add_theme_color_override("font_color", COLOR_WHITE)
 	button.add_theme_color_override("font_hover_color", COLOR_WHITE)
 	button.add_theme_color_override("font_pressed_color", COLOR_WHITE)
 	button.add_theme_color_override("font_focus_color", COLOR_WHITE)
-	button.add_theme_color_override("font_disabled_color", COLOR_MUTED)
+	button.add_theme_color_override("font_disabled_color", COLOR_DISABLED_TEXT)
 	button.add_theme_stylebox_override("normal", _make_button_style(COLOR_ACCENT))
 	button.add_theme_stylebox_override("hover", _make_button_style(COLOR_ACCENT_DARK))
 	button.add_theme_stylebox_override("pressed", _make_button_style(COLOR_ACCENT_DARK))
@@ -3443,18 +3641,78 @@ func _make_button(text: String) -> Button:
 	return button
 
 
-func _make_button_style(background: Color) -> StyleBoxFlat:
+func _make_tab_button(text: String) -> Button:
+	var button := _make_choice_button(text)
+	button.custom_minimum_size = Vector2(0, TOUCH_MIN_HEIGHT)
+	button.add_theme_font_size_override("font_size", _sp(17))
+	_style_tab_button(button, false)
+	return button
+
+
+func _style_tab_button(button: Button, active: bool) -> void:
+	if active:
+		button.add_theme_stylebox_override("disabled", _make_outlined_button_style(
+			COLOR_ACCENT_DARK, 14.0, 10.0, COLOR_ACCENT_DARK, 2))
+		button.add_theme_stylebox_override("normal", _make_outlined_button_style(
+			COLOR_ACCENT_DARK, 14.0, 10.0, COLOR_ACCENT_DARK, 2))
+		button.add_theme_stylebox_override("hover", _make_outlined_button_style(
+			COLOR_ACCENT_DARK, 14.0, 10.0, COLOR_ACCENT_DARK, 2))
+		button.add_theme_stylebox_override("pressed", _make_outlined_button_style(
+			COLOR_ACCENT_DARK, 14.0, 10.0, COLOR_ACCENT_DARK, 2))
+		button.add_theme_color_override("font_disabled_color", COLOR_WHITE)
+		button.add_theme_color_override("font_color", COLOR_WHITE)
+	else:
+		button.add_theme_stylebox_override("normal", _make_outlined_button_style(
+			COLOR_PANEL, 14.0, 10.0))
+		button.add_theme_stylebox_override("hover", _make_outlined_button_style(
+			COLOR_CARD, 14.0, 10.0))
+		button.add_theme_stylebox_override("pressed", _make_outlined_button_style(
+			COLOR_CARD, 14.0, 10.0))
+		button.add_theme_stylebox_override("focus", _make_outlined_button_style(
+			COLOR_PANEL, 14.0, 10.0))
+		button.add_theme_color_override("font_color", COLOR_ACCENT_DARK)
+		button.add_theme_color_override("font_hover_color", COLOR_ACCENT_DARK)
+		button.add_theme_color_override("font_pressed_color", COLOR_ACCENT_DARK)
+		button.add_theme_color_override("font_focus_color", COLOR_ACCENT_DARK)
+
+
+func _make_button_style(
+	background: Color,
+	h_padding: float = 28.0,
+	v_padding: float = 16.0,
+	radius: int = 24
+) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = background
-	style.corner_radius_top_left = 16
-	style.corner_radius_top_right = 16
-	style.corner_radius_bottom_left = 16
-	style.corner_radius_bottom_right = 16
-	style.content_margin_left = 20
-	style.content_margin_right = 20
-	style.content_margin_top = 12
-	style.content_margin_bottom = 12
+	style.corner_radius_top_left = radius
+	style.corner_radius_top_right = radius
+	style.corner_radius_bottom_left = radius
+	style.corner_radius_bottom_right = radius
+	style.content_margin_left = h_padding
+	style.content_margin_right = h_padding
+	style.content_margin_top = v_padding
+	style.content_margin_bottom = v_padding
 	return style
+
+
+func _make_outlined_button_style(
+	background: Color,
+	h_padding: float = 28.0,
+	v_padding: float = 16.0,
+	border_color: Color = COLOR_ACCENT,
+	border_width: int = 2
+) -> StyleBoxFlat:
+	var style := _make_button_style(background, h_padding, v_padding)
+	style.border_color = border_color
+	style.border_width_left = border_width
+	style.border_width_right = border_width
+	style.border_width_top = border_width
+	style.border_width_bottom = border_width
+	return style
+
+
+func _make_outline_button_style(background: Color) -> StyleBoxFlat:
+	return _make_outlined_button_style(background, 24.0, 12.0)
 
 
 func _make_style(
@@ -3466,14 +3724,16 @@ func _make_style(
 ) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = background
-	style.corner_radius_top_left = radius
-	style.corner_radius_top_right = radius
-	style.corner_radius_bottom_left = radius
-	style.corner_radius_bottom_right = radius
-	style.content_margin_left = margin
-	style.content_margin_right = margin
-	style.content_margin_top = margin
-	style.content_margin_bottom = margin
+	var scaled_radius := int(round(float(radius) * UI_METRIC_SCALE))
+	var scaled_margin := int(round(float(margin) * UI_METRIC_SCALE))
+	style.corner_radius_top_left = scaled_radius
+	style.corner_radius_top_right = scaled_radius
+	style.corner_radius_bottom_left = scaled_radius
+	style.corner_radius_bottom_right = scaled_radius
+	style.content_margin_left = scaled_margin
+	style.content_margin_right = scaled_margin
+	style.content_margin_top = scaled_margin
+	style.content_margin_bottom = scaled_margin
 	if border_width > 0:
 		style.border_width_left = border_width
 		style.border_width_right = border_width
