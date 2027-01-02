@@ -1,7 +1,7 @@
 # NEXT_STEPS — LA COMUNA
 
 ## Project status
-- Overall status: Milestones M0–M13 delivered plus playability iterations; releases `v0.1.0`–`v0.3.0` published; GitHub Actions tests and signed Android release green; 137 tests passing.
+- Overall status: Milestones M0–M13 delivered plus playability iterations; releases `v0.1.0`–`v0.3.0` published; GitHub Actions tests and signed Android release green; 138 tests passing.
 - Last completed delivery: all 17 ComfyUI isometric building sprites generated/integrated + mobile playability UI pass (mobile-scale text and touch targets, focused context bottom sheet, compact HUD, scrollable build cards, readable world markers).
 - Current implementation status: Runnable Godot 4.8 with an isometric Settlement world (7x7 plots, pan/zoom, build bar, contextual building/tile actions, land unlock, residents, construction/harvest feedback), Community (quick actions, onboarding, people, wellbeing, services, ecology, resources, detailed building cards), Assembly, Research, Federation and Settings; 8 guided goals; save schema v13; ComfyUI UI art + isometric sprites for all 17 world buildings (procedural fallback kept as safety net).
 - Remaining: real-device Android testing/store review (see `docs/RELEASE.md`), and player feedback on whether the guided loop feels more Township-like.
@@ -10,7 +10,7 @@
 - Generated the remaining 13 isometric building sprites with local ComfyUI (`energy`, `workshop`, `storehouse`, `assembly_hall`, `learning_centre`, `library`, `greenhouse`, `clinic`, `community_centre`, `community_transport`, `automated_workshop`, `recycling_centre`, `solar_array`); keyed magenta backgrounds, trimmed, imported and documented with prompts/seeds in `assets/world/README.md`.
 - Cleaned pink chroma spill from greenhouse glass panes; procedural isometric fallback kept only as a safety net when a sprite is missing.
 - Test `test_all_building_sprites_are_present` verifies all 17 sprite files resolve and load as textures.
-- Full suite: 137 tests, 0 failures.
+- Full suite: 138 tests, 0 failures.
 
 ## Previous delivery — mobile playability and legibility pass
 - Mobile-first UI scale in `scripts/ui/settlement_screen.gd`: text sizes scale 2x from the desktop-authored base (body ~40–44 px, headings 52–76 px on the 1080×1920 canvas), bold `FontVariation` on headings/buttons/numbers, panel padding and radii scaled 1.5x, and higher-contrast disabled button text.
@@ -19,13 +19,13 @@
 - Context focus mode: tapping a building or locked plot hides the goal card and build bar and shows a full-width contextual bottom sheet above the map; closing it restores both. Keeps the map visible while acting.
 - World readability: default zoom 1.35, tap slop 28 px, bold 34 px construction/harvest/floating markers, 28 px harvest bubbles, thicker progress bars, and a lower vertical content bias so the map centers in the free area between overlays.
 - Responsive at 1.25x text size: compact 2-column HUD rows, scrollable build category tabs, wrapping action buttons and long labels across Community/Assembly/Research/Federation/Settings.
-- Tests: `tests/test_world.gd::test_mobile_playability_sizes_and_context_focus` covers touch/text metrics, focus-mode visibility and readable labels; full suite 137 tests pass.
+- Tests: `tests/test_world.gd::test_mobile_playability_sizes_and_context_focus` covers touch/text metrics, focus-mode visibility and readable labels; full suite 138 tests pass.
 
 ## Previous delivery — world layout/sprite footprint fix
 - Calibrated building sprite footprint to ~1.22 tiles wide anchored at ground-diamond centre (68% height, +5% scale per level), removing floating/overlapping look from tall sprites.
 - New-game default layout keeps center plaza open: housing (2,2), garden (4,3); all default preferred tiles made unique.
 - Placement mode now prioritizes empty unlocked ground tiles over overlapping foreground sprites.
-- Tests updated/added for spaced layout and placement priority; 137 tests pass.
+- Tests updated/added for spaced layout and placement priority; 138 tests pass.
 
 ## Previous delivery — in-app new settlement reset for Android
 - Settings → New settlement removes `savegame.json`, `.bak` and `.tmp` after a two-step confirmation, creates a fresh session, resets world/camera/UI and writes the fresh save immediately; settings are kept.
@@ -57,7 +57,7 @@
 - Tests: `tests/test_goals.gd` covers data validation, full 8-goal progression, incomplete-condition blocks, reward overflow handling, save roundtrip/v10 migration and goal/HUD UI.
 
 ## Tests performed
-- `godot --headless --path . -s res://tests/run_tests.gd` → 137 tests, 0 failures.
+- `godot --headless --path . -s res://tests/run_tests.gd` → 138 tests, 0 failures.
 - `godot --headless --path . --quit-after 2` → main scene loads and exits 0.
 - Manual portrait render check at 540×960 (1080×1920 canvas) for Settlement default, context sheet, placement mode, Community, Assembly, Research, Federation and Settings, plus 1.25x text-size mode.
 

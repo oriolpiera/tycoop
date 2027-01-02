@@ -419,3 +419,34 @@ func test_mobile_playability_sizes_and_context_focus() -> void:
 	if FileAccess.file_exists(settings_path):
 		DirAccess.remove_absolute(settings_path)
 	_cleanup()
+
+func test_tap_on_enlarged_harvest_bubble_collects_building() -> void:
+	_cleanup()
+	var settings_path := "user://test_lacomuna_world_bubble_settings.cfg"
+	if FileAccess.file_exists(settings_path):
+		DirAccess.remove_absolute(settings_path)
+	var scene: PackedScene = load("res://scenes/settlement/settlement_screen.tscn")
+	var screen: Control = scene.instantiate()
+	screen.set("save_path", TEST_SAVE_PATH)
+	screen.set("settings_path", settings_path)
+	screen.call("_ready")
+	var session: GameSession = screen.get("_session")
+	var world: SettlementWorld = screen.get("_world")
+	session.state.set_collection_ready("garden", 1)
+	screen.call("_refresh_ui")
+	var garden_tile := session.get_building_tile("garden")
+	var garden_center := world.tile_to_screen(garden_tile)
+	var anchor := world._building_anchor("garden", garden_center, 1)
+	var bubble_center := world._building_bubble_center(anchor)
+	assert_eq(world.building_at_screen(bubble_center), "garden",
+		"bubble center hits garden building")
+	var food_before: float = session.state.get_stock("food")
+	world._emit_tap(bubble_center)
+	assert_eq(session.get_collection_ready("garden"), 0,
+		"tapping bubble harvests garden")
+	assert_almost_eq(session.state.get_stock("food"), food_before + 0.8, 0.0001)
+	assert_eq(screen.get("_world_selected_tile"), garden_tile)
+	screen.free()
+	if FileAccess.file_exists(settings_path):
+		DirAccess.remove_absolute(settings_path)
+	_cleanup()

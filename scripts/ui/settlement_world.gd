@@ -435,30 +435,67 @@ func building_at_screen(screen_pos: Vector2) -> String:
 	return str(candidates[0].get("id", ""))
 
 
+func _building_anchor(building_id: String, center: Vector2, level: int) -> Vector2:
+	var z := _zoom
+	if level <= 0:
+		return Vector2(center.x, center.y - 150.0 * z)
+	var texture: Texture2D = _textures.get(building_id)
+	if texture != null:
+		var level_scale := 1.0 + SPRITE_LEVEL_GROWTH * float(maxi(0, level - 1))
+		var sprite_w := TILE_W * SPRITE_WIDTH_FACTOR * level_scale * z
+		var sprite_h := sprite_w * float(texture.get_height()) / float(texture.get_width())
+		var top_left := center - Vector2(sprite_w * 0.5, sprite_h * SPRITE_ANCHOR_Y)
+		return Vector2(center.x, top_left.y - 14.0 * z)
+	var wall_h := (58.0 + 6.0 * float(maxi(0, level - 1))) * z
+	return Vector2(center.x, center.y - wall_h * 1.8 - 12.0 * z)
+
+
+func _building_bubble_center(anchor: Vector2) -> Vector2:
+	return anchor + Vector2(34.0 * _zoom, -14.0 * _zoom)
+
+
+func _bubble_tap_radius() -> float:
+	return BUBBLE_RADIUS + 3.0
+
+
 func _building_hit_rect(building_id: String, center: Vector2, level: int) -> Rect2:
 	var z := _zoom
 	var half_w := TILE_W * 0.5 * z
 	var half_h := TILE_H * 0.5 * z
 	var texture: Texture2D = _textures.get(building_id)
 	if level <= 0:
-		return Rect2(
+		var site_anchor := _building_anchor(building_id, center, level)
+		var site_rect := Rect2(
 			center - Vector2(half_w * 0.75, 142.0 * z),
 			Vector2(half_w * 1.5, 142.0 * z + half_h * 0.85)
 		)
+		return site_rect.merge(
+			Rect2(site_anchor - Vector2(30.0 * z, 22.0 * z), Vector2(60.0 * z, 44.0 * z))
+		)
+	var rect: Rect2
 	if texture != null:
 		var level_scale := 1.0 + SPRITE_LEVEL_GROWTH * float(maxi(0, level - 1))
 		var sprite_w := TILE_W * SPRITE_WIDTH_FACTOR * level_scale * z
 		var sprite_h := sprite_w * float(texture.get_height()) / float(texture.get_width())
 		var top_left := center - Vector2(sprite_w * 0.5, sprite_h * SPRITE_ANCHOR_Y)
-		return Rect2(
+		rect = Rect2(
 			top_left - Vector2(2.0, 26.0 * z),
 			Vector2(sprite_w + 4.0, sprite_h + 26.0 * z + half_h * 0.35)
 		)
-	var wall_h := (58.0 + 6.0 * float(maxi(0, level - 1))) * z
-	return Rect2(
-		center - Vector2(half_w * 0.72, wall_h * 1.85 + 18.0 * z),
-		Vector2(half_w * 1.44, wall_h * 1.85 + 18.0 * z + half_h * 0.85)
+	else:
+		var wall_h := (58.0 + 6.0 * float(maxi(0, level - 1))) * z
+		rect = Rect2(
+			center - Vector2(half_w * 0.72, wall_h * 1.85 + 18.0 * z),
+			Vector2(half_w * 1.44, wall_h * 1.85 + 18.0 * z + half_h * 0.85)
+		)
+	var anchor := _building_anchor(building_id, center, level)
+	var bubble_center := _building_bubble_center(anchor)
+	var bubble_radius := _bubble_tap_radius()
+	var bubble_rect := Rect2(
+		bubble_center - Vector2(bubble_radius, bubble_radius),
+		Vector2(bubble_radius * 2.0, bubble_radius * 2.0)
 	)
+	return rect.merge(bubble_rect)
 
 
 func _sync_walkers(force: bool) -> void:
@@ -773,27 +810,24 @@ func _draw_building(item: Dictionary, font: Font) -> void:
 			building_id,
 			tile,
 			pos,
-			Vector2(pos.x, pos.y - 150.0 * z),
+			_building_anchor(building_id, pos, level),
 			construction,
 			font
 		)
 		return
 	var texture: Texture2D = _textures.get(building_id)
-	var anchor := Vector2(pos.x, pos.y - 96.0 * z)
+	var anchor := _building_anchor(building_id, pos, level)
 	if texture != null:
 		var level_scale := 1.0 + SPRITE_LEVEL_GROWTH * float(maxi(0, level - 1))
 		var sprite_w := TILE_W * SPRITE_WIDTH_FACTOR * level_scale * z
 		var sprite_h := sprite_w * float(texture.get_height()) / float(texture.get_width())
 		var top_left := pos - Vector2(sprite_w * 0.5, sprite_h * SPRITE_ANCHOR_Y)
-		anchor = Vector2(pos.x, top_left.y - 14.0 * z)
 		var modulate := Color(1, 1, 1, 1)
 		if not construction.is_empty():
 			modulate = Color(0.82, 0.82, 0.82, 0.92)
 		draw_texture_rect(texture, Rect2(top_left, Vector2(sprite_w, sprite_h)), false, modulate)
 	else:
 		_draw_fallback_building(building_id, pos, half_w, half_h, level)
-		var fallback_wall_h := (58.0 + 6.0 * float(maxi(0, level - 1))) * z
-		anchor = Vector2(pos.x, pos.y - fallback_wall_h * 1.8 - 12.0 * z)
 	_draw_building_effects(building_id, tile, pos, anchor, construction, font)
 
 
@@ -925,7 +959,7 @@ func _draw_building_effects(
 		return
 	var ready := int(collection.get("ready", 0))
 	if ready > 0:
-		var bubble_center := anchor + Vector2(34.0 * z, -14.0 * z)
+		var bubble_center := _building_bubble_center(anchor)
 		var bubble_radius := BUBBLE_RADIUS + sin(_time * 5.0) * 3.0
 		draw_circle(bubble_center, bubble_radius, COLOR_HARVEST)
 		draw_arc(
