@@ -34,10 +34,10 @@
 - **Ecology:** persistent forest, soil, air and biodiversity metrics with regeneration, depletion, recycling, solar and sustainable trade-offs.
 - **Federation:** three specialized member communities with independent stocks, explicit transfers, governance and shared projects.
 - **Offline & robust:** timestamp-based offline progress with an 8h cap and summary, versioned saves, backup recovery and safe pause/resume.
-- **Isometric settlement world (new default view):** pan/zoom map with placed buildings, animated residents, direct build placement from a category build bar, contextual building actions (upgrade, harvest, workers) and purchasable land expansion. Communal quick actions (**Share meal**, **Assign idle workers**) and the detailed management cards live in the Community tab.
+- **Isometric settlement world (new default view):** pan/zoom map with all 17 buildings illustrated (ComfyUI isometric sprites), animated residents, direct build placement from a category build bar, contextual building actions (upgrade, harvest, workers) and purchasable land expansion. Communal quick actions (**Share meal**, **Assign idle workers**) and the detailed management cards live in the Community tab.
 - **Active settlement loop:** timed construction/upgrade with countdown rings on the map, and staffed buildings fill up to 2 harvest baskets (progress ring + golden bubble) — tap a marker to collect bonus resources; idle production still continues automatically.
 - **Guided start & clear loop:** resource HUD (stocks, caps, net rates), an 8-goal guided path with claimable rewards, and focused Settlement / Community / Assembly / Research / Federation tabs.
-- **Accessible:** scalable text, sound/haptics toggles, onboarding checklist, local-only privacy (no accounts, ads, analytics or network permission).
+- **Accessible:** mobile-scale text and touch targets (body text ~40 px, primary buttons ≥100 px tall), scalable text (1.0x/1.25x), sound/haptics toggles, onboarding checklist, local-only privacy (no accounts, ads, analytics or network permission).
 - **Replayable:** Settings → New settlement gives a confirmed in-app reset (erases save, backup and temp file; keeps settings) so you can restart without reinstalling or clearing Android app data.
 
 ---
@@ -141,7 +141,7 @@ Manage stocks and rates for **food, wood, stone, energy, tools, construction mat
 ### Tests
 
 ```bash
-# full headless suite (135 tests at current main)
+# full headless suite (137 tests at current main)
 godot --headless --path . -s res://tests/run_tests.gd
 
 # main scene smoke test

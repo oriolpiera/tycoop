@@ -1,16 +1,31 @@
 # NEXT_STEPS — LA COMUNA
 
 ## Project status
-- Overall status: Milestones M0–M13 delivered plus playability iterations; releases `v0.1.0`–`v0.3.0` published; GitHub Actions tests and signed Android release green; 135 tests passing.
-- Last completed delivery: isometric settlement world gameplay shift (direct placement, pan/zoom, contextual actions, land unlocking, animated residents); previously timed construction + harvests, goals/HUD and interactive map.
-- Current implementation status: Runnable Godot 4.8 with an isometric Settlement world (7x7 plots, pan/zoom, build bar, contextual building/tile actions, land unlock, residents, construction/harvest feedback), Community (quick actions, onboarding, people, wellbeing, services, ecology, resources, detailed building cards), Assembly, Research, Federation and Settings; 8 guided goals; save schema v13; ComfyUI UI art + first 4 world building sprites with procedural fallbacks.
+- Overall status: Milestones M0–M13 delivered plus playability iterations; releases `v0.1.0`–`v0.3.0` published; GitHub Actions tests and signed Android release green; 137 tests passing.
+- Last completed delivery: all 17 ComfyUI isometric building sprites generated/integrated + mobile playability UI pass (mobile-scale text and touch targets, focused context bottom sheet, compact HUD, scrollable build cards, readable world markers).
+- Current implementation status: Runnable Godot 4.8 with an isometric Settlement world (7x7 plots, pan/zoom, build bar, contextual building/tile actions, land unlock, residents, construction/harvest feedback), Community (quick actions, onboarding, people, wellbeing, services, ecology, resources, detailed building cards), Assembly, Research, Federation and Settings; 8 guided goals; save schema v13; ComfyUI UI art + isometric sprites for all 17 world buildings (procedural fallback kept as safety net).
 - Remaining: real-device Android testing/store review (see `docs/RELEASE.md`), and player feedback on whether the guided loop feels more Township-like.
 
-## Latest delivery — world layout/sprite footprint fix
+## Latest delivery — all 17 building sprites via ComfyUI
+- Generated the remaining 13 isometric building sprites with local ComfyUI (`energy`, `workshop`, `storehouse`, `assembly_hall`, `learning_centre`, `library`, `greenhouse`, `clinic`, `community_centre`, `community_transport`, `automated_workshop`, `recycling_centre`, `solar_array`); keyed magenta backgrounds, trimmed, imported and documented with prompts/seeds in `assets/world/README.md`.
+- Cleaned pink chroma spill from greenhouse glass panes; procedural isometric fallback kept only as a safety net when a sprite is missing.
+- Test `test_all_building_sprites_are_present` verifies all 17 sprite files resolve and load as textures.
+- Full suite: 137 tests, 0 failures.
+
+## Previous delivery — mobile playability and legibility pass
+- Mobile-first UI scale in `scripts/ui/settlement_screen.gd`: text sizes scale 2x from the desktop-authored base (body ~40–44 px, headings 52–76 px on the 1080×1920 canvas), bold `FontVariation` on headings/buttons/numbers, panel padding and radii scaled 1.5x, and higher-contrast disabled button text.
+- Settlement world HUD: stats line plus 2-column resource table (name, bold stock/capacity, right-aligned rate) sized for phone readability; goal card widened to 680 px with larger title/description/claim button; active nav and build category tabs use filled accent vs outlined inactive styling.
+- Bigger touch targets everywhere in the play sheet: nav tabs 104 px tall, build category tabs 104 px, build cards 400×172 px with wrapping name/cost labels (horizontal scroll, fixed bar height), goal claim 220×100, context close 140×104, ± worker buttons 108×112, Harvest/Upgrade 112 px tall; long view rows are scrollable/wrapping (nav, build tabs, build cards, actions, federation sends).
+- Context focus mode: tapping a building or locked plot hides the goal card and build bar and shows a full-width contextual bottom sheet above the map; closing it restores both. Keeps the map visible while acting.
+- World readability: default zoom 1.35, tap slop 28 px, bold 34 px construction/harvest/floating markers, 28 px harvest bubbles, thicker progress bars, and a lower vertical content bias so the map centers in the free area between overlays.
+- Responsive at 1.25x text size: compact 2-column HUD rows, scrollable build category tabs, wrapping action buttons and long labels across Community/Assembly/Research/Federation/Settings.
+- Tests: `tests/test_world.gd::test_mobile_playability_sizes_and_context_focus` covers touch/text metrics, focus-mode visibility and readable labels; full suite 137 tests pass.
+
+## Previous delivery — world layout/sprite footprint fix
 - Calibrated building sprite footprint to ~1.22 tiles wide anchored at ground-diamond centre (68% height, +5% scale per level), removing floating/overlapping look from tall sprites.
 - New-game default layout keeps center plaza open: housing (2,2), garden (4,3); all default preferred tiles made unique.
 - Placement mode now prioritizes empty unlocked ground tiles over overlapping foreground sprites.
-- Tests updated/added for spaced layout and placement priority; 135 tests pass.
+- Tests updated/added for spaced layout and placement priority; 137 tests pass.
 
 ## Previous delivery — in-app new settlement reset for Android
 - Settings → New settlement removes `savegame.json`, `.bak` and `.tmp` after a two-step confirmation, creates a fresh session, resets world/camera/UI and writes the fresh save immediately; settings are kept.
@@ -18,7 +33,7 @@
 - Tests: `tests/test_reset.gd` covers save/backup/temp deletion, confirmation/cancel safety and fresh-save persistence.
 
 ## Previous delivery — isometric settlement world (playability shift)
-- New `SettlementWorld` control: 7×7 isometric plots, grass/path/locked terrain, decorative trees/flowers, animated residents, placed building sprites (ComfyUI housing/garden/forestry/quarry + procedural fallbacks), zoom/pan (drag, wheel, two-finger pinch), tap-to-select via screen↔tile mapping.
+- New `SettlementWorld` control: 7×7 isometric plots, grass/path/locked terrain, decorative trees/flowers, animated residents, placed building sprites (ComfyUI isometric sprites for all 17 buildings; procedural fallback retained), zoom/pan (drag, wheel, two-finger pinch), tap-to-select via screen↔tile mapping.
 - Default Settlement view is world-first: compact HUD (population, wellbeing, spirit, 7 resources with rates/caps), compact goal card, bottom 5-category build bar (Housing/Production/Services/Nature/Community), contextual panel for buildings (upgrade, harvest, workers, status/harvest timers) and locked land (unlock cost).
 - Direct gameplay: select a building → tap an empty unlocked plot to start timed construction there; tap ready buildings to harvest; unlock outer plots with wood/stone; build bar disables locked/built/unaffordable items with reasons; guest/worker assignment contextual.
 - Domain: `data/economy.json` v12 `world` config; `GameSession` placements, `ensure_world_layout`, `start_build_at`, tile locking/unlocking and cost growth; save schema v13 persists placements + unlocked plots with validation; v1–v12 migrate empty.
@@ -42,12 +57,13 @@
 - Tests: `tests/test_goals.gd` covers data validation, full 8-goal progression, incomplete-condition blocks, reward overflow handling, save roundtrip/v10 migration and goal/HUD UI.
 
 ## Tests performed
-- `godot --headless --path . -s res://tests/run_tests.gd` → 135 tests, 0 failures.
+- `godot --headless --path . -s res://tests/run_tests.gd` → 137 tests, 0 failures.
 - `godot --headless --path . --quit-after 2` → main scene loads and exits 0.
+- Manual portrait render check at 540×960 (1080×1920 canvas) for Settlement default, context sheet, placement mode, Community, Assembly, Research, Federation and Settings, plus 1.25x text-size mode.
 
 ## Remaining release tasks
 1. Verify Android build on real hardware/lifecycle and complete store/privacy listing review.
-2. Generate the remaining isometric building sprites via ComfyUI and replace procedural fallbacks.
+2. Review the full 17-sprite world on a real Android device and polish any individual sprite scale/anchor if needed.
 3. Gather player feedback on the world loop (placement, camera feel, build bar, land expansion) and iterate; consider explicit plant/harvest crop cycle and multi-tile buildings next.
 
 ## M13 code delivery
