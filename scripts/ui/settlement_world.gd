@@ -36,6 +36,27 @@ const SPRITE_ANCHOR_Y_BY_BUILDING := {
 	"recycling_centre": 0.616,
 	"solar_array": 0.579,
 }
+# Many generated sprites paint their ground diamond steeper than the map's 2:1
+# tile grid (TILE_H/TILE_W = 0.5), so fence/base edges cut across grid lines.
+# Scale each sprite vertically so its ground edges run parallel to the tiles.
+const SPRITE_VERTICAL_SCALE_BY_BUILDING := {
+	"garden": 0.718,
+	"housing": 0.876,
+	"forestry": 0.853,
+	"quarry": 0.879,
+	"energy": 0.818,
+	"workshop": 0.938,
+	"storehouse": 0.894,
+	"learning_centre": 0.839,
+	"library": 0.890,
+	"greenhouse": 0.830,
+	"clinic": 0.869,
+	"community_centre": 0.919,
+	"community_transport": 0.905,
+	"automated_workshop": 0.859,
+	"recycling_centre": 0.886,
+	"solar_array": 0.857,
+}
 const SPRITE_LEVEL_GROWTH := 0.05
 const SPRITE_DIR := "res://assets/world/buildings"
 
@@ -258,6 +279,15 @@ func _tile_float_to_screen(tile_x: float, tile_y: float) -> Vector2:
 
 func _sprite_anchor_y(building_id: String) -> float:
 	return float(SPRITE_ANCHOR_Y_BY_BUILDING.get(building_id, SPRITE_ANCHOR_Y))
+
+
+func _sprite_vertical_scale(building_id: String) -> float:
+	return float(SPRITE_VERTICAL_SCALE_BY_BUILDING.get(building_id, 1.0))
+
+
+func _sprite_height(building_id: String, texture: Texture2D, sprite_w: float) -> float:
+	var natural_h := sprite_w * float(texture.get_height()) / float(texture.get_width())
+	return natural_h * _sprite_vertical_scale(building_id)
 
 
 func screen_to_tile(screen_pos: Vector2) -> Vector2i:
@@ -494,7 +524,7 @@ func _building_anchor(building_id: String, center: Vector2, level: int) -> Vecto
 	if texture != null:
 		var level_scale := 1.0 + SPRITE_LEVEL_GROWTH * float(maxi(0, level - 1))
 		var sprite_w := TILE_W * SPRITE_WIDTH_FACTOR * level_scale * z
-		var sprite_h := sprite_w * float(texture.get_height()) / float(texture.get_width())
+		var sprite_h := _sprite_height(building_id, texture, sprite_w)
 		var top_left := center - Vector2(sprite_w * 0.5, sprite_h * _sprite_anchor_y(building_id))
 		return Vector2(center.x, top_left.y - 14.0 * z)
 	var wall_h := (58.0 + 6.0 * float(maxi(0, level - 1))) * z
@@ -527,7 +557,7 @@ func _building_hit_rect(building_id: String, center: Vector2, level: int) -> Rec
 	if texture != null:
 		var level_scale := 1.0 + SPRITE_LEVEL_GROWTH * float(maxi(0, level - 1))
 		var sprite_w := TILE_W * SPRITE_WIDTH_FACTOR * level_scale * z
-		var sprite_h := sprite_w * float(texture.get_height()) / float(texture.get_width())
+		var sprite_h := _sprite_height(building_id, texture, sprite_w)
 		var top_left := center - Vector2(sprite_w * 0.5, sprite_h * _sprite_anchor_y(building_id))
 		rect = Rect2(
 			top_left - Vector2(2.0, 26.0 * z),
@@ -871,7 +901,7 @@ func _draw_building(item: Dictionary, font: Font) -> void:
 	if texture != null:
 		var level_scale := 1.0 + SPRITE_LEVEL_GROWTH * float(maxi(0, level - 1))
 		var sprite_w := TILE_W * SPRITE_WIDTH_FACTOR * level_scale * z
-		var sprite_h := sprite_w * float(texture.get_height()) / float(texture.get_width())
+		var sprite_h := _sprite_height(building_id, texture, sprite_w)
 		var top_left := pos - Vector2(sprite_w * 0.5, sprite_h * _sprite_anchor_y(building_id))
 		var modulate := Color(1, 1, 1, 1)
 		if not construction.is_empty():

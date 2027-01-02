@@ -2,11 +2,11 @@
 
 Record consequential decisions here. Newest entries go first.
 
-## D-063 — Per-sprite ground-centre anchors for illustrated buildings
+## D-063 — Per-sprite ground anchors and ground-slope calibration
 **Status:** Accepted  
-**Decision:** Replace the single shared `SPRITE_ANCHOR_Y` guess with `SPRITE_ANCHOR_Y_BY_BUILDING`, mapping each illustrated sprite to the vertical centre of its painted ground diamond (measured from the bottom-edge contour; e.g., `garden: 0.554`, `housing: 0.652`, `solar_array: 0.579`). Keep `SPRITE_ANCHOR_Y = 0.68` only as the fallback for missing/sprites without a measured entry. Use `_sprite_anchor_y(building_id)` consistently in drawing, bubble/marker anchoring and tap hit rectangles.  
-**Context:** Player feedback: the garden/plot still looked badly placed after the footprint pass. The shared 0.68 anchor assumed every generated sprite painted its ground plane at the same height; the garden art's ground diamond is actually centred around 55.4% of image height, so it floated noticeably above its plot and the selection diamond looked detached.  
-**Consequences:** Every illustrated building now sits on the centre of its tile and selection/harvest markers follow the corrected anchor; only anchor data changes, no sprites are edited. Tests assert the garden/housing anchors and fallback; visual check confirms garden alignment on its selected plot.
+**Decision:** Replace the single shared `SPRITE_ANCHOR_Y` guess with `SPRITE_ANCHOR_Y_BY_BUILDING`, mapping each illustrated sprite to the vertical centre of its painted ground diamond (measured from the bottom-edge contour; e.g., `garden: 0.554`, `housing: 0.652`, `solar_array: 0.579`). Add `SPRITE_VERTICAL_SCALE_BY_BUILDING` (e.g., `garden: 0.718`) to vertically scale each sprite so its painted ground-diamond edges match the map's 2:1 tile slope (`TILE_H/TILE_W = 0.5`); generated art was painted steeper, so garden fences and other base edges cut across the grid. Keep `SPRITE_ANCHOR_Y = 0.68` and vertical scale 1.0 only as fallbacks for missing entries, and use `_sprite_anchor_y`/`_sprite_height` consistently in drawing, bubble/marker anchoring and tap hit rectangles.  
+**Context:** Player feedback: the garden looked badly placed, and then that its edges still did not follow the grid lines. The shared 0.68 anchor misaligned its painted ground centre (55.4% of image height), and the garden ground diamond was ~0.70 slope instead of the tile grid's 0.5, so its fence edges visibly crossed grid lines after anchoring.  
+**Consequences:** Every illustrated building sits on its tile centre with base edges parallel to the grid; selection outlines and markers follow the corrected geometry. No sprites are edited; only calibrated draw data changes. Tests assert garden/housing anchors, vertical scales and fallbacks; visual checks confirm the garden fence matches the selected tile diamond.
 
 ## D-062 — Building spacing rule, 9×9 world and prev/next building cycling
 **Status:** Accepted  

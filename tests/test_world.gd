@@ -302,6 +302,10 @@ func test_tap_prioritizes_visible_building_over_ground_tile() -> void:
 		"housing sprite anchored at its painted ground centre")
 	assert_almost_eq(world._sprite_anchor_y("unknown_building"), SettlementWorld.SPRITE_ANCHOR_Y,
 		0.0001, "unknown sprite uses shared fallback anchor")
+	assert_almost_eq(world._sprite_vertical_scale("garden"), 0.718, 0.01,
+		"garden ground edges flattened to tile-grid slope")
+	assert_almost_eq(world._sprite_vertical_scale("unknown_building"), 1.0,
+		0.0001, "unknown sprite keeps natural height")
 	screen.call("_on_world_category_pressed", "production")
 	screen.call("_on_world_build_button_pressed", "forestry")
 	screen.call("_on_world_tile_tapped", Vector2i(4, 1))
