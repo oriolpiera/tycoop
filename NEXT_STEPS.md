@@ -1,12 +1,19 @@
 # NEXT_STEPS — LA COMUNA
 
 ## Project status
-- Overall status: Milestones M0–M13 delivered plus playability iterations; releases `v0.1.0`–`v0.3.0` published; GitHub Actions tests and signed Android release green; 146 tests passing.
-- Last completed delivery: touch-drag scrolling for all scrollable tabs and horizontal nav/build strips.
-- Current implementation status: Runnable Godot 4.8 with an isometric Settlement world (9x9 plots, pan/zoom, build bar, spaced building placement, prev/next building cycling, contextual building/tile actions, land unlock, residents, construction/harvest feedback), Community (quick actions, onboarding, people, wellbeing, services, ecology, resources, detailed building cards), Assembly, Research, Federation and Settings with touch-drag scrolling; 8 guided goals; save schema v13; ComfyUI UI art + isometric sprites for all 17 world buildings (procedural fallback kept as safety net).
+- Overall status: Milestones M0–M13 delivered plus playability iterations; releases `v0.1.0`–`v0.3.0` published; GitHub Actions tests and signed Android release green; 149 tests passing.
+- Last completed delivery: hammer-button Construction screen with illustrated building cards, greyed unavailable states, and compact top-left resource HUD.
+- Current implementation status: Runnable Godot 4.8 with an isometric Settlement world (9x9 plots, pan/zoom, top-left resource HUD, bottom-right hammer Construction menu with category list and ComfyUI sprite cards, spaced building placement, prev/next building cycling, contextual building/tile actions, land unlock, residents, construction/harvest feedback), Community (quick actions, onboarding, people, wellbeing, services, ecology, resources, detailed building cards), Assembly, Research, Federation and Settings with touch-drag scrolling; 8 guided goals; save schema v13; ComfyUI UI art + isometric sprites for all 17 world buildings (procedural fallback kept as safety net).
 - Remaining: real-device Android testing/store review (see `docs/RELEASE.md`), and player feedback on whether the guided loop feels more Township-like.
 
-## Latest delivery — touch-drag scrolling for mobile views
+## Latest delivery — hammer Construction screen with illustrated cards and top-left resources
+- Removed the persistent bottom build bar; the Settlement map now has a bottom-right hammer button (`assets/ui/hammer.svg`) with a "Build" label that opens a dedicated Construction panel inside the playable world view.
+- Construction panel: left column lists the five categories (Housing, Production, Services, Nature, Community); the right side is a touch-scrollable two-column grid of building cards showing the ComfyUI sprite, name, cost and state (locked/needs research, building countdown, built level, selected placement, not enough resources).
+- Unavailable cards are disabled and rendered grey with a `grayscale.gdshader` material on the sprite plus dimmed labels; available cards show full-colour sprites and green accents. Selecting an available card closes the menu, highlights legal plots and enters placement; reopening the hammer marks the selected card and pressing it cancels placement; Close keeps placement active.
+- Resource HUD moved to a compact top-left panel (People/Wellbeing/Spirit summary + 2-column resource stocks/rates) and remains visible while the Construction screen is open; goal/cycle row and hammer hide while the menu is open, map input is blocked, and switching tabs closes the menu.
+- Tests: `tests/test_world_build_menu.gd` covers hammer/menu layout, resource HUD position/visibility, all 17 ComfyUI sprite cards, greyscale/disabled states for built/locked/unaffordable buildings, card selection/cancel/close placement flows, and updated `test_world.gd` mobile checks. Full suite: 149 tests, 0 failures.
+
+## Previous delivery — touch-drag scrolling for mobile views
 - New `scripts/ui/touch_scroll_container.gd` (`TouchScrollContainer`, extends `ScrollContainer`): tracks single-finger `InputEventScreenTouch`/`InputEventScreenDrag` inside the visible rect, translates drags into vertical/horizontal scroll changes with a 24 px tap deadzone and sub-pixel accumulation, ignores disabled axes and visible scrollbar grabs.
 - Once a drag leaves the deadzone it injects one synthetic far-away drag so any Button under the initial touch clears its pressed state; releasing after a scroll does not activate buttons or cards, while normal taps still work.
 - Replaced all eight `ScrollContainer` instances in `settlement_screen.gd` (Community, Assembly, Research, Federation, Settings, top nav, build category tabs and build cards strip) with `TouchScrollContainer`.

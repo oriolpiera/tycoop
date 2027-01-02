@@ -157,10 +157,18 @@ var _world_build_category := "housing"
 var _world_category_buttons: Dictionary = {}
 var _world_build_buttons: Dictionary = {}
 var _world_build_card_labels: Dictionary = {}
-var _world_build_buttons_container: HBoxContainer
+var _world_build_buttons_container: GridContainer
 var _world_context_panel: PanelContainer
 var _world_goal_panel: PanelContainer
-var _world_build_bar: PanelContainer
+var _world_side_row: HBoxContainer
+var _world_cycle_box: VBoxContainer
+var _world_middle_spacer: Control
+var _world_bottom_bar: HBoxContainer
+var _world_build_button: Button
+var _world_construction_screen: PanelContainer
+var _world_construction_close_button: Button
+var _world_construction_open := false
+var _building_icon_shader: Shader
 var _world_hud_panel: PanelContainer
 var _world_context_title: Label
 var _world_context_body: Label
@@ -389,6 +397,8 @@ func _build_ui() -> void:
 
 func _show_view(view_name: String) -> void:
 	_active_view = view_name
+	if view_name != "settlement" and _world_construction_open:
+		_world_construction_open = false
 	if _settlement_view != null:
 		_settlement_view.visible = view_name == "settlement"
 	if _community_view != null:
@@ -1564,12 +1574,14 @@ func _build_world_view() -> Control:
 	overlay.add_child(column)
 
 	_world_hud_panel = _build_resource_hud()
+	_world_hud_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	column.add_child(_world_hud_panel)
 
-	var side_row := HBoxContainer.new()
-	side_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	side_row.add_theme_constant_override("separation", 8)
-	column.add_child(side_row)
+	_world_side_row = HBoxContainer.new()
+	_world_side_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_world_side_row.add_theme_constant_override("separation", 8)
+	column.add_child(_world_side_row)
+	var side_row := _world_side_row
 
 	_world_goal_panel = _build_goal_panel()
 	_world_goal_panel.custom_minimum_size = Vector2(GOAL_PANEL_WIDTH, 0)
@@ -1581,12 +1593,13 @@ func _build_world_view() -> Control:
 	side_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	side_row.add_child(side_spacer)
 
-	var cycle_box := VBoxContainer.new()
-	cycle_box.size_flags_horizontal = Control.SIZE_SHRINK_END
-	cycle_box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	cycle_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cycle_box.add_theme_constant_override("separation", 6)
-	side_row.add_child(cycle_box)
+	_world_cycle_box = VBoxContainer.new()
+	_world_cycle_box.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_world_cycle_box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_world_cycle_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_world_cycle_box.add_theme_constant_override("separation", 6)
+	side_row.add_child(_world_cycle_box)
+	var cycle_box := _world_cycle_box
 	_world_cycle_prev_button = _make_compact_button("Prev")
 	_world_cycle_prev_button.custom_minimum_size = Vector2(120, TOUCH_MIN_HEIGHT)
 	_world_cycle_prev_button.tooltip_text = "Previous building"
@@ -1602,11 +1615,14 @@ func _build_world_view() -> Control:
 	_world_cycle_next_button.pressed.connect(_on_world_cycle_next)
 	cycle_box.add_child(_world_cycle_next_button)
 
-	var middle_spacer := Control.new()
-	middle_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	middle_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	middle_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(middle_spacer)
+	_world_middle_spacer = Control.new()
+	_world_middle_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_world_middle_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_world_middle_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(_world_middle_spacer)
+
+	_world_construction_screen = _build_world_construction_screen()
+	column.add_child(_world_construction_screen)
 
 	_world_context_panel = _build_world_context_panel()
 	column.add_child(_world_context_panel)
@@ -1619,13 +1635,14 @@ func _build_world_view() -> Control:
 	_world_placement_hint.visible = false
 	column.add_child(_world_placement_hint)
 
-	_world_build_bar = _build_world_build_bar()
-	column.add_child(_world_build_bar)
+	_world_bottom_bar = _build_world_bottom_bar()
+	column.add_child(_world_bottom_bar)
 	return root
 
 
 func _build_resource_hud() -> PanelContainer:
 	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(820, 0)
 	panel.add_theme_stylebox_override(
 		"panel",
 		_make_style(Color(1.0, 0.98, 0.94, 0.96), 16, 8, COLOR_BORDER, 1)
@@ -1671,41 +1688,137 @@ func _build_resource_hud() -> PanelContainer:
 	return panel
 
 
-func _build_world_build_bar() -> PanelContainer:
+func _build_world_bottom_bar() -> HBoxContainer:
+	var bar := HBoxContainer.new()
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(spacer)
+	_world_build_button = _make_hammer_button()
+	bar.add_child(_world_build_button)
+	return bar
+
+
+func _make_hammer_button() -> Button:
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(156, 156)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	button.size_flags_vertical = Control.SIZE_SHRINK_END
+	button.tooltip_text = "Build buildings"
+	button.add_theme_stylebox_override("normal", _make_button_style(COLOR_ACCENT, 12.0, 10.0, 28))
+	button.add_theme_stylebox_override("hover", _make_button_style(COLOR_ACCENT_DARK, 12.0, 10.0, 28))
+	button.add_theme_stylebox_override("pressed", _make_button_style(COLOR_ACCENT_DARK, 12.0, 10.0, 28))
+	button.add_theme_stylebox_override("focus", _make_button_style(COLOR_ACCENT, 12.0, 10.0, 28))
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_theme_constant_override("margin_left", 8)
+	margin.add_theme_constant_override("margin_right", 8)
+	margin.add_theme_constant_override("margin_top", 8)
+	margin.add_theme_constant_override("margin_bottom", 8)
+	button.add_child(margin)
+	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", 2)
+	margin.add_child(box)
+	if ResourceLoader.exists("res://assets/ui/hammer.svg"):
+		var icon := TextureRect.new()
+		icon.texture = load("res://assets/ui/hammer.svg")
+		icon.custom_minimum_size = Vector2(88, 88)
+		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(icon)
+	var label := _make_label("Build", 15, COLOR_WHITE, true)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(label)
+	button.pressed.connect(_on_world_open_construction_pressed)
+	return button
+
+
+func _build_world_construction_screen() -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override(
 		"panel",
-		_make_style(Color(1.0, 0.98, 0.94, 0.96), 16, 8, COLOR_BORDER, 1)
+		_make_style(COLOR_PANEL, 20, 14, COLOR_BORDER, 2)
 	)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.visible = false
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 8)
+	content.add_theme_constant_override("separation", 10)
 	panel.add_child(content)
-	var tabs_scroll := TouchScrollContainerScript.new()
-	tabs_scroll.custom_minimum_size = Vector2(0, TOUCH_MIN_HEIGHT)
-	tabs_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	tabs_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	content.add_child(tabs_scroll)
-	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 8)
-	tabs_scroll.add_child(tabs)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 8)
+	content.add_child(header)
+	var title := _make_label("Construction", 26, COLOR_TEXT, true)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	_world_construction_close_button = _make_tab_button("Close")
+	_world_construction_close_button.custom_minimum_size = Vector2(160, TOUCH_MIN_HEIGHT)
+	_world_construction_close_button.add_theme_font_size_override("font_size", _sp(15))
+	_world_construction_close_button.pressed.connect(_on_world_construction_close)
+	header.add_child(_world_construction_close_button)
+	var body := HBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 12)
+	content.add_child(body)
+	var categories_box := VBoxContainer.new()
+	categories_box.custom_minimum_size = Vector2(250, 0)
+	categories_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	categories_box.add_theme_constant_override("separation", 8)
+	body.add_child(categories_box)
 	for category in WORLD_BUILD_CATEGORIES:
 		var category_id := str(category.get("id", ""))
 		var tab := _make_tab_button(str(category.get("label", category_id)))
-		tab.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		tab.custom_minimum_size = Vector2(0, TOUCH_MIN_HEIGHT)
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tab.pressed.connect(_on_world_category_pressed.bind(category_id))
-		tabs.add_child(tab)
+		categories_box.add_child(tab)
 		_world_category_buttons[category_id] = tab
-	var buttons_scroll := TouchScrollContainerScript.new()
-	buttons_scroll.custom_minimum_size = Vector2(0, 176)
-	buttons_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	buttons_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	content.add_child(buttons_scroll)
-	_world_build_buttons_container = HBoxContainer.new()
-	_world_build_buttons_container.add_theme_constant_override("separation", 8)
-	buttons_scroll.add_child(_world_build_buttons_container)
+	var cards_scroll := TouchScrollContainerScript.new()
+	cards_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cards_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cards_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	cards_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	body.add_child(cards_scroll)
+	_world_build_buttons_container = GridContainer.new()
+	_world_build_buttons_container.columns = 2
+	_world_build_buttons_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_world_build_buttons_container.add_theme_constant_override("h_separation", 12)
+	_world_build_buttons_container.add_theme_constant_override("v_separation", 12)
+	cards_scroll.add_child(_world_build_buttons_container)
 	_populate_world_build_buttons()
 	return panel
+
+
+func _get_grayscale_shader() -> Shader:
+	if _building_icon_shader == null:
+		_building_icon_shader = load("res://assets/shaders/grayscale.gdshader") as Shader
+	return _building_icon_shader
+
+
+func _load_building_icon(building_id: String) -> Texture2D:
+	var path := "res://assets/world/buildings/%s.png" % building_id
+	if not ResourceLoader.exists(path):
+		return null
+	var resource: Resource = load(path)
+	if resource is Texture2D:
+		return resource
+	return null
+
+
+func _world_build_card_style(unavailable: bool) -> StyleBoxFlat:
+	if unavailable:
+		return _make_outlined_button_style(COLOR_DISABLED_BG, 0.0, 0.0, COLOR_BORDER, 2)
+	return _make_outlined_button_style(COLOR_PANEL, 0.0, 0.0, COLOR_ACCENT, 3)
 
 
 func _populate_world_build_buttons() -> void:
@@ -1725,37 +1838,64 @@ func _populate_world_build_buttons() -> void:
 		var building_id := str(building_id_value)
 		if not _session.data.buildings.has(building_id):
 			continue
-		var button := _make_choice_button("")
-		button.custom_minimum_size = Vector2(400, 172)
-		button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		button.clip_contents = true
+		var panel := PanelContainer.new()
+		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		panel.clip_contents = true
+		panel.add_theme_stylebox_override("panel", _world_build_card_style(false))
 		var card_margin := MarginContainer.new()
-		card_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		card_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card_margin.add_theme_constant_override("margin_left", 12)
 		card_margin.add_theme_constant_override("margin_right", 12)
 		card_margin.add_theme_constant_override("margin_top", 10)
 		card_margin.add_theme_constant_override("margin_bottom", 10)
-		button.add_child(card_margin)
+		panel.add_child(card_margin)
 		var card_box := VBoxContainer.new()
-		card_box.alignment = BoxContainer.ALIGNMENT_CENTER
+		card_box.alignment = BoxContainer.ALIGNMENT_BEGIN
 		card_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card_box.add_theme_constant_override("separation", 2)
+		card_box.add_theme_constant_override("separation", 4)
 		card_margin.add_child(card_box)
-		var name_label := _make_label("", 16, COLOR_WHITE, true)
+		var icon := TextureRect.new()
+		icon.texture = _load_building_icon(building_id)
+		icon.custom_minimum_size = Vector2(0, 130)
+		icon.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var shader := _get_grayscale_shader()
+		var icon_material: ShaderMaterial = null
+		if shader != null:
+			icon_material = ShaderMaterial.new()
+			icon_material.shader = shader
+			icon_material.set_shader_parameter("amount", 0.0)
+			icon.material = icon_material
+		card_box.add_child(icon)
+		var name_label := _make_label("", 16, COLOR_ACCENT_DARK, true)
 		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		card_box.add_child(name_label)
-		var detail_label := _make_label("", 14, COLOR_WHITE)
+		var detail_label := _make_label("", 13, COLOR_TEXT)
 		detail_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		card_box.add_child(detail_label)
+		var button := Button.new()
+		button.focus_mode = Control.FOCUS_NONE
+		button.custom_minimum_size = Vector2(0, 140)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		button.add_theme_font_size_override("font_size", _sp(16))
+		var empty_style := StyleBoxEmpty.new()
+		for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+			button.add_theme_stylebox_override(state, empty_style)
 		button.pressed.connect(_on_world_build_button_pressed.bind(building_id))
-		_world_build_buttons_container.add_child(button)
+		panel.add_child(button)
+		_world_build_buttons_container.add_child(panel)
 		_world_build_buttons[building_id] = button
 		_world_build_card_labels[building_id] = {
+			"panel": panel,
 			"name": name_label,
 			"detail": detail_label,
+			"icon": icon,
+			"icon_material": icon_material,
 		}
 
 
@@ -2011,14 +2151,37 @@ func _refresh_world_ui() -> void:
 	_session.ensure_world_layout()
 	_world.set_selected_tile(_world_selected_tile)
 	_world.set_placement_mode(_placement_building_id)
-	_refresh_world_build_bar()
+	_refresh_world_build_menu()
 	_refresh_world_context()
 	_refresh_world_cycle_buttons()
 	var has_context := _world_context_panel != null and _world_context_panel.visible
+	if _world_construction_screen != null:
+		_world_construction_screen.visible = _world_construction_open
+	if _world_construction_open:
+		if _world_context_panel != null:
+			_world_context_panel.visible = false
+		if _world_goal_panel != null:
+			_world_goal_panel.visible = false
+		if _world_side_row != null:
+			_world_side_row.visible = false
+		if _world_middle_spacer != null:
+			_world_middle_spacer.visible = false
+		if _world_bottom_bar != null:
+			_world_bottom_bar.visible = false
+		if _world_placement_hint != null:
+			_world_placement_hint.visible = false
+		_world.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_world.queue_redraw()
+		return
+	_world.mouse_filter = Control.MOUSE_FILTER_STOP
+	if _world_side_row != null:
+		_world_side_row.visible = true
+	if _world_middle_spacer != null:
+		_world_middle_spacer.visible = true
 	if _world_goal_panel != null:
 		_world_goal_panel.visible = not has_context
-	if _world_build_bar != null:
-		_world_build_bar.visible = not has_context
+	if _world_bottom_bar != null:
+		_world_bottom_bar.visible = not has_context
 	if not _placement_building_id.is_empty() \
 			and _session.data.buildings.has(_placement_building_id):
 		var placement_def: BuildingDefinition = _session.data.buildings[
@@ -2026,7 +2189,7 @@ func _refresh_world_ui() -> void:
 		]
 		_world_placement_hint.visible = true
 		_world_placement_hint.text = \
-			"Tap a highlighted plot to place %s · tap the build button again to cancel" \
+			"Tap a highlighted plot to place %s · open Build to change or cancel" \
 			% placement_def.display_name
 	else:
 		_world_placement_hint.visible = false
@@ -2145,10 +2308,10 @@ func _world_visible_map_rect() -> Rect2:
 			_world_context_panel.get_combined_minimum_size().y
 		)
 		bottom = _world.size.y - 8.0 - panel_height - 8.0
-	elif _world_build_bar != null and _world_build_bar.visible:
+	elif _world_bottom_bar != null and _world_bottom_bar.visible:
 		var bar_height := maxf(
-			_world_build_bar.size.y,
-			_world_build_bar.get_combined_minimum_size().y
+			_world_bottom_bar.size.y,
+			_world_bottom_bar.get_combined_minimum_size().y
 		)
 		bottom = _world.size.y - 8.0 - bar_height - 8.0
 	var left := 12.0
@@ -2160,7 +2323,7 @@ func _world_visible_map_rect() -> Rect2:
 	return Rect2(left, top, right - left, bottom - top)
 
 
-func _refresh_world_build_bar() -> void:
+func _refresh_world_build_menu() -> void:
 	if _session == null:
 		return
 	for category_id in _world_category_buttons:
@@ -2176,42 +2339,61 @@ func _refresh_world_build_bar() -> void:
 			definition.display_name
 		))
 		var labels: Dictionary = _world_build_card_labels.get(building_id, {})
+		var panel: PanelContainer = labels.get("panel")
 		var name_label: Label = labels.get("name")
 		var detail_label: Label = labels.get("detail")
+		var icon: TextureRect = labels.get("icon")
+		var icon_material: ShaderMaterial = labels.get("icon_material")
 		if name_label == null or detail_label == null:
 			continue
 		var level := _session.get_level(building_id)
 		var construction := _session.get_construction_info(building_id)
 		var unlocked := _session.is_building_unlocked(building_id)
 		var detail_text := ""
+		var tooltip_text := definition.display_name
 		name_label.text = short_name
+		var unavailable := false
 		if not unlocked and level <= 0:
-			detail_text = "Locked"
-			button.disabled = true
+			detail_text = "Locked\nNeeds %s" % _session.get_required_technology_name(
+				building_id
+			)
+			unavailable = true
 		elif not construction.is_empty():
 			var remaining := int(ceilf(float(construction.get("remaining", 0.0))))
-			detail_text = "Building %ds" % remaining
-			button.disabled = true
+			detail_text = "Building\n%ds left" % remaining
+			unavailable = true
 		elif level > 0:
-			detail_text = "Built Lv %d" % level
-			button.disabled = true
+			detail_text = "Built\nLv %d" % level
+			unavailable = true
 		else:
 			var cost := _session.get_next_cost(building_id)
 			var missing := _session.get_missing_for_cost(cost)
 			if building_id == _placement_building_id:
-				detail_text = "Tap a highlighted plot"
-				name_label.text = "▾ %s" % short_name
+				detail_text = "Selected\nTap a highlighted plot"
 			else:
 				detail_text = _format_world_cost(cost)
-			button.disabled = not missing.is_empty()
-			button.tooltip_text = "%s — %s" % [
+				if not missing.is_empty():
+					detail_text += "\nNot enough resources"
+			unavailable = not missing.is_empty()
+			tooltip_text = "%s — %s" % [
 				definition.display_name,
 				_format_cost(cost),
 			]
+			if not missing.is_empty():
+				tooltip_text += " Missing: %s" % _format_missing(missing)
+		button.disabled = unavailable
+		button.tooltip_text = tooltip_text
+		if panel != null:
+			panel.add_theme_stylebox_override("panel", _world_build_card_style(unavailable))
 		detail_label.text = detail_text
-		var label_color := COLOR_WHITE if not button.disabled else COLOR_DISABLED_TEXT
+		var label_color := COLOR_ACCENT_DARK if not unavailable else COLOR_DISABLED_TEXT
+		var detail_color := COLOR_TEXT if not unavailable else COLOR_DISABLED_TEXT
 		name_label.add_theme_color_override("font_color", label_color)
-		detail_label.add_theme_color_override("font_color", label_color)
+		detail_label.add_theme_color_override("font_color", detail_color)
+		if icon_material != null:
+			icon_material.set_shader_parameter("amount", 1.0 if unavailable else 0.0)
+		if icon != null:
+			icon.modulate = Color(1.0, 1.0, 1.0, 0.72) if unavailable else COLOR_WHITE
 
 
 func _refresh_world_context() -> void:
@@ -2342,6 +2524,21 @@ func _refresh_world_context() -> void:
 		_world_context_primary_button.visible = false
 
 
+func _on_world_open_construction_pressed() -> void:
+	if _session == null:
+		return
+	_world_selected_tile = Vector2i(-1, -1)
+	if _world != null:
+		_world.set_selected_tile(_world_selected_tile)
+	_world_construction_open = true
+	_refresh_world_ui()
+
+
+func _on_world_construction_close() -> void:
+	_world_construction_open = false
+	_refresh_world_ui()
+
+
 func _on_world_category_pressed(category_id: String) -> void:
 	if category_id == _world_build_category:
 		return
@@ -2371,6 +2568,7 @@ func _on_world_build_button_pressed(building_id: String) -> void:
 		_placement_building_id = building_id
 		_world_selected_tile = Vector2i(-1, -1)
 		_world.set_selected_tile(_world_selected_tile)
+	_world_construction_open = false
 	_refresh_world_ui()
 
 
@@ -2738,6 +2936,7 @@ func _on_new_game_confirmed() -> void:
 	_known_constructions.clear()
 	_placement_building_id = ""
 	_world_selected_tile = Vector2i(-1, -1)
+	_world_construction_open = false
 	_autosave_elapsed = 0.0
 	if _new_game_confirm_row != null:
 		_new_game_confirm_row.visible = false

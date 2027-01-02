@@ -475,14 +475,17 @@ func test_mobile_playability_sizes_and_context_focus() -> void:
 		assert_true(build_button.get_theme_font_size("font_size") >= 30,
 			"build card text readable")
 
-	# Selection opens a focused bottom sheet and frees the build bar area.
-	var build_bar: PanelContainer = screen.get("_world_build_bar")
+	# Selection opens a focused bottom sheet and frees the bottom bar area.
+	var bottom_bar: HBoxContainer = screen.get("_world_bottom_bar")
+	var hammer_button: Button = screen.get("_world_build_button")
 	var context_panel: PanelContainer = screen.get("_world_context_panel")
-	assert_true(build_bar.visible, "build bar visible by default")
+	assert_true(bottom_bar.visible, "build hammer visible by default")
+	assert_true(hammer_button != null and hammer_button.custom_minimum_size.y >= 100,
+		"hammer button is touch sized")
 	assert_true(goal_panel.visible, "goal card visible by default")
 	screen.call("_on_world_tile_tapped", Vector2i(0, 0))
 	assert_true(context_panel.visible, "locked tile opens context panel")
-	assert_true(not build_bar.visible, "context panel replaces build bar")
+	assert_true(not bottom_bar.visible, "context panel replaces build hammer")
 	assert_true(not goal_panel.visible, "context panel hides goal card for focus")
 	var primary: Button = screen.get("_world_context_primary_button")
 	assert_true(primary.custom_minimum_size.y >= 104.0, "context primary touch height")
@@ -498,7 +501,7 @@ func test_mobile_playability_sizes_and_context_focus() -> void:
 		"context body readable")
 	screen.call("_on_world_context_close")
 	assert_true(not context_panel.visible, "close hides context panel")
-	assert_true(build_bar.visible, "build bar returns after closing context")
+	assert_true(bottom_bar.visible, "build hammer returns after closing context")
 	assert_true(goal_panel.visible, "goal card returns after closing context")
 
 	screen.free()
