@@ -190,16 +190,57 @@ func reset_camera() -> void:
 	queue_redraw()
 
 
-func ensure_tile_visible(tile: Vector2i) -> void:
+func ensure_tile_visible(tile: Vector2i, visible_rect: Rect2 = Rect2()) -> void:
 	var screen_pos := tile_to_screen(tile)
-	var left := size.x * 0.10
-	var right := size.x * 0.90
-	var top := size.y * 0.20
-	var bottom := size.y * 0.78
-	if screen_pos.x >= left and screen_pos.x <= right \
-			and screen_pos.y >= top and screen_pos.y <= bottom:
+	var half_w := TILE_W * 0.5 * _zoom
+	var half_h := TILE_H * 0.5 * _zoom
+	var tile_rect := Rect2(
+		screen_pos - Vector2(half_w, half_h),
+		Vector2(half_w * 2.0, half_h * 2.0)
+	)
+	var check_rect := visible_rect
+	var target := _base_center()
+	if check_rect.size.x > 0.0 and check_rect.size.y > 0.0:
+		target = check_rect.get_center()
+	else:
+		check_rect = Rect2(
+			size.x * 0.10,
+			size.y * 0.20,
+			size.x * 0.80,
+			size.y * 0.58
+		)
+	if check_rect.encloses(tile_rect):
 		return
-	_pan += _base_center() - screen_pos
+	_pan += target - screen_pos
+	_clamp_pan()
+	queue_redraw()
+
+
+func ensure_building_visible(
+	building_id: String,
+	tile: Vector2i,
+	visible_rect: Rect2 = Rect2()
+) -> void:
+	if _session == null:
+		ensure_tile_visible(tile, visible_rect)
+		return
+	var center := tile_to_screen(tile)
+	var level := _session.get_level(building_id)
+	var bounds := _building_hit_rect(building_id, center, level)
+	var check_rect := visible_rect
+	var target := _base_center()
+	if check_rect.size.x > 0.0 and check_rect.size.y > 0.0:
+		target = check_rect.get_center()
+	else:
+		check_rect = Rect2(
+			size.x * 0.10,
+			size.y * 0.20,
+			size.x * 0.80,
+			size.y * 0.58
+		)
+	if check_rect.encloses(bounds):
+		return
+	_pan += target - center
 	_clamp_pan()
 	queue_redraw()
 

@@ -536,3 +536,67 @@ func test_tap_on_enlarged_harvest_bubble_collects_building() -> void:
 	if FileAccess.file_exists(settings_path):
 		DirAccess.remove_absolute(settings_path)
 	_cleanup()
+
+
+func test_cycle_pans_selected_building_clear_of_context_sheet() -> void:
+	_cleanup()
+	var settings_path := "user://test_lacomuna_world_cycle_sheet_settings.cfg"
+	if FileAccess.file_exists(settings_path):
+		DirAccess.remove_absolute(settings_path)
+	var tree := Engine.get_main_loop() as SceneTree
+	var scene: PackedScene = load("res://scenes/settlement/settlement_screen.tscn")
+	var screen: Control = scene.instantiate()
+	screen.set("save_path", TEST_SAVE_PATH)
+	screen.set("settings_path", settings_path)
+	tree.root.add_child(screen)
+	await tree.process_frame
+	await tree.process_frame
+	var session: GameSession = screen.get("_session")
+	var world: SettlementWorld = screen.get("_world")
+	session.state.set_level("workshop", 1)
+	session.ensure_world_layout()
+	screen.call("_refresh_ui")
+	await tree.process_frame
+	world.reset_camera()
+	var garden_tile := session.get_building_tile("garden")
+	var workshop_tile := session.get_building_tile("workshop")
+	var context_panel: PanelContainer = screen.get("_world_context_panel")
+	var world_origin := world.get_global_rect().position
+
+	# Measure the laid-out workshop context sheet.
+	screen.call("_on_world_tile_tapped", workshop_tile)
+	await tree.process_frame
+	var workshop_sheet_top := context_panel.get_global_rect().position.y - world_origin.y
+	var world_height := world.size.y
+	var old_rect_bottom := world_height * 0.78
+	assert_true(workshop_sheet_top < old_rect_bottom - 40.0,
+		"workshop sheet extends above the old fixed visibility limit")
+	var target_y := (workshop_sheet_top + old_rect_bottom) * 0.5
+	assert_true(target_y > workshop_sheet_top and target_y < old_rect_bottom,
+		"target sits inside old visibility rect but under the sheet")
+
+	screen.call("_on_world_context_close")
+	screen.call("_on_world_tile_tapped", garden_tile)
+	await tree.process_frame
+	var workshop_current := world.tile_to_screen(workshop_tile)
+	world.pan_by(Vector2(0.0, target_y - workshop_current.y))
+	var before_cycle := world.tile_to_screen(workshop_tile)
+	assert_almost_eq(before_cycle.y, target_y, 2.0,
+		"workshop plot positioned near lower old-rect edge")
+
+	var next_button: Button = screen.get("_world_cycle_next_button")
+	next_button.emit_signal("pressed")
+	assert_eq(str(screen.get("_world_selected_tile")), str(workshop_tile),
+		"next selects workshop")
+	await tree.process_frame
+	await tree.process_frame
+	var after_cycle := world.tile_to_screen(workshop_tile)
+	var new_sheet_top := context_panel.get_global_rect().position.y - world_origin.y
+	assert_true(after_cycle.y < new_sheet_top,
+		"cycling pans covered building above the context sheet")
+	assert_true(absf(after_cycle.y - before_cycle.y) > 20.0,
+		"covered building view actually moved")
+	screen.free()
+	if FileAccess.file_exists(settings_path):
+		DirAccess.remove_absolute(settings_path)
+	_cleanup()

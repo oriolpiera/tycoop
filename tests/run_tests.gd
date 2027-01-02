@@ -27,7 +27,9 @@ func _initialize() -> void:
 				continue
 			total += 1
 			test_case.failures.clear()
-			test_case.call(method_name)
+			var result: Variant = test_case.call(method_name)
+			if result != null:
+				await result
 			if test_case.failures.is_empty():
 				print("PASS  %s::%s" % [file_name, method_name])
 			else:

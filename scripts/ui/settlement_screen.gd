@@ -160,6 +160,7 @@ var _world_build_buttons_container: HBoxContainer
 var _world_context_panel: PanelContainer
 var _world_goal_panel: PanelContainer
 var _world_build_bar: PanelContainer
+var _world_hud_panel: PanelContainer
 var _world_context_title: Label
 var _world_context_body: Label
 var _world_context_primary_button: Button
@@ -170,6 +171,8 @@ var _world_context_close_button: Button
 var _world_cycle_prev_button: Button
 var _world_cycle_next_button: Button
 var _world_cycle_label: Label
+var _pending_cycle_focus_building := ""
+var _pending_cycle_focus_tile := Vector2i(-1, -1)
 var _world_placement_hint: Label
 var _world_selected_tile := Vector2i(-1, -1)
 var _placement_building_id := ""
@@ -1559,7 +1562,8 @@ func _build_world_view() -> Control:
 	column.add_theme_constant_override("separation", 8)
 	overlay.add_child(column)
 
-	column.add_child(_build_resource_hud())
+	_world_hud_panel = _build_resource_hud()
+	column.add_child(_world_hud_panel)
 
 	var side_row := HBoxContainer.new()
 	side_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2101,9 +2105,58 @@ func _cycle_world_building(step: int) -> void:
 	_world_selected_tile = tile
 	_world.set_placement_mode("")
 	_world.set_selected_tile(tile)
-	_world.ensure_tile_visible(tile)
 	_world.pulse_building(building_id)
 	_refresh_ui()
+	_pending_cycle_focus_building = building_id
+	_pending_cycle_focus_tile = tile
+	call_deferred("_apply_pending_cycle_focus")
+
+
+func _apply_pending_cycle_focus() -> void:
+	if not is_inside_tree():
+		return
+	await get_tree().process_frame
+	if _session == null or _world == null:
+		return
+	if _pending_cycle_focus_building.is_empty():
+		return
+	if _world_selected_tile != _pending_cycle_focus_tile:
+		return
+	var building_id := _pending_cycle_focus_building
+	var tile := _pending_cycle_focus_tile
+	_pending_cycle_focus_building = ""
+	_pending_cycle_focus_tile = Vector2i(-1, -1)
+	_world.ensure_building_visible(building_id, tile, _world_visible_map_rect())
+
+
+func _world_visible_map_rect() -> Rect2:
+	if _world == null:
+		return Rect2()
+	var world_rect := _world.get_global_rect()
+	var top := 12.0
+	if _world_hud_panel != null:
+		var hud_rect := _world_hud_panel.get_global_rect()
+		top = maxf(top, hud_rect.end.y - world_rect.position.y + 8.0)
+	var bottom := _world.size.y - 12.0
+	if _world_context_panel != null and _world_context_panel.visible:
+		var panel_height := maxf(
+			_world_context_panel.size.y,
+			_world_context_panel.get_combined_minimum_size().y
+		)
+		bottom = _world.size.y - 8.0 - panel_height - 8.0
+	elif _world_build_bar != null and _world_build_bar.visible:
+		var bar_height := maxf(
+			_world_build_bar.size.y,
+			_world_build_bar.get_combined_minimum_size().y
+		)
+		bottom = _world.size.y - 8.0 - bar_height - 8.0
+	var left := 12.0
+	var right := _world.size.x - 140.0
+	if right - left < 80.0:
+		right = left + 80.0
+	if bottom - top < 80.0:
+		bottom = top + 80.0
+	return Rect2(left, top, right - left, bottom - top)
 
 
 func _refresh_world_build_bar() -> void:
