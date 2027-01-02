@@ -80,6 +80,7 @@ const COLOR_ACCENT_DARK := Color(0.184, 0.38, 0.27, 1.0)
 const COLOR_WARNING := Color(0.706, 0.325, 0.165, 1.0)
 const COLOR_DISABLED_BG := Color(0.88, 0.86, 0.82, 1.0)
 const COLOR_DISABLED_TEXT := Color(0.34, 0.31, 0.26, 1.0)
+const COLOR_FOCUS := Color(0.84, 0.56, 0.14, 1.0)
 const COLOR_WHITE := Color(1.0, 1.0, 1.0, 1.0)
 
 # The game canvas is 1080x1920 for a 360dp-wide phone, so 1dp == 3 canvas px.
@@ -183,6 +184,7 @@ var _world_category_buttons: Dictionary = {}
 var _world_build_buttons: Dictionary = {}
 var _world_build_card_labels: Dictionary = {}
 var _world_build_buttons_container: GridContainer
+var _world_build_scroll: ScrollContainer
 var _world_context_panel: PanelContainer
 var _world_goal_panel: PanelContainer
 var _world_top_area: GridContainer
@@ -1949,7 +1951,9 @@ func _build_world_construction_screen() -> PanelContainer:
 	cards_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	cards_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	cards_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	cards_scroll.follow_focus = true
 	body.add_child(cards_scroll)
+	_world_build_scroll = cards_scroll
 	_world_build_buttons_container = GridContainer.new()
 	_world_build_buttons_container.columns = 2
 	_world_build_buttons_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2067,7 +2071,7 @@ func _populate_world_build_buttons() -> void:
 		detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		card_box.add_child(detail_label)
 		var button := Button.new()
-		button.focus_mode = Control.FOCUS_NONE
+		button.focus_mode = Control.FOCUS_ALL
 		button.custom_minimum_size = Vector2(0, 140)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -2075,6 +2079,8 @@ func _populate_world_build_buttons() -> void:
 		var empty_style := StyleBoxEmpty.new()
 		for state in ["normal", "hover", "pressed", "focus", "disabled"]:
 			button.add_theme_stylebox_override(state, empty_style)
+		button.add_theme_stylebox_override("focus", _make_outlined_button_style(
+			Color(0.0, 0.0, 0.0, 0.0), 0.0, 0.0, COLOR_FOCUS, 4))
 		button.pressed.connect(_on_world_build_button_pressed.bind(building_id))
 		panel.add_child(button)
 		_world_build_buttons_container.add_child(panel)

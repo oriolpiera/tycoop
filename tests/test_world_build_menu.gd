@@ -211,6 +211,32 @@ func test_construction_cards_show_comfyui_images_and_grey_unavailable() -> void:
 	_cleanup()
 
 
+func test_construction_cards_support_keyboard_focus() -> void:
+	var setup := _make_screen()
+	var screen: Control = setup["screen"]
+	var hammer: Button = screen.get("_world_build_button")
+	hammer.emit_signal("pressed")
+	screen.call("_on_world_category_pressed", "production")
+	var buttons: Dictionary = screen.get("_world_build_buttons")
+	var forestry_button: Button = buttons["forestry"]
+	assert_eq(forestry_button.focus_mode, Control.FOCUS_ALL,
+		"building card remains keyboard focusable")
+	var focus_style := forestry_button.get_theme_stylebox("focus")
+	assert_true(focus_style is StyleBoxFlat,
+		"building card has a visible focus style")
+	if focus_style is StyleBoxFlat:
+		var flat := focus_style as StyleBoxFlat
+		assert_true(flat.border_width_left >= 3,
+			"focus outline is thick enough to see")
+		assert_true(flat.border_color.a > 0.5,
+			"focus outline is visible")
+	var scroll: ScrollContainer = screen.get("_world_build_scroll")
+	assert_true(scroll != null and scroll.follow_focus,
+		"card list scrolls focused cards into view")
+	screen.free()
+	_cleanup()
+
+
 func test_grayscale_shader_uses_incoming_color() -> void:
 	var shader: Shader = load("res://assets/shaders/grayscale.gdshader")
 	assert_true(shader != null, "grayscale shader loads")
