@@ -582,6 +582,61 @@ func _tile_key(x: int, y: int) -> String:
 	return "%d,%d" % [x, y]
 
 
+func get_building_min_distance() -> int:
+	return data.world_building_min_distance
+
+
+func _is_far_enough_from_buildings(tile: Vector2i, occupied: Dictionary) -> bool:
+	var min_distance := maxi(1, data.world_building_min_distance)
+	for key in occupied:
+		var other: Vector2i = key
+		if maxi(absi(tile.x - other.x), absi(tile.y - other.y)) < min_distance:
+			return false
+	return true
+
+
+func _collect_occupied_tiles() -> Dictionary:
+	var occupied: Dictionary = {}
+	for building_id in data.building_ids:
+		if not state.placements.has(building_id):
+			continue
+		if state.get_level(building_id) <= 0 and not state.has_construction(building_id):
+			continue
+		var raw_value: Variant = state.placements[building_id]
+		if not raw_value is Dictionary:
+			continue
+		var raw: Dictionary = raw_value
+		var tile := Vector2i(int(raw.get("x", -1)), int(raw.get("y", -1)))
+		occupied[tile] = building_id
+	return occupied
+
+
+func is_tile_available_for_building(x: int, y: int) -> bool:
+	if not is_tile_in_bounds(x, y) or not is_tile_unlocked(x, y):
+		return false
+	ensure_world_layout()
+	var tile := Vector2i(x, y)
+	var occupied := _collect_occupied_tiles()
+	if occupied.has(tile):
+		return false
+	return _is_far_enough_from_buildings(tile, occupied)
+
+
+func get_placeable_tiles() -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	ensure_world_layout()
+	var occupied := _collect_occupied_tiles()
+	var grid := data.world_grid_size
+	for y in range(grid):
+		for x in range(grid):
+			var tile := Vector2i(x, y)
+			if not is_tile_unlocked(x, y) or occupied.has(tile):
+				continue
+			if _is_far_enough_from_buildings(tile, occupied):
+				result.append(tile)
+	return result
+
+
 func is_tile_in_bounds(x: int, y: int) -> bool:
 	var grid := data.world_grid_size
 	return x >= 0 and y >= 0 and x < grid and y < grid
@@ -644,49 +699,72 @@ func _preferred_tile(building_id: String) -> Vector2i:
 		"forestry":
 			return Vector2i(4, 1)
 		"quarry":
-			return Vector2i(4, 4)
-		"workshop":
-			return Vector2i(3, 4)
-		"storehouse":
-			return Vector2i(2, 4)
-		"energy":
-			return Vector2i(5, 3)
-		"assembly_hall":
-			return Vector2i(3, 1)
-		"learning_centre":
-			return Vector2i(2, 3)
-		"library":
-			return Vector2i(5, 4)
-		"greenhouse":
-			return Vector2i(5, 5)
-		"clinic":
-			return Vector2i(5, 2)
-		"community_centre":
-			return Vector2i(1, 3)
-		"community_transport":
-			return Vector2i(3, 5)
-		"automated_workshop":
 			return Vector2i(1, 4)
+		"workshop":
+			return Vector2i(5, 5)
+		"storehouse":
+			return Vector2i(6, 3)
+		"energy":
+			return Vector2i(3, 5)
+		"assembly_hall":
+			return Vector2i(0, 2)
+		"learning_centre":
+			return Vector2i(2, 0)
+		"library":
+			return Vector2i(1, 6)
+		"greenhouse":
+			return Vector2i(6, 1)
+		"clinic":
+			return Vector2i(0, 0)
+		"community_centre":
+			return Vector2i(3, 7)
+		"community_transport":
+			return Vector2i(5, 7)
+		"automated_workshop":
+			return Vector2i(7, 5)
 		"recycling_centre":
-			return Vector2i(1, 2)
+			return Vector2i(7, 7)
 		"solar_array":
-			return Vector2i(1, 1)
+			return Vector2i(8, 3)
 	return Vector2i(-1, -1)
 
 
 func _find_free_unlocked_tile(occupied: Dictionary) -> Vector2i:
 	var grid := data.world_grid_size
+	var center_coord := (data.world_initial_min + data.world_initial_max) / 2
+	var center := Vector2i(center_coord, center_coord)
 	for radius in range(1, grid):
 		for y in range(0, grid):
 			for x in range(0, grid):
 				var tile := Vector2i(x, y)
 				if not is_tile_unlocked(x, y) or occupied.has(tile):
 					continue
+				if not _is_far_enough_from_buildings(tile, occupied):
+					continue
 				# Prefer tiles near the initial centre.
-				var center := Vector2i(grid / 2, grid / 2)
 				if absi(x - center.x) + absi(y - center.y) > radius + 2:
 					continue
 				return tile
+	for y in range(0, grid):
+		for x in range(0, grid):
+			var tile := Vector2i(x, y)
+			if not is_tile_unlocked(x, y) or occupied.has(tile):
+				continue
+			if _is_far_enough_from_buildings(tile, occupied):
+				return tile
+	return Vector2i(-1, -1)
+
+
+func _find_auto_build_tile(building_id: String, occupied: Dictionary) -> Vector2i:
+	var preferred := _preferred_tile(building_id)
+	if is_tile_unlocked(preferred.x, preferred.y) and not occupied.has(preferred) \
+			and _is_far_enough_from_buildings(preferred, occupied):
+		return preferred
+	return _find_free_unlocked_tile(occupied)
+
+
+func _find_any_free_unlocked_tile(occupied: Dictionary) -> Vector2i:
+	var grid := data.world_grid_size
 	for y in range(0, grid):
 		for x in range(0, grid):
 			var tile := Vector2i(x, y)
@@ -726,8 +804,13 @@ func ensure_world_layout() -> void:
 		if state.placements.has(building_id):
 			continue
 		var tile := _preferred_tile(building_id)
-		if not is_tile_unlocked(tile.x, tile.y) or occupied.has(tile):
+		if not is_tile_unlocked(tile.x, tile.y) or occupied.has(tile) \
+				or not _is_far_enough_from_buildings(tile, occupied):
 			tile = _find_free_unlocked_tile(occupied)
+		if tile.x < 0:
+			# Migrated/legacy buildings must always appear on the map even when
+			# the spaced unlocked plots are full: fall back to any free plot.
+			tile = _find_any_free_unlocked_tile(occupied)
 		if tile.x < 0:
 			continue
 		state.placements[building_id] = {"x": tile.x, "y": tile.y}
@@ -777,7 +860,12 @@ func start_build_at(building_id: String, x: int, y: int) -> Dictionary:
 		return _failure("This land is locked. Unlock it first.")
 	if not get_building_at_tile(x, y).is_empty():
 		return _failure("That plot already has a building on it.")
-	var result := start_build(building_id)
+	var occupied := _collect_occupied_tiles()
+	if not _is_far_enough_from_buildings(Vector2i(x, y), occupied):
+		return _failure("Too close to another building. Leave an empty plot between buildings.")
+	if not is_building_unlocked(building_id):
+		return _failure("Research %s first." % get_required_technology_name(building_id))
+	var result := _start_construction(building_id, 1, 0, "building")
 	if bool(result.get("ok", false)):
 		state.placements[building_id] = {"x": x, "y": y}
 	return result
@@ -793,7 +881,17 @@ func start_build(building_id: String) -> Dictionary:
 		return _failure("%s is already built." % definition.display_name)
 	if not is_building_unlocked(building_id):
 		return _failure("Research %s first." % get_required_technology_name(building_id))
-	return _start_construction(building_id, 1, 0, "building")
+	ensure_world_layout()
+	var occupied := _collect_occupied_tiles()
+	var tile := _find_auto_build_tile(building_id, occupied)
+	if tile.x < 0:
+		return _failure(
+			"No free spaced plot for a new building. Unlock more land or place it from the Settlement map."
+		)
+	var result := _start_construction(building_id, 1, 0, "building")
+	if bool(result.get("ok", false)):
+		state.placements[building_id] = {"x": tile.x, "y": tile.y}
+	return result
 
 
 func start_upgrade(building_id: String) -> Dictionary:

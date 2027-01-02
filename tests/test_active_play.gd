@@ -255,10 +255,10 @@ func test_map_ui_starts_construction_and_collects_on_tap() -> void:
 	assert_true(not forestry_button.disabled, "forestry build button enabled")
 	forestry_button.emit_signal("pressed")
 	assert_eq(str(screen.get("_placement_building_id")), "forestry")
-	screen.call("_on_world_tile_tapped", Vector2i(4, 2))
+	screen.call("_on_world_tile_tapped", Vector2i(4, 1))
 	assert_true(session.has_construction("forestry"), "tap places construction site")
 	assert_eq(str(screen.get("_placement_building_id")), "")
-	assert_eq(session.get_building_at_tile(4, 2), "forestry")
+	assert_eq(session.get_building_at_tile(4, 1), "forestry")
 	var primary_button: Button = screen.get("_world_context_primary_button")
 	assert_true(primary_button.disabled and primary_button.text == "Constructing...")
 	session.advance(10.2)
@@ -282,7 +282,7 @@ func test_map_ui_starts_construction_and_collects_on_tap() -> void:
 	assert_true(not collect_button.visible, "no harvest button when empty")
 
 	# Upgrading from the contextual panel starts a timed upgrade.
-	screen.call("_on_world_tile_tapped", Vector2i(4, 2))
+	screen.call("_on_world_tile_tapped", Vector2i(4, 1))
 	primary_button.emit_signal("pressed")
 	assert_true(session.has_construction("forestry"))
 	assert_eq(int(session.get_construction_info("forestry").get("target_level", 0)), 2)

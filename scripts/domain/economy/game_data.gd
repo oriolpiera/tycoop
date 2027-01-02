@@ -1,7 +1,7 @@
 class_name GameData
 extends RefCounted
 
-const SUPPORTED_DATA_VERSION := 12
+const SUPPORTED_DATA_VERSION := 13
 
 var data_version: int = 0
 var resource_ids: Array[String] = []
@@ -25,9 +25,10 @@ var offline_cap_seconds: float = 28800.0
 var collect_interval_seconds: float = 25.0
 var collect_bonus_seconds: float = 4.0
 var max_collect_baskets: int = 2
-var world_grid_size: int = 7
+var world_grid_size: int = 9
 var world_initial_min: int = 1
 var world_initial_max: int = 5
+var world_building_min_distance: int = 2
 var world_unlock_base_cost: Dictionary = {"wood": 20.0, "stone": 10.0}
 var world_unlock_cost_growth: float = 1.35
 var governance: GovernanceData = null
@@ -479,6 +480,7 @@ static func from_dict(raw: Variant) -> GameData:
 	var grid_value: Variant = world_raw.get("grid_size")
 	var initial_min_value: Variant = world_raw.get("initial_min")
 	var initial_max_value: Variant = world_raw.get("initial_max")
+	var min_distance_value: Variant = world_raw.get("building_min_distance")
 	var world_growth_value: Variant = world_raw.get("unlock_cost_growth")
 	if not (grid_value is int or grid_value is float):
 		return null
@@ -486,11 +488,14 @@ static func from_dict(raw: Variant) -> GameData:
 		return null
 	if not (initial_max_value is int or initial_max_value is float):
 		return null
+	if not (min_distance_value is int or min_distance_value is float):
+		return null
 	if not (world_growth_value is int or world_growth_value is float):
 		return null
 	var grid_number := float(grid_value)
 	var initial_min_number := float(initial_min_value)
 	var initial_max_number := float(initial_max_value)
+	var min_distance_number := float(min_distance_value)
 	var world_growth_number := float(world_growth_value)
 	if grid_number < 3.0 or grid_number > 32.0 \
 			or grid_number != floorf(grid_number) or not is_finite(grid_number):
@@ -500,11 +505,16 @@ static func from_dict(raw: Variant) -> GameData:
 	if initial_max_number >= grid_number or initial_max_number < initial_min_number \
 			or initial_max_number != floorf(initial_max_number):
 		return null
+	if min_distance_number < 1.0 or min_distance_number > grid_number \
+			or min_distance_number != floorf(min_distance_number) \
+			or not is_finite(min_distance_number):
+		return null
 	if world_growth_number <= 0.0 or not is_finite(world_growth_number):
 		return null
 	data.world_grid_size = int(grid_number)
 	data.world_initial_min = int(initial_min_number)
 	data.world_initial_max = int(initial_max_number)
+	data.world_building_min_distance = int(min_distance_number)
 	data.world_unlock_cost_growth = world_growth_number
 	var unlock_cost_value: Variant = world_raw.get("unlock_base_cost")
 	if not unlock_cost_value is Dictionary:

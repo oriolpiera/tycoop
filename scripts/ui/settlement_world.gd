@@ -14,6 +14,49 @@ const MARKER_FONT_SIZE := 34
 const BUBBLE_RADIUS := 28.0
 const SPRITE_WIDTH_FACTOR := 1.22
 const SPRITE_ANCHOR_Y := 0.68
+# Ground-diamond centre of each illustrated sprite as a fraction of image height,
+# measured from the fitted bottom edges of the sprite art. Using one shared value
+# misplaces sprites whose painted ground plane sits higher/lower (notably garden).
+const SPRITE_ANCHOR_Y_BY_BUILDING := {
+	"garden": 0.554,
+	"housing": 0.652,
+	"forestry": 0.649,
+	"quarry": 0.604,
+	"energy": 0.622,
+	"workshop": 0.691,
+	"storehouse": 0.666,
+	"assembly_hall": 0.79,
+	"learning_centre": 0.728,
+	"library": 0.681,
+	"greenhouse": 0.700,
+	"clinic": 0.658,
+	"community_centre": 0.675,
+	"community_transport": 0.658,
+	"automated_workshop": 0.624,
+	"recycling_centre": 0.616,
+	"solar_array": 0.579,
+}
+# Many generated sprites paint their ground diamond steeper than the map's 2:1
+# tile grid (TILE_H/TILE_W = 0.5), so fence/base edges cut across grid lines.
+# Scale each sprite vertically so its ground edges run parallel to the tiles.
+const SPRITE_VERTICAL_SCALE_BY_BUILDING := {
+	"garden": 0.718,
+	"housing": 0.876,
+	"forestry": 0.853,
+	"quarry": 0.879,
+	"energy": 0.818,
+	"workshop": 0.938,
+	"storehouse": 0.894,
+	"learning_centre": 0.839,
+	"library": 0.890,
+	"greenhouse": 0.830,
+	"clinic": 0.869,
+	"community_centre": 0.919,
+	"community_transport": 0.905,
+	"automated_workshop": 0.859,
+	"recycling_centre": 0.886,
+	"solar_array": 0.857,
+}
 const SPRITE_LEVEL_GROWTH := 0.05
 const SPRITE_DIR := "res://assets/world/buildings"
 
@@ -68,6 +111,7 @@ var _zoom := DEFAULT_ZOOM
 var _pan := Vector2.ZERO
 var _selected_tile := Vector2i(-1, -1)
 var _placement_building_id := ""
+var _placeable_tiles: Dictionary = {}
 var _floating_texts: Array[Dictionary] = []
 var _pulses: Dictionary = {}
 var _walkers: Array[Dictionary] = []
@@ -99,6 +143,7 @@ func set_session(session: GameSession) -> void:
 	_walkers.clear()
 	_floating_texts.clear()
 	_pulses.clear()
+	_placeable_tiles.clear()
 	if _session != null:
 		_session.ensure_world_layout()
 		_load_textures()
@@ -124,6 +169,10 @@ func set_selected_tile(tile: Vector2i) -> void:
 
 func set_placement_mode(building_id: String) -> void:
 	_placement_building_id = building_id
+	_placeable_tiles.clear()
+	if not building_id.is_empty() and _session != null:
+		for tile in _session.get_placeable_tiles():
+			_placeable_tiles[tile] = true
 	queue_redraw()
 
 
@@ -138,6 +187,61 @@ func get_pan() -> Vector2:
 func reset_camera() -> void:
 	_zoom = DEFAULT_ZOOM
 	_pan = Vector2.ZERO
+	queue_redraw()
+
+
+func ensure_tile_visible(tile: Vector2i, visible_rect: Rect2 = Rect2()) -> void:
+	var screen_pos := tile_to_screen(tile)
+	var half_w := TILE_W * 0.5 * _zoom
+	var half_h := TILE_H * 0.5 * _zoom
+	var tile_rect := Rect2(
+		screen_pos - Vector2(half_w, half_h),
+		Vector2(half_w * 2.0, half_h * 2.0)
+	)
+	var check_rect := visible_rect
+	var target := _base_center()
+	if check_rect.size.x > 0.0 and check_rect.size.y > 0.0:
+		target = check_rect.get_center()
+	else:
+		check_rect = Rect2(
+			size.x * 0.10,
+			size.y * 0.20,
+			size.x * 0.80,
+			size.y * 0.58
+		)
+	if check_rect.encloses(tile_rect):
+		return
+	_pan += target - screen_pos
+	_clamp_pan()
+	queue_redraw()
+
+
+func ensure_building_visible(
+	building_id: String,
+	tile: Vector2i,
+	visible_rect: Rect2 = Rect2()
+) -> void:
+	if _session == null:
+		ensure_tile_visible(tile, visible_rect)
+		return
+	var center := tile_to_screen(tile)
+	var level := _session.get_level(building_id)
+	var bounds := _building_hit_rect(building_id, center, level)
+	var check_rect := visible_rect
+	var target := _base_center()
+	if check_rect.size.x > 0.0 and check_rect.size.y > 0.0:
+		target = check_rect.get_center()
+	else:
+		check_rect = Rect2(
+			size.x * 0.10,
+			size.y * 0.20,
+			size.x * 0.80,
+			size.y * 0.58
+		)
+	if check_rect.encloses(bounds):
+		return
+	_pan += target - center
+	_clamp_pan()
 	queue_redraw()
 
 
@@ -173,6 +277,11 @@ func _clamp_pan() -> void:
 func _grid_center() -> float:
 	if _session == null:
 		return 3.0
+	var initial_center := float(
+		_session.data.world_initial_min + _session.data.world_initial_max
+	) * 0.5
+	if initial_center > 0.0:
+		return initial_center
 	return float(_session.data.world_grid_size - 1) * 0.5
 
 
@@ -207,6 +316,19 @@ func tile_to_screen(tile: Vector2i) -> Vector2:
 
 func _tile_float_to_screen(tile_x: float, tile_y: float) -> Vector2:
 	return _screen_center() + _iso_raw(tile_x, tile_y) * _zoom
+
+
+func _sprite_anchor_y(building_id: String) -> float:
+	return float(SPRITE_ANCHOR_Y_BY_BUILDING.get(building_id, SPRITE_ANCHOR_Y))
+
+
+func _sprite_vertical_scale(building_id: String) -> float:
+	return float(SPRITE_VERTICAL_SCALE_BY_BUILDING.get(building_id, 1.0))
+
+
+func _sprite_height(building_id: String, texture: Texture2D, sprite_w: float) -> float:
+	var natural_h := sprite_w * float(texture.get_height()) / float(texture.get_width())
+	return natural_h * _sprite_vertical_scale(building_id)
 
 
 func screen_to_tile(screen_pos: Vector2) -> Vector2i:
@@ -443,8 +565,8 @@ func _building_anchor(building_id: String, center: Vector2, level: int) -> Vecto
 	if texture != null:
 		var level_scale := 1.0 + SPRITE_LEVEL_GROWTH * float(maxi(0, level - 1))
 		var sprite_w := TILE_W * SPRITE_WIDTH_FACTOR * level_scale * z
-		var sprite_h := sprite_w * float(texture.get_height()) / float(texture.get_width())
-		var top_left := center - Vector2(sprite_w * 0.5, sprite_h * SPRITE_ANCHOR_Y)
+		var sprite_h := _sprite_height(building_id, texture, sprite_w)
+		var top_left := center - Vector2(sprite_w * 0.5, sprite_h * _sprite_anchor_y(building_id))
 		return Vector2(center.x, top_left.y - 14.0 * z)
 	var wall_h := (58.0 + 6.0 * float(maxi(0, level - 1))) * z
 	return Vector2(center.x, center.y - wall_h * 1.8 - 12.0 * z)
@@ -476,8 +598,8 @@ func _building_hit_rect(building_id: String, center: Vector2, level: int) -> Rec
 	if texture != null:
 		var level_scale := 1.0 + SPRITE_LEVEL_GROWTH * float(maxi(0, level - 1))
 		var sprite_w := TILE_W * SPRITE_WIDTH_FACTOR * level_scale * z
-		var sprite_h := sprite_w * float(texture.get_height()) / float(texture.get_width())
-		var top_left := center - Vector2(sprite_w * 0.5, sprite_h * SPRITE_ANCHOR_Y)
+		var sprite_h := _sprite_height(building_id, texture, sprite_w)
+		var top_left := center - Vector2(sprite_w * 0.5, sprite_h * _sprite_anchor_y(building_id))
 		rect = Rect2(
 			top_left - Vector2(2.0, 26.0 * z),
 			Vector2(sprite_w + 4.0, sprite_h + 26.0 * z + half_h * 0.35)
@@ -820,8 +942,8 @@ func _draw_building(item: Dictionary, font: Font) -> void:
 	if texture != null:
 		var level_scale := 1.0 + SPRITE_LEVEL_GROWTH * float(maxi(0, level - 1))
 		var sprite_w := TILE_W * SPRITE_WIDTH_FACTOR * level_scale * z
-		var sprite_h := sprite_w * float(texture.get_height()) / float(texture.get_width())
-		var top_left := pos - Vector2(sprite_w * 0.5, sprite_h * SPRITE_ANCHOR_Y)
+		var sprite_h := _sprite_height(building_id, texture, sprite_w)
+		var top_left := pos - Vector2(sprite_w * 0.5, sprite_h * _sprite_anchor_y(building_id))
 		var modulate := Color(1, 1, 1, 1)
 		if not construction.is_empty():
 			modulate = Color(0.82, 0.82, 0.82, 0.92)
@@ -1083,7 +1205,7 @@ func _draw_hover_and_placement(grid: int, building_tiles: Dictionary) -> void:
 		for y in range(0, grid):
 			for x in range(0, grid):
 				var tile := Vector2i(x, y)
-				if not _session.is_tile_unlocked(x, y) or building_tiles.has(tile):
+				if not _placeable_tiles.has(tile):
 					continue
 				var pos := tile_to_screen(tile)
 				var fill := PackedVector2Array([

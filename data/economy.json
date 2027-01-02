@@ -1,5 +1,5 @@
 {
-  "version": 12,
+  "version": 13,
   "offline_progression": {
     "cap_seconds": 28800.0
   },
@@ -376,9 +376,10 @@
     "max_baskets": 2
   },
   "world": {
-    "grid_size": 7,
+    "grid_size": 9,
     "initial_min": 1,
     "initial_max": 5,
+    "building_min_distance": 2,
     "unlock_base_cost": {
       "wood": 20,
       "stone": 10

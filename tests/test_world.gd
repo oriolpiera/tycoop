@@ -29,10 +29,11 @@ func test_world_data_and_initial_tiles() -> void:
 	assert_true(data != null)
 	if data == null:
 		return
-	assert_eq(data.data_version, 12)
-	assert_eq(data.world_grid_size, 7)
+	assert_eq(data.data_version, 13)
+	assert_eq(data.world_grid_size, 9)
 	assert_eq(data.world_initial_min, 1)
 	assert_eq(data.world_initial_max, 5)
+	assert_eq(data.world_building_min_distance, 2)
 	assert_almost_eq(data.world_unlock_cost_growth, 1.35, 0.0001)
 	var session := GameSession.new(data)
 	assert_true(session.is_tile_unlocked(3, 3), "center plot starts unlocked")
@@ -41,7 +42,8 @@ func test_world_data_and_initial_tiles() -> void:
 	assert_true(not session.is_tile_unlocked(0, 0), "outer ring starts locked")
 	assert_true(not session.is_tile_unlocked(6, 6), "outer ring starts locked")
 	assert_true(not session.is_tile_in_bounds(-1, 3))
-	assert_true(not session.is_tile_in_bounds(7, 3))
+	assert_true(not session.is_tile_in_bounds(9, 3))
+	assert_true(session.is_tile_in_bounds(8, 8), "expanded grid holds 9x9")
 	assert_eq(session.get_extra_unlocked_count(), 0)
 
 
@@ -102,12 +104,21 @@ func test_world_layout_and_placement_rules() -> void:
 		occupied[tile] = true
 
 	_fund(session)
-	var placed := session.start_build_at("forestry", 4, 2)
+	assert_true(not session.is_tile_available_for_building(4, 2),
+		"adjacent plot blocked by minimum building distance")
+	assert_true(session.is_tile_available_for_building(4, 1),
+		"spaced plot is available")
+	var too_close := session.start_build_at("forestry", 4, 2)
+	assert_true(not bool(too_close.get("ok", true)), "too-close placement rejected")
+	assert_true(str(too_close.get("message", "")).contains("empty plot"),
+		"spacing rejection explains the empty plot rule")
+	assert_true(not session.has_construction("forestry"))
+	var placed := session.start_build_at("forestry", 4, 1)
 	assert_true(bool(placed.get("ok", false)))
 	assert_true(session.has_construction("forestry"))
-	assert_eq(session.get_building_tile("forestry"), Vector2i(4, 2))
-	assert_eq(session.get_building_at_tile(4, 2), "forestry")
-	assert_true(not bool(session.start_build_at("quarry", 4, 2).get("ok", true)),
+	assert_eq(session.get_building_tile("forestry"), Vector2i(4, 1))
+	assert_eq(session.get_building_at_tile(4, 1), "forestry")
+	assert_true(not bool(session.start_build_at("quarry", 4, 1).get("ok", true)),
 		"occupied plot rejected")
 	assert_true(not bool(session.start_build_at("quarry", 0, 0).get("ok", true)),
 		"locked plot rejected")
@@ -115,7 +126,7 @@ func test_world_layout_and_placement_rules() -> void:
 		"out of bounds plot rejected")
 	session.advance(10.2)
 	assert_eq(session.get_level("forestry"), 1)
-	assert_eq(session.get_building_tile("forestry"), Vector2i(4, 2),
+	assert_eq(session.get_building_tile("forestry"), Vector2i(4, 1),
 		"placement survives completion")
 
 	assert_true(bool(session.unlock_tile(0, 0).get("ok", false)))
@@ -133,6 +144,19 @@ func test_world_layout_and_placement_rules() -> void:
 	), "legacy build auto-placed on unlocked free tile")
 	assert_eq(session.get_building_at_tile(workshop_tile.x, workshop_tile.y), "workshop")
 	assert_true(not occupied.has(workshop_tile), "auto placement avoids existing tiles")
+	for building_id in ["housing", "garden", "forestry", "quarry", "workshop"]:
+		var first_tile := session.get_building_tile(building_id)
+		for other_id in ["housing", "garden", "forestry", "quarry", "workshop"]:
+			if other_id == building_id:
+				continue
+			var second_tile := session.get_building_tile(other_id)
+			assert_true(
+				maxi(
+					absi(first_tile.x - second_tile.x),
+					absi(first_tile.y - second_tile.y)
+				) >= session.data.world_building_min_distance,
+				"auto layout keeps %s and %s spaced" % [building_id, other_id]
+			)
 
 
 func test_world_save_roundtrip_and_migrations() -> void:
@@ -142,14 +166,18 @@ func test_world_save_roundtrip_and_migrations() -> void:
 		return
 	_fund(session)
 	assert_true(bool(session.unlock_tile(0, 0).get("ok", false)))
-	assert_true(bool(session.start_build_at("forestry", 4, 2).get("ok", false)))
+	assert_true(bool(session.start_build_at("forestry", 4, 1).get("ok", false)))
 	assert_true(session.save_to_file(TEST_SAVE_PATH, 1000.0))
 	var restored := GameSession.new(session.data)
 	assert_true(restored.load_from_file(TEST_SAVE_PATH, 1000.0))
 	assert_true(restored.is_tile_unlocked(0, 0))
-	assert_eq(restored.get_building_tile("forestry"), Vector2i(4, 2))
+	assert_eq(restored.get_building_tile("forestry"), Vector2i(4, 1))
 
 	var payload := SaveManager.serialize(session.state, session.data)
+	var legacy_adjacent := payload.duplicate(true)
+	legacy_adjacent["placements"]["forestry"] = {"x": 4, "y": 2}
+	assert_true(SaveManager.deserialize(legacy_adjacent, session.data) != null,
+		"legacy saves with adjacent buildings still load")
 	var v12_payload := payload.duplicate(true)
 	v12_payload["schema_version"] = 12
 	v12_payload.erase("placements")
@@ -173,7 +201,7 @@ func test_world_save_roundtrip_and_migrations() -> void:
 	assert_true(SaveManager.deserialize(out_of_bounds, session.data) == null,
 		"placement out of bounds rejected")
 	var duplicate_tile := payload.duplicate(true)
-	duplicate_tile["placements"]["housing"] = {"x": 4, "y": 2}
+	duplicate_tile["placements"]["housing"] = {"x": 4, "y": 1}
 	assert_true(SaveManager.deserialize(duplicate_tile, session.data) == null,
 		"duplicate tile placement rejected")
 	var bad_plots := payload.duplicate(true)
@@ -228,7 +256,7 @@ func test_world_view_ui_camera_build_bar_and_context() -> void:
 	assert_true(not forestry_button.disabled, "affordable unbuilt forestry selectable")
 	forestry_button.emit_signal("pressed")
 	assert_eq(str(screen.get("_placement_building_id")), "forestry")
-	var place_tile := Vector2i(4, 2)
+	var place_tile := Vector2i(4, 1)
 	world._emit_tap(world.tile_to_screen(place_tile))
 	assert_eq(session.get_building_at_tile(place_tile.x, place_tile.y), "forestry")
 	assert_true(session.has_construction("forestry"), "world tap placed construction site")
@@ -268,28 +296,38 @@ func test_tap_prioritizes_visible_building_over_ground_tile() -> void:
 	screen.call("_ready")
 	var session: GameSession = screen.get("_session")
 	var world: SettlementWorld = screen.get("_world")
+	assert_almost_eq(world._sprite_anchor_y("garden"), 0.554, 0.01,
+		"garden sprite anchored at its painted ground centre")
+	assert_almost_eq(world._sprite_anchor_y("housing"), 0.652, 0.01,
+		"housing sprite anchored at its painted ground centre")
+	assert_almost_eq(world._sprite_anchor_y("unknown_building"), SettlementWorld.SPRITE_ANCHOR_Y,
+		0.0001, "unknown sprite uses shared fallback anchor")
+	assert_almost_eq(world._sprite_vertical_scale("garden"), 0.718, 0.01,
+		"garden ground edges flattened to tile-grid slope")
+	assert_almost_eq(world._sprite_vertical_scale("unknown_building"), 1.0,
+		0.0001, "unknown sprite keeps natural height")
 	screen.call("_on_world_category_pressed", "production")
 	screen.call("_on_world_build_button_pressed", "forestry")
-	screen.call("_on_world_tile_tapped", Vector2i(4, 2))
-	assert_eq(session.get_building_at_tile(4, 2), "forestry")
-	session.state.set_level("energy", 1)
-	session.ensure_world_layout()
-	screen.call("_refresh_ui")
-	var energy_tile := session.get_building_tile("energy")
-	assert_eq(energy_tile, Vector2i(5, 3))
-	# A point above the Energy plot maps to Forestry's ground tile, but hits Energy's body.
-	var tap_pos := world.tile_to_screen(energy_tile) + Vector2(0.0, -60.0)
-	assert_eq(world.screen_to_tile(tap_pos), Vector2i(4, 2),
-		"ground mapping alone would select Forestry")
+	screen.call("_on_world_tile_tapped", Vector2i(4, 1))
+	assert_eq(session.get_building_at_tile(4, 1), "forestry")
+	# A point above the Forestry plot maps to a different ground tile, but hits
+	# Forestry's body, so the visible building receives the tap.
+	var forestry_tile := Vector2i(4, 1)
+	var tap_pos := world.tile_to_screen(forestry_tile) + Vector2(0.0, -60.0)
+	var ground_tile := world.screen_to_tile(tap_pos)
+	assert_true(ground_tile != forestry_tile,
+		"ground mapping alone lands on another tile")
+	assert_true(session.get_building_at_tile(ground_tile.x, ground_tile.y).is_empty(),
+		"mapped ground tile is empty")
 	world._emit_tap(tap_pos)
-	assert_eq(screen.get("_world_selected_tile"), energy_tile,
+	assert_eq(screen.get("_world_selected_tile"), forestry_tile,
 		"visible building above the tile receives the tap")
 	screen.free()
 	if FileAccess.file_exists(settings_path):
 		DirAccess.remove_absolute(settings_path)
 	_cleanup()
 
-func test_placement_mode_uses_covered_empty_tile_over_foreground_building() -> void:
+func test_placement_mode_highlights_only_spaced_plots() -> void:
 	_cleanup()
 	var settings_path := "user://test_lacomuna_world_place_settings.cfg"
 	if FileAccess.file_exists(settings_path):
@@ -301,39 +339,87 @@ func test_placement_mode_uses_covered_empty_tile_over_foreground_building() -> v
 	screen.call("_ready")
 	var session: GameSession = screen.get("_session")
 	var world: SettlementWorld = screen.get("_world")
-	var garden_tile := session.get_building_tile("garden")
-	var target_point := Vector2.ZERO
-	var target_tile := Vector2i(-1, -1)
-	var foreground_id := ""
-	for dx in range(-120, 121, 12):
-		for dy in range(-180, 21, 12):
-			var candidate := world.tile_to_screen(garden_tile) + Vector2(
-				float(dx),
-				float(dy)
-			)
-			var hit_building := world.building_at_screen(candidate)
-			var ground := world.screen_to_tile(candidate)
-			if hit_building == "garden" and ground != garden_tile \
-					and session.is_tile_unlocked(ground.x, ground.y) \
-					and session.get_building_at_tile(ground.x, ground.y).is_empty():
-				target_point = candidate
-				target_tile = ground
-				foreground_id = hit_building
-				break
-		if not foreground_id.is_empty():
-			break
-	assert_true(not foreground_id.is_empty(),
-		"found covered point that hits a foreground building")
-	assert_true(session.get_building_at_tile(target_tile.x, target_tile.y).is_empty(),
-		"covered plot is empty and unlocked")
 	screen.call("_on_world_category_pressed", "production")
 	screen.call("_on_world_build_button_pressed", "forestry")
 	assert_eq(str(screen.get("_placement_building_id")), "forestry")
-	world._emit_tap(target_point)
+	var placeable: Dictionary = world.get("_placeable_tiles")
+	assert_true(placeable.has(Vector2i(4, 1)),
+		"spaced free plot is highlighted for placement")
+	assert_true(not placeable.has(Vector2i(4, 2)),
+		"plot next to garden is not offered for placement")
+	assert_true(not placeable.has(Vector2i(2, 2)),
+		"occupied housing plot is not offered for placement")
+	# Tapping a highlighted plot places the building.
+	world._emit_tap(world.tile_to_screen(Vector2i(4, 1)))
 	assert_true(session.has_construction("forestry"),
-		"tap in placement mode starts construction")
-	assert_eq(session.get_building_at_tile(target_tile.x, target_tile.y), "forestry",
-		"placement targets the empty ground tile, not the foreground building")
+		"tap on highlighted plot starts construction")
+	assert_eq(session.get_building_at_tile(4, 1), "forestry",
+		"placement lands on the tapped plot")
+	screen.free()
+	if FileAccess.file_exists(settings_path):
+		DirAccess.remove_absolute(settings_path)
+	_cleanup()
+
+func test_world_cycle_building_buttons_and_focus() -> void:
+	_cleanup()
+	var settings_path := "user://test_lacomuna_world_cycle_settings.cfg"
+	if FileAccess.file_exists(settings_path):
+		DirAccess.remove_absolute(settings_path)
+	var scene: PackedScene = load("res://scenes/settlement/settlement_screen.tscn")
+	var screen: Control = scene.instantiate()
+	screen.set("save_path", TEST_SAVE_PATH)
+	screen.set("settings_path", settings_path)
+	screen.call("_ready")
+	var session: GameSession = screen.get("_session")
+	var world: SettlementWorld = screen.get("_world")
+	var prev_button: Button = screen.get("_world_cycle_prev_button")
+	var next_button: Button = screen.get("_world_cycle_next_button")
+	var cycle_label: Label = screen.get("_world_cycle_label")
+	assert_true(prev_button != null and next_button != null, "cycle buttons exist")
+	assert_true(next_button.custom_minimum_size.y >= 96.0, "cycle buttons are touch sized")
+	assert_true(next_button.get_theme_font_size("font_size") >= 30,
+		"cycle button text readable")
+	assert_eq(cycle_label.text, "0 / 2", "two starting buildings counted")
+	assert_true(not next_button.disabled, "cycling enabled with two buildings")
+
+	next_button.emit_signal("pressed")
+	assert_eq(str(screen.get("_world_selected_tile")), str(session.get_building_tile("garden")),
+		"next selects first building")
+	assert_eq(cycle_label.text, "1 / 2")
+	assert_true(screen.get("_world_context_panel").visible,
+		"cycling opens building context panel")
+	assert_true(str(screen.get("_world_context_title").text).contains("Community garden"),
+		"context matches selected building")
+
+	next_button.emit_signal("pressed")
+	assert_eq(str(screen.get("_world_selected_tile")), str(session.get_building_tile("housing")),
+		"next cycles to second building")
+	assert_eq(cycle_label.text, "2 / 2")
+	assert_true(str(screen.get("_world_context_title").text).contains("Housing"),
+		"context follows cycle selection")
+
+	next_button.emit_signal("pressed")
+	assert_eq(str(screen.get("_world_selected_tile")), str(session.get_building_tile("garden")),
+		"next wraps around")
+	prev_button.emit_signal("pressed")
+	assert_eq(str(screen.get("_world_selected_tile")), str(session.get_building_tile("housing")),
+		"previous wraps backwards")
+
+	# Cycling cancels placement mode and focuses an off-screen building.
+	screen.call("_on_world_context_close")
+	screen.call("_on_world_category_pressed", "production")
+	screen.call("_on_world_build_button_pressed", "forestry")
+	assert_eq(str(screen.get("_placement_building_id")), "forestry")
+	next_button.emit_signal("pressed")
+	assert_eq(str(screen.get("_placement_building_id")), "",
+		"cycling cancels placement mode")
+	world.pan_by(Vector2(4000.0, 4000.0))
+	var target_tile: Vector2i = screen.get("_world_selected_tile")
+	world.ensure_tile_visible(target_tile)
+	var target_pos := world.tile_to_screen(target_tile)
+	var base_center := world._base_center()
+	assert_true(target_pos.distance_to(base_center) < 1.0,
+		"ensure_tile_visible centers an off-screen building")
 	screen.free()
 	if FileAccess.file_exists(settings_path):
 		DirAccess.remove_absolute(settings_path)
@@ -446,6 +532,70 @@ func test_tap_on_enlarged_harvest_bubble_collects_building() -> void:
 		"tapping bubble harvests garden")
 	assert_almost_eq(session.state.get_stock("food"), food_before + 0.8, 0.0001)
 	assert_eq(screen.get("_world_selected_tile"), garden_tile)
+	screen.free()
+	if FileAccess.file_exists(settings_path):
+		DirAccess.remove_absolute(settings_path)
+	_cleanup()
+
+
+func test_cycle_pans_selected_building_clear_of_context_sheet() -> void:
+	_cleanup()
+	var settings_path := "user://test_lacomuna_world_cycle_sheet_settings.cfg"
+	if FileAccess.file_exists(settings_path):
+		DirAccess.remove_absolute(settings_path)
+	var tree := Engine.get_main_loop() as SceneTree
+	var scene: PackedScene = load("res://scenes/settlement/settlement_screen.tscn")
+	var screen: Control = scene.instantiate()
+	screen.set("save_path", TEST_SAVE_PATH)
+	screen.set("settings_path", settings_path)
+	tree.root.add_child(screen)
+	await tree.process_frame
+	await tree.process_frame
+	var session: GameSession = screen.get("_session")
+	var world: SettlementWorld = screen.get("_world")
+	session.state.set_level("workshop", 1)
+	session.ensure_world_layout()
+	screen.call("_refresh_ui")
+	await tree.process_frame
+	world.reset_camera()
+	var garden_tile := session.get_building_tile("garden")
+	var workshop_tile := session.get_building_tile("workshop")
+	var context_panel: PanelContainer = screen.get("_world_context_panel")
+	var world_origin := world.get_global_rect().position
+
+	# Measure the laid-out workshop context sheet.
+	screen.call("_on_world_tile_tapped", workshop_tile)
+	await tree.process_frame
+	var workshop_sheet_top := context_panel.get_global_rect().position.y - world_origin.y
+	var world_height := world.size.y
+	var old_rect_bottom := world_height * 0.78
+	assert_true(workshop_sheet_top < old_rect_bottom - 40.0,
+		"workshop sheet extends above the old fixed visibility limit")
+	var target_y := (workshop_sheet_top + old_rect_bottom) * 0.5
+	assert_true(target_y > workshop_sheet_top and target_y < old_rect_bottom,
+		"target sits inside old visibility rect but under the sheet")
+
+	screen.call("_on_world_context_close")
+	screen.call("_on_world_tile_tapped", garden_tile)
+	await tree.process_frame
+	var workshop_current := world.tile_to_screen(workshop_tile)
+	world.pan_by(Vector2(0.0, target_y - workshop_current.y))
+	var before_cycle := world.tile_to_screen(workshop_tile)
+	assert_almost_eq(before_cycle.y, target_y, 2.0,
+		"workshop plot positioned near lower old-rect edge")
+
+	var next_button: Button = screen.get("_world_cycle_next_button")
+	next_button.emit_signal("pressed")
+	assert_eq(str(screen.get("_world_selected_tile")), str(workshop_tile),
+		"next selects workshop")
+	await tree.process_frame
+	await tree.process_frame
+	var after_cycle := world.tile_to_screen(workshop_tile)
+	var new_sheet_top := context_panel.get_global_rect().position.y - world_origin.y
+	assert_true(after_cycle.y < new_sheet_top,
+		"cycling pans covered building above the context sheet")
+	assert_true(absf(after_cycle.y - before_cycle.y) > 20.0,
+		"covered building view actually moved")
 	screen.free()
 	if FileAccess.file_exists(settings_path):
 		DirAccess.remove_absolute(settings_path)
