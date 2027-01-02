@@ -2,6 +2,12 @@
 
 Record consequential decisions here. Newest entries go first.
 
+## D-063 — Per-sprite ground-centre anchors for illustrated buildings
+**Status:** Accepted  
+**Decision:** Replace the single shared `SPRITE_ANCHOR_Y` guess with `SPRITE_ANCHOR_Y_BY_BUILDING`, mapping each illustrated sprite to the vertical centre of its painted ground diamond (measured from the bottom-edge contour; e.g., `garden: 0.554`, `housing: 0.652`, `solar_array: 0.579`). Keep `SPRITE_ANCHOR_Y = 0.68` only as the fallback for missing/sprites without a measured entry. Use `_sprite_anchor_y(building_id)` consistently in drawing, bubble/marker anchoring and tap hit rectangles.  
+**Context:** Player feedback: the garden/plot still looked badly placed after the footprint pass. The shared 0.68 anchor assumed every generated sprite painted its ground plane at the same height; the garden art's ground diamond is actually centred around 55.4% of image height, so it floated noticeably above its plot and the selection diamond looked detached.  
+**Consequences:** Every illustrated building now sits on the centre of its tile and selection/harvest markers follow the corrected anchor; only anchor data changes, no sprites are edited. Tests assert the garden/housing anchors and fallback; visual check confirms garden alignment on its selected plot.
+
 ## D-062 — Building spacing rule, 9×9 world and prev/next building cycling
 **Status:** Accepted  
 **Decision:** Add `world.building_min_distance = 2` to economy data v13 and enforce Chebyshev grid distance ≥ 2 between buildings: `GameSession.start_build_at` rejects too-close plots with an explanatory message, `ensure_world_layout`/`_find_free_unlocked_tile` keep automatic placements spaced and use a pairwise-spaced preferred-tile map for all 17 buildings, and `SettlementWorld` highlights only placeable plots in placement mode. Expand the grid from 7×7 to 9×9 while keeping the initially unlocked 1..5 region and centring the camera on that initial region, so 17 buildings can fit with one-plot gaps (25 spaced positions) without a save-schema change; legacy saves with adjacent placements still load unchanged. Add Prev/Next cycle buttons with a `current / total` counter at the top-right of the Settlement overlay; cycling selects the previous/next placed building in data order, opens its context sheet, clears placement mode, pulses the target and pans only when the building is outside the comfortable viewport.  

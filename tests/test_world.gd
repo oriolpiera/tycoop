@@ -296,6 +296,12 @@ func test_tap_prioritizes_visible_building_over_ground_tile() -> void:
 	screen.call("_ready")
 	var session: GameSession = screen.get("_session")
 	var world: SettlementWorld = screen.get("_world")
+	assert_almost_eq(world._sprite_anchor_y("garden"), 0.554, 0.01,
+		"garden sprite anchored at its painted ground centre")
+	assert_almost_eq(world._sprite_anchor_y("housing"), 0.652, 0.01,
+		"housing sprite anchored at its painted ground centre")
+	assert_almost_eq(world._sprite_anchor_y("unknown_building"), SettlementWorld.SPRITE_ANCHOR_Y,
+		0.0001, "unknown sprite uses shared fallback anchor")
 	screen.call("_on_world_category_pressed", "production")
 	screen.call("_on_world_build_button_pressed", "forestry")
 	screen.call("_on_world_tile_tapped", Vector2i(4, 1))
