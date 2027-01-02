@@ -95,18 +95,17 @@ var _offline_summary_label: Label
 var _offline_summary_button: Button
 var _notification_label: Label
 var _save_button: Button
-var _nav_settlement_button: Button
-var _nav_community_button: Button
-var _nav_assembly_button: Button
-var _nav_research_button: Button
-var _nav_federation_button: Button
-var _nav_settings_button: Button
+var _menu_button: Button
 var _settlement_view: VBoxContainer
 var _community_view: VBoxContainer
 var _assembly_view: VBoxContainer
 var _research_view: VBoxContainer
 var _federation_view: VBoxContainer
 var _settings_view: VBoxContainer
+var _menu_view: VBoxContainer
+var _section_buttons: Dictionary = {}
+var _menu_return_view := "settlement"
+var _updating_display_scale := false
 var _hud_stock_labels: Dictionary = {}
 var _hud_rate_labels: Dictionary = {}
 var _goal_title_label: Label
@@ -160,6 +159,7 @@ var _world_build_card_labels: Dictionary = {}
 var _world_build_buttons_container: GridContainer
 var _world_context_panel: PanelContainer
 var _world_goal_panel: PanelContainer
+var _world_top_area: GridContainer
 var _world_side_row: HBoxContainer
 var _world_cycle_box: VBoxContainer
 var _world_middle_spacer: Control
@@ -196,8 +196,10 @@ var _bold_font: Font
 func _ready() -> void:
 	_settings = SettingsStore.new()
 	_settings.load_from_file(settings_path)
+	_apply_display_scale()
 	if is_inside_tree() and get_window() != null:
-		get_window().content_scale_factor = _settings.ui_scale
+		if not get_window().size_changed.is_connected(_on_window_size_changed):
+			get_window().size_changed.connect(_on_window_size_changed)
 	_load_session()
 	_build_ui()
 	if not _pending_message.is_empty():
@@ -205,6 +207,41 @@ func _ready() -> void:
 	_refresh_ui()
 	if _session != null:
 		_present_offline_summary(_session.last_offline_summary)
+
+
+func _is_landscape_window_size(window_size: Vector2) -> bool:
+	return window_size.x > 0.0 and window_size.y > 0.0 \
+		and window_size.x > window_size.y * 1.2
+
+
+func _display_scale_for_window(window_size: Vector2, ui_scale: float) -> float:
+	if _is_landscape_window_size(window_size):
+		return ui_scale * (1920.0 / 1080.0)
+	return ui_scale
+
+
+func _apply_display_scale() -> void:
+	if not is_inside_tree() or get_window() == null or _settings == null:
+		return
+	if _updating_display_scale:
+		return
+	_updating_display_scale = true
+	var window_size := Vector2(get_window().size)
+	get_window().content_scale_factor = _display_scale_for_window(
+		window_size,
+		_settings.ui_scale
+	)
+	_updating_display_scale = false
+
+
+func _on_window_size_changed() -> void:
+	_apply_display_scale()
+	if _session != null and _build_world_view_exists():
+		_refresh_ui()
+
+
+func _build_world_view_exists() -> bool:
+	return _world_construction_screen != null or _world != null
 
 
 func _load_session() -> void:
@@ -317,6 +354,12 @@ func _build_ui() -> void:
 	_save_button.pressed.connect(_on_save_pressed)
 	header.add_child(_save_button)
 
+	_menu_button = _make_icon_button("res://assets/ui/menu.svg", "Sections")
+	_menu_button.custom_minimum_size = Vector2(TOUCH_MIN_HEIGHT, TOUCH_MIN_HEIGHT)
+	_menu_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_menu_button.pressed.connect(_on_menu_button_pressed)
+	header.add_child(_menu_button)
+
 	_notification_label = _make_label("", 17, COLOR_ACCENT)
 	_notification_label.custom_minimum_size = Vector2(0, 44)
 	_notification_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -329,32 +372,6 @@ func _build_ui() -> void:
 	_offline_summary_panel = _build_offline_summary_panel()
 	layout.add_child(_offline_summary_panel)
 
-	var nav_scroll := TouchScrollContainerScript.new()
-	nav_scroll.custom_minimum_size = Vector2(0, NAV_BUTTON_HEIGHT)
-	nav_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	nav_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	layout.add_child(nav_scroll)
-	var nav := HBoxContainer.new()
-	nav.add_theme_constant_override("separation", 8)
-	nav_scroll.add_child(nav)
-	_nav_settlement_button = _make_nav_button("Settlement")
-	_nav_settlement_button.pressed.connect(_show_view.bind("settlement"))
-	nav.add_child(_nav_settlement_button)
-	_nav_community_button = _make_nav_button("Community")
-	_nav_community_button.pressed.connect(_show_view.bind("community"))
-	nav.add_child(_nav_community_button)
-	_nav_assembly_button = _make_nav_button("Assembly")
-	_nav_assembly_button.pressed.connect(_show_view.bind("assembly"))
-	nav.add_child(_nav_assembly_button)
-	_nav_research_button = _make_nav_button("Research")
-	_nav_research_button.pressed.connect(_show_view.bind("research"))
-	nav.add_child(_nav_research_button)
-	_nav_federation_button = _make_nav_button("Federation")
-	_nav_federation_button.pressed.connect(_show_view.bind("federation"))
-	nav.add_child(_nav_federation_button)
-	_nav_settings_button = _make_nav_button("Settings")
-	_nav_settings_button.pressed.connect(_show_view.bind("settings"))
-	nav.add_child(_nav_settings_button)
 	_build_audio_feedback()
 
 	_settlement_view = VBoxContainer.new()
@@ -392,13 +409,21 @@ func _build_ui() -> void:
 	_settings_view.visible = false
 	layout.add_child(_settings_view)
 	_build_settings_view()
+
+	_menu_view = VBoxContainer.new()
+	_menu_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_menu_view.visible = false
+	layout.add_child(_menu_view)
+	_build_sections_menu()
 	_show_view("settlement")
 
 
 func _show_view(view_name: String) -> void:
-	_active_view = view_name
+	if view_name != "menu":
+		_menu_return_view = view_name
 	if view_name != "settlement" and _world_construction_open:
 		_world_construction_open = false
+	_active_view = view_name
 	if _settlement_view != null:
 		_settlement_view.visible = view_name == "settlement"
 	if _community_view != null:
@@ -411,55 +436,94 @@ func _show_view(view_name: String) -> void:
 		_federation_view.visible = view_name == "federation"
 	if _settings_view != null:
 		_settings_view.visible = view_name == "settings"
-	if _nav_settlement_button != null:
-		_nav_settlement_button.disabled = view_name == "settlement"
-	if _nav_community_button != null:
-		_nav_community_button.disabled = view_name == "community"
-	if _nav_assembly_button != null:
-		_nav_assembly_button.disabled = view_name == "assembly"
-	if _nav_research_button != null:
-		_nav_research_button.disabled = view_name == "research"
-	if _nav_federation_button != null:
-		_nav_federation_button.disabled = view_name == "federation"
-	if _nav_settings_button != null:
-		_nav_settings_button.disabled = view_name == "settings"
-	_apply_nav_styles(view_name)
+	if _menu_view != null:
+		_menu_view.visible = view_name == "menu"
+	if _menu_button != null:
+		_menu_button.tooltip_text = "Close menu" if view_name == "menu" else "Sections"
+	_refresh_section_styles()
 
 
-func _apply_nav_styles(view_name: String) -> void:
-	var nav_buttons := {
-		"settlement": _nav_settlement_button,
-		"community": _nav_community_button,
-		"assembly": _nav_assembly_button,
-		"research": _nav_research_button,
-		"federation": _nav_federation_button,
-		"settings": _nav_settings_button,
-	}
-	for key in nav_buttons:
-		var button: Button = nav_buttons[key]
+func _refresh_section_styles() -> void:
+	var active_id := _active_view if _active_view != "menu" else _menu_return_view
+	for key in _section_buttons:
+		var button: Button = _section_buttons[key]
 		if button == null:
 			continue
-		var active := str(key) == view_name
-		if active:
-			button.add_theme_stylebox_override("disabled", _make_outlined_button_style(
-				COLOR_ACCENT_DARK, 24.0, 12.0, COLOR_ACCENT_DARK, 2))
-			button.add_theme_color_override("font_disabled_color", COLOR_WHITE)
-		else:
-			button.add_theme_stylebox_override("normal", _make_outline_button_style(COLOR_PANEL))
-			button.add_theme_stylebox_override("hover", _make_outline_button_style(COLOR_CARD))
-			button.add_theme_stylebox_override("pressed", _make_outline_button_style(COLOR_CARD))
-			button.add_theme_stylebox_override("focus", _make_outline_button_style(COLOR_PANEL))
+		var active := str(key) == active_id
+		button.disabled = active
+		_style_tab_button(button, active)
 
 
-func _make_nav_button(text: String) -> Button:
-	var button := _make_button(text)
-	button.custom_minimum_size = Vector2(0, NAV_BUTTON_HEIGHT)
-	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	button.add_theme_font_size_override("font_size", _sp(20))
-	button.add_theme_color_override("font_color", COLOR_ACCENT_DARK)
-	button.add_theme_color_override("font_hover_color", COLOR_ACCENT_DARK)
-	button.add_theme_color_override("font_pressed_color", COLOR_ACCENT_DARK)
-	button.add_theme_color_override("font_focus_color", COLOR_ACCENT_DARK)
+func _build_sections_menu() -> void:
+	var scroll := TouchScrollContainerScript.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_menu_view.add_child(scroll)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 10)
+	scroll.add_child(content)
+	content.add_child(_make_label("Sections", 38, COLOR_TEXT))
+	var subtitle := _make_label(
+		"Choose a screen to manage the settlement.",
+		22,
+		COLOR_MUTED
+	)
+	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(subtitle)
+	var entries := [
+		["settlement", "Settlement"],
+		["community", "Community"],
+		["assembly", "Assembly"],
+		["research", "Research"],
+		["federation", "Federation"],
+		["settings", "Settings"],
+	]
+	for entry in entries:
+		var view_id := str(entry[0])
+		var button := _make_tab_button(str(entry[1]))
+		button.custom_minimum_size = Vector2(0, 112)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.add_theme_font_size_override("font_size", _sp(20))
+		button.pressed.connect(_on_section_pressed.bind(view_id))
+		content.add_child(button)
+		_section_buttons[view_id] = button
+	_refresh_section_styles()
+
+
+func _on_menu_button_pressed() -> void:
+	if _active_view == "menu":
+		_show_view(_menu_return_view)
+		return
+	_menu_return_view = _active_view
+	_show_view("menu")
+
+
+func _on_section_pressed(view_id: String) -> void:
+	_menu_return_view = view_id
+	_show_view(view_id)
+
+
+func _make_icon_button(icon_path: String, tooltip: String) -> Button:
+	var button := _make_compact_button("")
+	button.tooltip_text = tooltip
+	button.clip_contents = true
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_theme_constant_override("margin_left", 12)
+	margin.add_theme_constant_override("margin_right", 12)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	button.add_child(margin)
+	if ResourceLoader.exists(icon_path):
+		var icon := TextureRect.new()
+		icon.texture = load(icon_path)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		margin.add_child(icon)
 	return button
 
 
@@ -1573,14 +1637,22 @@ func _build_world_view() -> Control:
 	column.add_theme_constant_override("separation", 8)
 	overlay.add_child(column)
 
+	_world_top_area = GridContainer.new()
+	_world_top_area.columns = 1
+	_world_top_area.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_world_top_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_world_top_area.add_theme_constant_override("h_separation", 8)
+	_world_top_area.add_theme_constant_override("v_separation", 8)
+	column.add_child(_world_top_area)
+
 	_world_hud_panel = _build_resource_hud()
 	_world_hud_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	column.add_child(_world_hud_panel)
+	_world_top_area.add_child(_world_hud_panel)
 
 	_world_side_row = HBoxContainer.new()
 	_world_side_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_world_side_row.add_theme_constant_override("separation", 8)
-	column.add_child(_world_side_row)
+	_world_top_area.add_child(_world_side_row)
 	var side_row := _world_side_row
 
 	_world_goal_panel = _build_goal_panel()
@@ -1770,11 +1842,15 @@ func _build_world_construction_screen() -> PanelContainer:
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 12)
 	content.add_child(body)
+	var categories_scroll := TouchScrollContainerScript.new()
+	categories_scroll.custom_minimum_size = Vector2(250, 0)
+	categories_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	categories_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(categories_scroll)
 	var categories_box := VBoxContainer.new()
-	categories_box.custom_minimum_size = Vector2(250, 0)
-	categories_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	categories_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	categories_box.add_theme_constant_override("separation", 8)
-	body.add_child(categories_box)
+	categories_scroll.add_child(categories_box)
 	for category in WORLD_BUILD_CATEGORIES:
 		var category_id := str(category.get("id", ""))
 		var tab := _make_tab_button(str(category.get("label", category_id)))
@@ -2145,10 +2221,28 @@ func _refresh_quick_actions_ui() -> void:
 		_auto_assign_button.disabled = _session.get_unassigned_workers() <= 0
 
 
+func _build_grid_columns_for_width(width: float) -> int:
+	if width <= 0.0:
+		return 2
+	return clampi(int(width / 400.0), 2, 5)
+
+
+func _update_responsive_layout() -> void:
+	var landscape := false
+	if is_inside_tree() and get_window() != null:
+		landscape = _is_landscape_window_size(Vector2(get_window().size))
+	if _world_top_area != null:
+		_world_top_area.columns = 2 if landscape else 1
+	if _world_build_buttons_container != null:
+		var width := _world.size.x if _world != null else 0.0
+		_world_build_buttons_container.columns = _build_grid_columns_for_width(width)
+
+
 func _refresh_world_ui() -> void:
 	if _session == null or _world == null:
 		return
 	_session.ensure_world_layout()
+	_update_responsive_layout()
 	_world.set_selected_tile(_world_selected_tile)
 	_world.set_placement_mode(_placement_building_id)
 	_refresh_world_build_menu()
@@ -2298,7 +2392,10 @@ func _world_visible_map_rect() -> Rect2:
 		return Rect2()
 	var world_rect := _world.get_global_rect()
 	var top := 12.0
-	if _world_hud_panel != null:
+	if _world_top_area != null:
+		var top_rect := _world_top_area.get_global_rect()
+		top = maxf(top, top_rect.end.y - world_rect.position.y + 8.0)
+	elif _world_hud_panel != null:
 		var hud_rect := _world_hud_panel.get_global_rect()
 		top = maxf(top, hud_rect.end.y - world_rect.position.y + 8.0)
 	var bottom := _world.size.y - 12.0
@@ -2879,8 +2976,7 @@ func _on_ui_scale_pressed() -> void:
 	if _settings == null:
 		return
 	_settings.ui_scale = 1.0 if _settings.ui_scale > 1.05 else 1.25
-	if is_inside_tree() and get_window() != null:
-		get_window().content_scale_factor = _settings.ui_scale
+	_apply_display_scale()
 	_save_settings()
 	_refresh_settings_ui()
 

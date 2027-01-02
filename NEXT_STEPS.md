@@ -1,12 +1,18 @@
 # NEXT_STEPS — LA COMUNA
 
 ## Project status
-- Overall status: Milestones M0–M13 delivered plus playability iterations; releases `v0.1.0`–`v0.3.0` published; GitHub Actions tests and signed Android release green; 149 tests passing.
-- Last completed delivery: hammer-button Construction screen with illustrated building cards, greyed unavailable states, and compact top-left resource HUD.
-- Current implementation status: Runnable Godot 4.8 with an isometric Settlement world (9x9 plots, pan/zoom, top-left resource HUD, bottom-right hammer Construction menu with category list and ComfyUI sprite cards, spaced building placement, prev/next building cycling, contextual building/tile actions, land unlock, residents, construction/harvest feedback), Community (quick actions, onboarding, people, wellbeing, services, ecology, resources, detailed building cards), Assembly, Research, Federation and Settings with touch-drag scrolling; 8 guided goals; save schema v13; ComfyUI UI art + isometric sprites for all 17 world buildings (procedural fallback kept as safety net).
+- Overall status: Milestones M0–M13 delivered plus playability iterations; releases `v0.1.0`–`v0.3.0` published; GitHub Actions tests and signed Android release green; 152 tests passing.
+- Last completed delivery: sensor rotation support with responsive landscape layout and Sections menu button replacing the top tabs.
+- Current implementation status: Runnable Godot 4.8 with an isometric Settlement world (9x9 plots, pan/zoom, top-left resource HUD, bottom-right hammer Construction menu with category list and ComfyUI sprite cards, top-right Sections menu for Community/Assembly/Research/Federation/Settings, spaced building placement, prev/next building cycling, contextual building/tile actions, land unlock, residents, construction/harvest feedback), portrait and landscape rotation, Community, Assembly, Research, Federation and Settings with touch-drag scrolling; 8 guided goals; save schema v13; ComfyUI UI art + isometric sprites for all 17 world buildings (procedural fallback kept as safety net).
 - Remaining: real-device Android testing/store review (see `docs/RELEASE.md`), and player feedback on whether the guided loop feels more Township-like.
 
-## Latest delivery — hammer Construction screen with illustrated cards and top-left resources
+## Latest delivery — rotation support and Sections menu button
+- `project.godot` Android orientation changed from locked portrait (`1`) to sensor rotation (`6`); `_display_scale_for_window` compensates landscape logical scale (`1920/1080` × text size) so UI keeps readable physical size when the phone rotates, applied in `_ready`/`ui_scale` toggle and connected to `Window.size_changed`.
+- Removed the six top nav tabs; the header now has a top-right menu icon button (`assets/ui/menu.svg`, hammer-style) opening a Sections screen listing Settlement, Community, Assembly, Research, Federation and Settings, highlighting the current section and returning to the previous view when toggled.
+- Responsive landscape layout: HUD + goal/cycle top area switches to 2 columns in landscape, construction grid columns adapt to available width (2 portrait up to 5 wide), construction category list is touch-scrollable, and the construction screen/tabs remain usable in landscape.
+- Tests: `tests/test_orientation_menu.gd` covers rotation config/scale helpers, Sections menu open/switch/return and responsive grid helpers; updated mobile checks. Full suite: 152 tests, 0 failures.
+
+## Previous delivery — hammer Construction screen with illustrated cards and top-left resources
 - Removed the persistent bottom build bar; the Settlement map now has a bottom-right hammer button (`assets/ui/hammer.svg`) with a "Build" label that opens a dedicated Construction panel inside the playable world view.
 - Construction panel: left column lists the five categories (Housing, Production, Services, Nature, Community); the right side is a touch-scrollable two-column grid of building cards showing the ComfyUI sprite, name, cost and state (locked/needs research, building countdown, built level, selected placement, not enough resources).
 - Unavailable cards are disabled and rendered grey with a `grayscale.gdshader` material on the sprite plus dimmed labels; available cards show full-colour sprites and green accents. Selecting an available card closes the menu, highlights legal plots and enters placement; reopening the hammer marks the selected card and pressing it cancels placement; Close keeps placement active.
