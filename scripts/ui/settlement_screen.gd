@@ -91,6 +91,8 @@ const UI_METRIC_SCALE := 1.5
 const NAV_BUTTON_HEIGHT := 104.0
 const TOUCH_MIN_HEIGHT := 104.0
 const GOAL_PANEL_WIDTH := 680.0
+const WORLD_HUD_WIDTH := 760.0
+const TOP_AREA_GOAL_MIN_WIDTH := 500.0
 
 var save_path: String = SAVE_PATH
 var settings_path: String = SettingsStore.DEFAULT_PATH
@@ -1814,7 +1816,7 @@ func _make_hud_chip(icon_path: String) -> Dictionary:
 
 func _build_resource_hud() -> VBoxContainer:
 	var root := VBoxContainer.new()
-	root.custom_minimum_size = Vector2(840, 0)
+	root.custom_minimum_size = Vector2(WORLD_HUD_WIDTH, 0)
 	root.add_theme_constant_override("separation", 6)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var resources_grid := GridContainer.new()
@@ -2378,12 +2380,48 @@ func _build_grid_columns_for_width(width: float) -> int:
 	return clampi(int(width / 400.0), 2, 5)
 
 
+func _compute_top_area_layout(
+	available_width: float,
+	landscape: bool,
+	cycle_width: float
+) -> Dictionary:
+	var goal_width := GOAL_PANEL_WIDTH
+	var columns := 1
+	if available_width > 0.0:
+		var single_goal := clampf(
+			available_width - cycle_width - 16.0,
+			480.0,
+			GOAL_PANEL_WIDTH
+		)
+		goal_width = single_goal
+		if landscape:
+			var two_col_goal := available_width - WORLD_HUD_WIDTH - 8.0 \
+				- cycle_width - 16.0
+			if two_col_goal >= TOP_AREA_GOAL_MIN_WIDTH:
+				columns = 2
+				goal_width = minf(GOAL_PANEL_WIDTH, two_col_goal)
+	elif landscape:
+		columns = 2
+	return {"columns": columns, "goal_width": goal_width}
+
+
 func _update_responsive_layout() -> void:
 	var landscape := false
 	if is_inside_tree() and get_window() != null:
 		landscape = _is_landscape_window_size(Vector2(get_window().size))
+	var available_width := 0.0
+	if is_inside_tree() and get_viewport() != null:
+		available_width = maxf(0.0, get_viewport().get_visible_rect().size.x - 56.0)
+	elif _world != null and _world.size.x > 1.0:
+		available_width = maxf(0.0, _world.size.x - 16.0)
+	var cycle_width := 120.0
+	if _world_cycle_box != null:
+		cycle_width = maxf(120.0, _world_cycle_box.get_combined_minimum_size().x)
+	var layout := _compute_top_area_layout(available_width, landscape, cycle_width)
 	if _world_top_area != null:
-		_world_top_area.columns = 2 if landscape else 1
+		_world_top_area.columns = int(layout["columns"])
+	if _world_goal_panel != null:
+		_world_goal_panel.custom_minimum_size.x = float(layout["goal_width"])
 	if _world_build_buttons_container != null:
 		var width := _world.size.x if _world != null else 0.0
 		_world_build_buttons_container.columns = _build_grid_columns_for_width(width)

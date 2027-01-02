@@ -132,5 +132,31 @@ func test_responsive_landscape_layout_helpers() -> void:
 	assert_eq(grid.columns, 4, "responsive refresh updates construction columns")
 	var top_area: GridContainer = screen.get("_world_top_area")
 	assert_eq(top_area.columns, 1, "off-tree default stays portrait stack")
+
+	# 1.25x text in 16:9 landscape leaves ~1480 logical px: two columns fit
+	# only after narrowing the goal card to 576 (HUD 760 + gap + goal + cycle).
+	var narrow_landscape: Dictionary = screen.call(
+		"_compute_top_area_layout", 1480.0, true, 120.0
+	)
+	assert_eq(int(narrow_landscape.get("columns", 0)), 2,
+		"landscape 1.25x top area uses two columns when goal can shrink")
+	assert_true(float(narrow_landscape.get("goal_width", 0.0)) <= 576.0,
+		"goal card shrinks to stay inside narrow landscape width")
+	assert_true(
+		760.0 + 8.0 + float(narrow_landscape.get("goal_width", 0.0)) + 120.0 + 16.0
+			<= 1480.0,
+		"computed landscape widths do not overflow"
+	)
+	var very_narrow: Dictionary = screen.call(
+		"_compute_top_area_layout", 1300.0, true, 120.0
+	)
+	assert_eq(int(very_narrow.get("columns", 0)), 1,
+		"landscape falls back to stacked layout when columns cannot fit")
+	var portrait_narrow: Dictionary = screen.call(
+		"_compute_top_area_layout", 808.0, false, 120.0
+	)
+	assert_eq(int(portrait_narrow.get("columns", 0)), 1)
+	assert_true(float(portrait_narrow.get("goal_width", 0.0)) <= 672.0,
+		"portrait 1.25x goal width shrinks to fit cycle buttons")
 	screen.free()
 	_cleanup()
