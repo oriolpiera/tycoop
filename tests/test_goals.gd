@@ -108,7 +108,7 @@ func test_goal_and_hud_ui_in_settlement_view() -> void:
 	var joined := "\n".join(labels.map(func(label: Node) -> String: return (label as Label).text))
 	assert_true(joined.contains("Build a Forestry"), "active goal title visible")
 	assert_true(joined.contains("Goal 1 / 8"), "goal progress visible")
-	assert_true(joined.contains("/ 100"), "resource HUD shows stock and capacity")
+	assert_true(joined.contains("max 100"), "resource HUD shows stock capacity")
 	var claim_button: Button = screen.get("_goal_claim_button")
 	assert_true(claim_button != null and claim_button.disabled
 		and claim_button.text == "In progress",

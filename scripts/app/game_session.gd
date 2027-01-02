@@ -846,6 +846,12 @@ func get_building_tile(building_id: String) -> Vector2i:
 	return Vector2i(-1, -1)
 
 
+func is_building_upgradable(building_id: String) -> bool:
+	if not data.buildings.has(building_id):
+		return false
+	return state.get_level(building_id) > 0 and not state.has_construction(building_id)
+
+
 func start_build_at(building_id: String, x: int, y: int) -> Dictionary:
 	if not data.buildings.has(building_id):
 		return _failure("Unknown building.")
