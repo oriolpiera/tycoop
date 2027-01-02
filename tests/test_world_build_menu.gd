@@ -35,7 +35,7 @@ func test_hammer_button_and_construction_screen_layout() -> void:
 	var hammer: Button = screen.get("_world_build_button")
 	var bottom_bar: HBoxContainer = screen.get("_world_bottom_bar")
 	var construction: PanelContainer = screen.get("_world_construction_screen")
-	var hud: PanelContainer = screen.get("_world_hud_panel")
+	var hud: Control = screen.get("_world_hud_panel")
 	var goal: PanelContainer = screen.get("_world_goal_panel")
 	assert_true(hammer != null, "hammer build button exists")
 	assert_true(bottom_bar != null and bottom_bar.visible,

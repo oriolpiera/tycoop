@@ -49,6 +49,25 @@ const WORLD_RESOURCE_NAMES := {
 	"construction_materials": "Materials",
 	"knowledge": "Knowledge",
 }
+const WORLD_RESOURCE_COLORS := {
+	"food": Color(0.49, 0.69, 0.31, 1.0),
+	"wood": Color(0.72, 0.49, 0.27, 1.0),
+	"stone": Color(0.60, 0.61, 0.58, 1.0),
+	"energy": Color(0.92, 0.78, 0.29, 1.0),
+	"tools": Color(0.56, 0.72, 0.81, 1.0),
+	"construction_materials": Color(0.78, 0.48, 0.31, 1.0),
+	"knowledge": Color(0.50, 0.56, 0.82, 1.0),
+}
+const RESOURCE_ICON_PATHS := {
+	"people": "res://assets/ui/resources/people.svg",
+	"food": "res://assets/ui/resources/food.svg",
+	"wood": "res://assets/ui/resources/wood.svg",
+	"stone": "res://assets/ui/resources/stone.svg",
+	"energy": "res://assets/ui/resources/energy.svg",
+	"tools": "res://assets/ui/resources/tools.svg",
+	"construction_materials": "res://assets/ui/resources/construction_materials.svg",
+	"knowledge": "res://assets/ui/resources/knowledge.svg",
+}
 
 const COLOR_BG := Color(0.953, 0.918, 0.859, 1.0)
 const COLOR_PANEL := Color(1.0, 0.98, 0.94, 1.0)
@@ -108,6 +127,13 @@ var _menu_return_view := "settlement"
 var _updating_display_scale := false
 var _hud_stock_labels: Dictionary = {}
 var _hud_rate_labels: Dictionary = {}
+var _hud_bars: Dictionary = {}
+var _hud_fill_styles: Dictionary = {}
+var _hud_max_labels: Dictionary = {}
+var _hud_people_bar: ProgressBar
+var _hud_people_fill_style: StyleBoxFlat
+var _hud_people_value_label: Label
+var _hud_people_max_label: Label
 var _goal_title_label: Label
 var _goal_description_label: Label
 var _goal_reward_label: Label
@@ -169,7 +195,7 @@ var _world_construction_screen: PanelContainer
 var _world_construction_close_button: Button
 var _world_construction_open := false
 var _building_icon_shader: Shader
-var _world_hud_panel: PanelContainer
+var _world_hud_panel: VBoxContainer
 var _world_context_title: Label
 var _world_context_body: Label
 var _world_context_primary_button: Button
@@ -339,13 +365,10 @@ func _build_ui() -> void:
 		icon_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		header.add_child(icon_rect)
 
-	var title_box := VBoxContainer.new()
-	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_box.add_theme_constant_override("separation", 0)
-	header.add_child(title_box)
-
-	title_box.add_child(_make_label("LA COMUNA", 27, COLOR_TEXT))
-	title_box.add_child(_make_label("Shared settlement", 15, COLOR_MUTED))
+	var header_spacer := Control.new()
+	header_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header.add_child(header_spacer)
 
 	_save_button = _make_button("Save")
 	_save_button.custom_minimum_size = Vector2(184, 100)
@@ -1712,52 +1735,113 @@ func _build_world_view() -> Control:
 	return root
 
 
-func _build_resource_hud() -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(820, 0)
-	panel.add_theme_stylebox_override(
-		"panel",
-		_make_style(Color(1.0, 0.98, 0.94, 0.96), 16, 8, COLOR_BORDER, 1)
-	)
-	panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 6)
-	panel.add_child(content)
-	_world_stats_label = _make_label("", 18, COLOR_TEXT, true)
-	_world_stats_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	content.add_child(_world_stats_label)
+func _make_hud_text(text: String, font_size: int, color: Color) -> Label:
+	var label := _make_label(text, font_size, color, true)
+	_add_text_outline(label, 7, Color(0.10, 0.08, 0.04, 0.95))
+	return label
+
+
+func _make_progress_style(background: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = background
+	style.corner_radius_top_left = 6
+	style.corner_radius_top_right = 6
+	style.corner_radius_bottom_left = 6
+	style.corner_radius_bottom_right = 6
+	style.content_margin_left = 0.0
+	style.content_margin_right = 0.0
+	style.content_margin_top = 0.0
+	style.content_margin_bottom = 0.0
+	return style
+
+
+func _make_hud_chip(icon_path: String) -> Dictionary:
+	var root := VBoxContainer.new()
+	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root.add_theme_constant_override("separation", 2)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 6)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(top)
+	var icon := TextureRect.new()
+	if ResourceLoader.exists(icon_path):
+		icon.texture = load(icon_path)
+	icon.custom_minimum_size = Vector2(40, 40)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(icon)
+	var value := _make_hud_text("0", 18, COLOR_WHITE)
+	value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	value.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(value)
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.min_value = 0.0
+	bar.max_value = 1.0
+	bar.step = 0.0
+	bar.custom_minimum_size = Vector2(0, 12)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fill_style := _make_progress_style(COLOR_ACCENT)
+	bar.add_theme_stylebox_override("background", _make_progress_style(Color(0.10, 0.13, 0.09, 0.62)))
+	bar.add_theme_stylebox_override("fill", fill_style)
+	root.add_child(bar)
+	var bottom := HBoxContainer.new()
+	bottom.add_theme_constant_override("separation", 6)
+	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(bottom)
+	var max_label := _make_hud_text("", 12, Color(1.0, 0.96, 0.84))
+	max_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom.add_child(max_label)
+	var rate_label := _make_hud_text("", 11, COLOR_WHITE)
+	rate_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	bottom.add_child(rate_label)
+	return {
+		"root": root,
+		"value": value,
+		"bar": bar,
+		"max_label": max_label,
+		"rate_label": rate_label,
+		"fill_style": fill_style,
+	}
+
+
+func _build_resource_hud() -> VBoxContainer:
+	var root := VBoxContainer.new()
+	root.custom_minimum_size = Vector2(840, 0)
+	root.add_theme_constant_override("separation", 6)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var resources_grid := GridContainer.new()
-	resources_grid.columns = 2
-	resources_grid.add_theme_constant_override("h_separation", 8)
-	resources_grid.add_theme_constant_override("v_separation", 4)
-	content.add_child(resources_grid)
+	resources_grid.columns = 4
+	resources_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	resources_grid.add_theme_constant_override("h_separation", 12)
+	resources_grid.add_theme_constant_override("v_separation", 8)
+	resources_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(resources_grid)
+	var people_chip := _make_hud_chip(str(RESOURCE_ICON_PATHS["people"]))
+	resources_grid.add_child(people_chip["root"])
+	_hud_people_value_label = people_chip["value"]
+	_hud_people_bar = people_chip["bar"]
+	_hud_people_fill_style = people_chip["fill_style"]
+	_hud_people_max_label = people_chip["max_label"]
+	var people_rate_label: Label = people_chip["rate_label"]
+	people_rate_label.visible = false
 	for resource_id in _session.data.resource_ids:
-		var definition: ResourceDefinition = _session.data.resources[resource_id]
-		var row := HBoxContainer.new()
-		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_theme_constant_override("separation", 4)
-		resources_grid.add_child(row)
-		var short_name := str(WORLD_RESOURCE_NAMES.get(
-			resource_id,
-			definition.display_name
-		))
-		var name_label := _make_label(short_name, 14, COLOR_MUTED)
-		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		name_label.clip_text = true
-		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		row.add_child(name_label)
-		var stock_label := _make_label("0 / 0", 17, COLOR_TEXT, true)
-		stock_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(stock_label)
-		var rate_label := _make_label("+0/m", 13, COLOR_MUTED)
-		rate_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		rate_label.custom_minimum_size = Vector2(90, 0)
-		rate_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		row.add_child(rate_label)
-		_hud_stock_labels[resource_id] = stock_label
-		_hud_rate_labels[resource_id] = rate_label
-	return panel
+		var icon_path := str(RESOURCE_ICON_PATHS.get(resource_id, ""))
+		var chip := _make_hud_chip(icon_path)
+		resources_grid.add_child(chip["root"])
+		_hud_stock_labels[resource_id] = chip["value"]
+		_hud_rate_labels[resource_id] = chip["rate_label"]
+		_hud_bars[resource_id] = chip["bar"]
+		_hud_fill_styles[resource_id] = chip["fill_style"]
+		_hud_max_labels[resource_id] = chip["max_label"]
+	_world_stats_label = _make_hud_text("", 17, COLOR_WHITE)
+	_world_stats_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	root.add_child(_world_stats_label)
+	return root
 
 
 func _build_world_bottom_bar() -> HBoxContainer:
@@ -2177,38 +2261,69 @@ func _on_claim_goal_pressed() -> void:
 func _refresh_hud_ui() -> void:
 	if _session == null:
 		return
+	var population := _session.get_population()
+	var housing := maxi(1, _session.get_housing_capacity())
 	if _world_stats_label != null:
 		var wellbeing := _session.get_wellbeing_report()
-		_world_stats_label.text = "People %d · Wellbeing %d%% (%s) · Spirit: %d%%" % [
-			_session.get_population(),
+		_world_stats_label.text = "Wellbeing %d%% (%s) · Spirit: %d%%" % [
 			int(wellbeing.get("score", 0)),
 			str(wellbeing.get("level", "")),
 			int(round(_session.state.community_spirit * 100.0)),
 		]
+	if _hud_people_value_label != null:
+		_hud_people_value_label.text = "%d" % population
+	if _hud_people_max_label != null:
+		_hud_people_max_label.text = "max %d" % housing
+	if _hud_people_bar != null:
+		_hud_people_bar.max_value = float(housing)
+		_hud_people_bar.value = float(clampi(population, 0, housing))
+	if _hud_people_fill_style != null:
+		_hud_people_fill_style.bg_color = COLOR_WARNING \
+			if population >= housing else COLOR_ACCENT
+	if _hud_people_value_label != null:
+		_hud_people_value_label.add_theme_color_override(
+			"font_color",
+			Color(1.0, 0.78, 0.55) if population >= housing else COLOR_WHITE
+		)
 	var net_rates := _session.get_rates()
 	for resource_id in _session.data.resource_ids:
 		var stock := _session.state.get_stock(resource_id)
 		var capacity := _session.get_storage_capacity(resource_id)
+		var near_cap := stock >= capacity - 0.05
 		var rate_per_minute := float(net_rates.get(resource_id, 0.0)) * 60.0
 		if _hud_stock_labels.has(resource_id):
 			var stock_label: Label = _hud_stock_labels[resource_id]
-			stock_label.text = "%s / %s" % [
-				_format_stock(stock),
-				_format_stock(capacity),
-			]
+			stock_label.text = _format_stock(stock)
 			stock_label.add_theme_color_override(
 				"font_color",
-				COLOR_WARNING if stock >= capacity - 0.05 else COLOR_TEXT
+				Color(1.0, 0.78, 0.55) if near_cap else COLOR_WHITE
 			)
+		if _hud_max_labels.has(resource_id):
+			var max_label: Label = _hud_max_labels[resource_id]
+			max_label.text = "max %s" % _format_stock(capacity)
+		if _hud_bars.has(resource_id):
+			var bar: ProgressBar = _hud_bars[resource_id]
+			bar.max_value = maxf(1.0, capacity)
+			bar.value = clampf(stock, 0.0, maxf(1.0, capacity))
+		if _hud_fill_styles.has(resource_id):
+			var fill_style: StyleBoxFlat = _hud_fill_styles[resource_id]
+			fill_style.bg_color = COLOR_WARNING if near_cap \
+				else WORLD_RESOURCE_COLORS.get(resource_id, COLOR_ACCENT)
 		if _hud_rate_labels.has(resource_id):
 			var rate_label: Label = _hud_rate_labels[resource_id]
 			rate_label.text = _format_rate(rate_per_minute).replace("/min", "/m")
 			if rate_per_minute > 0.05:
-				rate_label.add_theme_color_override("font_color", COLOR_ACCENT)
+				rate_label.add_theme_color_override(
+					"font_color", Color(0.78, 0.95, 0.66)
+				)
 			elif rate_per_minute < -0.05:
-				rate_label.add_theme_color_override("font_color", COLOR_WARNING)
+				rate_label.add_theme_color_override(
+					"font_color", Color(1.0, 0.72, 0.52)
+				)
 			else:
-				rate_label.add_theme_color_override("font_color", COLOR_MUTED)
+				rate_label.add_theme_color_override(
+					"font_color", Color(0.90, 0.87, 0.78)
+				)
 
 
 func _refresh_quick_actions_ui() -> void:

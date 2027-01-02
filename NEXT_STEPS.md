@@ -10,6 +10,7 @@
 - `project.godot` Android orientation changed from locked portrait (`1`) to sensor rotation (`6`); `_display_scale_for_window` compensates landscape logical scale (`1920/1080` × text size) so UI keeps readable physical size when the phone rotates, applied in `_ready`/`ui_scale` toggle and connected to `Window.size_changed`.
 - Removed the six top nav tabs; the header now has a top-right menu icon button (`assets/ui/menu.svg`, hammer-style) opening a Sections screen listing Settlement, Community, Assembly, Research, Federation and Settings, highlighting the current section and returning to the previous view when toggled.
 - Responsive landscape layout: HUD + goal/cycle top area switches to 2 columns in landscape, construction grid columns adapt to available width (2 portrait up to 5 wide), construction category list is touch-scrollable, and the construction screen/tabs remain usable in landscape.
+- Header title removed (icon + Save + Sections menu only); resource HUD redesigned as transparent DomiNations-style icon chips (SVG icon, current stock, colored progress bar, `max N` and net rate) for People + 7 resources, with Wellbeing/Spirit line underneath and no white panel.
 - Tests: `tests/test_orientation_menu.gd` covers rotation config/scale helpers, Sections menu open/switch/return and responsive grid helpers; updated mobile checks. Full suite: 152 tests, 0 failures.
 
 ## Previous delivery — hammer Construction screen with illustrated cards and top-left resources

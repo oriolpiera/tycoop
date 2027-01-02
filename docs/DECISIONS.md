@@ -2,6 +2,12 @@
 
 Record consequential decisions here. Newest entries go first.
 
+## D-068 — Compact icon resource HUD and title-less header
+**Status:** Accepted  
+**Decision:** Remove the “LA COMUNA” title/subtitle from the header (icon, Save and Sections menu remain to save vertical space). Replace the white resource HUD panel with a transparent icon HUD: 4-column grid of People + 7 resource chips, each with an SVG icon (`assets/ui/resources/*.svg`), current value, colored progress bar and `max N` label + net rate, plus the Wellbeing/Spirit line; all text uses dark outlines instead of a panel background. Bars show resource color and switch to warning color near capacity; People bar tracks population vs housing capacity.  
+**Context:** Player feedback: UI still occupied too much space; remove game name from top and use DomiNations-style resource HUD (icon, owned number, visual bar, `max XXX` underneath) integrated into the interface without a white box.  
+**Consequences:** Map gains vertical room and HUD is more visual/scannable in portrait and landscape; stock labels show current amount only (`max` is separate). Tests updated (`test_goals` checks `max 100`; HUD root is a transparent VBoxControl). Full suite 152 tests, 0 failures.
+
 ## D-067 — Sensor rotation, responsive landscape layout and Sections menu
 **Status:** Accepted  
 **Decision:** Switch `project.godot` handheld orientation to `6` (SCREEN_SENSOR). Compute `content_scale_factor = ui_scale * (1920/1080)` on landscape windows (`_display_scale_for_window`, applied on ready, text-size toggle and `Window.size_changed`) so the 1080×1920 portrait canvas remains physically readable when rotated. Replace the six top nav tabs and nav row with a header menu icon button (`assets/ui/menu.svg`) opening `_menu_view` Sections screen (Settlement, Community, Assembly, Research, Federation, Settings) that highlights the active section and returns to the previous view when toggled. Make layout responsive: `_world_top_area` is a GridContainer that stacks HUD/side row in portrait but places HUD left + goal/cycle right in landscape; construction grid columns scale with world width (2 in portrait, up to 5 wide); construction categories are inside a vertical `TouchScrollContainer`.  
