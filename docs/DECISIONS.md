@@ -2,6 +2,12 @@
 
 Record consequential decisions here. Newest entries go first.
 
+## D-069 — Up-arrow badge on upgradable buildings (map and Construction cards)
+**Status:** Accepted  
+**Decision:** Add `GameSession.is_building_upgradable(building_id)` (level > 0 and no construction in progress) and an `assets/ui/upgrade_arrow.svg` gold circular up-arrow badge. `SettlementWorld` draws the badge over each upgradable building sprite (top-left of the building graphic, 44 px, visible after completion and hidden during upgrades) and `_world_build_card_labels` overlay the same badge on built building cards in the Construction screen.  
+**Context:** Player requested an up arrow over upgradable elements’ building drawings, both in the playable map and in the Construction screen. Built cards in the Construction grid stay disabled/greyed, so the coloured badge still marks them as upgradable.  
+**Consequences:** Players can spot upgradable buildings at a glance on the map and in the Construction menu; construction/upgrade in progress hides the arrow until completion. Tests cover session upgradability, map texture loading and card badge visibility transitions; full suite 153 tests, 0 failures. Visual checks confirm badges on housing/garden map and built Garden card.
+
 ## D-068 — Compact icon resource HUD and title-less header
 **Status:** Accepted  
 **Decision:** Remove the “LA COMUNA” title/subtitle from the header (icon, Save and Sections menu remain to save vertical space). Replace the white resource HUD panel with a transparent icon HUD: 4-column grid of People + 7 resource chips, each with an SVG icon (`assets/ui/resources/*.svg`), current value, colored progress bar and `max N` label + net rate, plus the Wellbeing/Spirit line; all text uses dark outlines instead of a panel background. Bars show resource color and switch to warning color near capacity; People bar tracks population vs housing capacity.  

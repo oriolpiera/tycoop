@@ -125,6 +125,17 @@ var _pinch_distance := 0.0
 var _pinch_center := Vector2.ZERO
 var _hover_tile := Vector2i(-1, -1)
 var _marker_font: Font
+var _upgrade_badge_texture: Texture2D
+
+
+func _load_upgrade_badge_texture() -> void:
+	if _upgrade_badge_texture != null:
+		return
+	if not ResourceLoader.exists("res://assets/ui/upgrade_arrow.svg"):
+		return
+	var badge: Resource = load("res://assets/ui/upgrade_arrow.svg")
+	if badge is Texture2D:
+		_upgrade_badge_texture = badge
 
 
 func _ready() -> void:
@@ -132,11 +143,13 @@ func _ready() -> void:
 	_rng.seed = 20260101
 	if _session == null:
 		_rng.randomize()
+	_load_upgrade_badge_texture()
 	set_process(true)
 
 
 func set_session(session: GameSession) -> void:
 	_session = session
+	_load_upgrade_badge_texture()
 	_zoom = DEFAULT_ZOOM
 	_pan = Vector2.ZERO
 	_textures.clear()
@@ -951,6 +964,33 @@ func _draw_building(item: Dictionary, font: Font) -> void:
 	else:
 		_draw_fallback_building(building_id, pos, half_w, half_h, level)
 	_draw_building_effects(building_id, tile, pos, anchor, construction, font)
+	if _session != null and _session.is_building_upgradable(building_id):
+		_draw_upgrade_badge(anchor, z)
+
+
+func _draw_upgrade_badge(anchor: Vector2, z: float) -> void:
+	var badge_size := Vector2(44.0, 44.0)
+	var center := anchor + Vector2(-32.0 * z, 18.0 * z)
+	if _upgrade_badge_texture != null:
+		draw_texture_rect(
+			_upgrade_badge_texture,
+			Rect2(center - badge_size * 0.5, badge_size),
+			false,
+			Color(1.0, 1.0, 1.0, 1.0)
+		)
+		return
+	draw_circle(center, 22.0, COLOR_SELECT)
+	draw_arc(center, 22.0, 0.0, TAU, 24, Color(0.29, 0.20, 0.10, 0.95), 4.0, true)
+	var arrow := PackedVector2Array([
+		center + Vector2(0.0, -13.0),
+		center + Vector2(12.0, 1.0),
+		center + Vector2(5.0, 1.0),
+		center + Vector2(5.0, 13.0),
+		center + Vector2(-5.0, 13.0),
+		center + Vector2(-5.0, 1.0),
+		center + Vector2(-12.0, 1.0),
+	])
+	draw_colored_polygon(arrow, Color(1.0, 0.97, 0.9, 1.0))
 
 
 func _draw_fallback_building(

@@ -1,7 +1,7 @@
 # NEXT_STEPS — LA COMUNA
 
 ## Project status
-- Overall status: Milestones M0–M13 delivered plus playability iterations; releases `v0.1.0`–`v0.3.0` published; GitHub Actions tests and signed Android release green; 152 tests passing.
+- Overall status: Milestones M0–M13 delivered plus playability iterations; releases `v0.1.0`–`v0.3.0` published; GitHub Actions tests and signed Android release green; 153 tests passing.
 - Last completed delivery: sensor rotation support with responsive landscape layout and Sections menu button replacing the top tabs.
 - Current implementation status: Runnable Godot 4.8 with an isometric Settlement world (9x9 plots, pan/zoom, top-left resource HUD, bottom-right hammer Construction menu with category list and ComfyUI sprite cards, top-right Sections menu for Community/Assembly/Research/Federation/Settings, spaced building placement, prev/next building cycling, contextual building/tile actions, land unlock, residents, construction/harvest feedback), portrait and landscape rotation, Community, Assembly, Research, Federation and Settings with touch-drag scrolling; 8 guided goals; save schema v13; ComfyUI UI art + isometric sprites for all 17 world buildings (procedural fallback kept as safety net).
 - Remaining: real-device Android testing/store review (see `docs/RELEASE.md`), and player feedback on whether the guided loop feels more Township-like.
@@ -11,7 +11,8 @@
 - Removed the six top nav tabs; the header now has a top-right menu icon button (`assets/ui/menu.svg`, hammer-style) opening a Sections screen listing Settlement, Community, Assembly, Research, Federation and Settings, highlighting the current section and returning to the previous view when toggled.
 - Responsive landscape layout: HUD + goal/cycle top area switches to 2 columns in landscape, construction grid columns adapt to available width (2 portrait up to 5 wide), construction category list is touch-scrollable, and the construction screen/tabs remain usable in landscape.
 - Header title removed (icon + Save + Sections menu only); resource HUD redesigned as transparent DomiNations-style icon chips (SVG icon, current stock, colored progress bar, `max N` and net rate) for People + 7 resources, with Wellbeing/Spirit line underneath and no white panel.
-- Tests: `tests/test_orientation_menu.gd` covers rotation config/scale helpers, Sections menu open/switch/return and responsive grid helpers; updated mobile checks. Full suite: 152 tests, 0 failures.
+- Upgradable buildings show a gold up-arrow badge over their drawing on the map (`SettlementWorld`, hidden while upgrading) and on built cards in the Construction screen; `GameSession.is_building_upgradable` drives both.
+- Tests: `tests/test_orientation_menu.gd` covers rotation config/scale helpers, Sections menu open/switch/return and responsive grid helpers; `test_upgrade_arrow_shows_only_on_upgradable_buildings` covers badge transitions; updated mobile checks. Full suite: 153 tests, 0 failures.
 
 ## Previous delivery — hammer Construction screen with illustrated cards and top-left resources
 - Removed the persistent bottom build bar; the Settlement map now has a bottom-right hammer button (`assets/ui/hammer.svg`) with a "Build" label that opens a dedicated Construction panel inside the playable world view.

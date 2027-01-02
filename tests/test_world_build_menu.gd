@@ -211,6 +211,60 @@ func test_construction_cards_show_comfyui_images_and_grey_unavailable() -> void:
 	_cleanup()
 
 
+func test_upgrade_arrow_shows_only_on_upgradable_buildings() -> void:
+	var setup := _make_screen()
+	var screen: Control = setup["screen"]
+	var session: GameSession = setup["session"]
+	var world: SettlementWorld = setup["world"]
+	assert_true(world.get("_upgrade_badge_texture") != null,
+		"map upgrade arrow texture loads")
+	assert_true(session.is_building_upgradable("garden"),
+		"built garden is upgradable")
+	assert_true(not session.is_building_upgradable("forestry"),
+		"unbuilt forestry is not upgradable")
+	var hammer: Button = screen.get("_world_build_button")
+	hammer.emit_signal("pressed")
+	var housing_labels: Dictionary = screen.get("_world_build_card_labels")["housing"]
+	var housing_badge: TextureRect = housing_labels["upgrade_badge"]
+	assert_true(housing_badge != null and housing_badge.texture != null,
+		"housing card has an upgrade arrow")
+	assert_true(housing_badge.visible, "upgradable housing shows up arrow")
+	screen.call("_on_world_category_pressed", "production")
+	var garden_labels: Dictionary = screen.get("_world_build_card_labels")["garden"]
+	assert_true((garden_labels["upgrade_badge"] as TextureRect).visible,
+		"built garden card shows up arrow")
+	var forestry_labels: Dictionary = screen.get("_world_build_card_labels")["forestry"]
+	assert_true(not (forestry_labels["upgrade_badge"] as TextureRect).visible,
+		"unbuilt forestry card has no up arrow")
+
+	for resource_id in session.data.resource_ids:
+		session.state.stocks[resource_id] = session.get_storage_capacity(resource_id)
+	assert_true(bool(session.start_build_at("forestry", 4, 1).get("ok", false)))
+	screen.call("_refresh_ui")
+	assert_true(not session.is_building_upgradable("forestry"),
+		"building under construction is not upgradable")
+	var constructing_labels: Dictionary = screen.get("_world_build_card_labels")["forestry"]
+	assert_true(not (constructing_labels["upgrade_badge"] as TextureRect).visible,
+		"construction card hides up arrow")
+	session.advance(10.2)
+	screen.call("_refresh_ui")
+	assert_true(session.is_building_upgradable("forestry"),
+		"completed forestry becomes upgradable")
+	var built_labels: Dictionary = screen.get("_world_build_card_labels")["forestry"]
+	assert_true((built_labels["upgrade_badge"] as TextureRect).visible,
+		"completed forestry card shows up arrow")
+	assert_true(bool(session.start_upgrade("garden").get("ok", false)))
+	screen.call("_on_world_category_pressed", "housing")
+	screen.call("_on_world_category_pressed", "production")
+	var upgrading_labels: Dictionary = screen.get("_world_build_card_labels")["garden"]
+	assert_true(not session.is_building_upgradable("garden"),
+		"upgrading building is not upgradable")
+	assert_true(not (upgrading_labels["upgrade_badge"] as TextureRect).visible,
+		"upgrading card hides up arrow")
+	screen.free()
+	_cleanup()
+
+
 func test_selecting_card_closes_menu_and_enters_placement() -> void:
 	var setup := _make_screen()
 	var screen: Control = setup["screen"]

@@ -195,6 +195,7 @@ var _world_construction_screen: PanelContainer
 var _world_construction_close_button: Button
 var _world_construction_open := false
 var _building_icon_shader: Shader
+var _upgrade_badge_texture: Texture2D
 var _world_hud_panel: VBoxContainer
 var _world_context_title: Label
 var _world_context_body: Label
@@ -1975,6 +1976,15 @@ func _load_building_icon(building_id: String) -> Texture2D:
 	return null
 
 
+func _load_upgrade_badge_icon() -> Texture2D:
+	if _upgrade_badge_texture == null \
+			and ResourceLoader.exists("res://assets/ui/upgrade_arrow.svg"):
+		var resource: Resource = load("res://assets/ui/upgrade_arrow.svg")
+		if resource is Texture2D:
+			_upgrade_badge_texture = resource
+	return _upgrade_badge_texture
+
+
 func _world_build_card_style(unavailable: bool) -> StyleBoxFlat:
 	if unavailable:
 		return _make_outlined_button_style(COLOR_DISABLED_BG, 0.0, 0.0, COLOR_BORDER, 2)
@@ -2014,10 +2024,14 @@ func _populate_world_build_buttons() -> void:
 		card_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card_box.add_theme_constant_override("separation", 4)
 		card_margin.add_child(card_box)
+		var icon_wrap := Control.new()
+		icon_wrap.custom_minimum_size = Vector2(0, 130)
+		icon_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		icon_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card_box.add_child(icon_wrap)
 		var icon := TextureRect.new()
+		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		icon.texture = _load_building_icon(building_id)
-		icon.custom_minimum_size = Vector2(0, 130)
-		icon.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2028,7 +2042,22 @@ func _populate_world_build_buttons() -> void:
 			icon_material.shader = shader
 			icon_material.set_shader_parameter("amount", 0.0)
 			icon.material = icon_material
-		card_box.add_child(icon)
+		icon_wrap.add_child(icon)
+		var upgrade_badge := TextureRect.new()
+		upgrade_badge.texture = _load_upgrade_badge_icon()
+		upgrade_badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		upgrade_badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		upgrade_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		upgrade_badge.anchor_left = 1.0
+		upgrade_badge.anchor_right = 1.0
+		upgrade_badge.anchor_top = 0.0
+		upgrade_badge.anchor_bottom = 0.0
+		upgrade_badge.offset_left = -46.0
+		upgrade_badge.offset_right = -2.0
+		upgrade_badge.offset_top = 0.0
+		upgrade_badge.offset_bottom = 44.0
+		upgrade_badge.visible = false
+		icon_wrap.add_child(upgrade_badge)
 		var name_label := _make_label("", 16, COLOR_ACCENT_DARK, true)
 		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2056,6 +2085,7 @@ func _populate_world_build_buttons() -> void:
 			"detail": detail_label,
 			"icon": icon,
 			"icon_material": icon_material,
+			"upgrade_badge": upgrade_badge,
 		}
 
 
@@ -2556,6 +2586,7 @@ func _refresh_world_build_menu() -> void:
 		var detail_label: Label = labels.get("detail")
 		var icon: TextureRect = labels.get("icon")
 		var icon_material: ShaderMaterial = labels.get("icon_material")
+		var upgrade_badge: TextureRect = labels.get("upgrade_badge")
 		if name_label == null or detail_label == null:
 			continue
 		var level := _session.get_level(building_id)
@@ -2606,6 +2637,15 @@ func _refresh_world_build_menu() -> void:
 			icon_material.set_shader_parameter("amount", 1.0 if unavailable else 0.0)
 		if icon != null:
 			icon.modulate = Color(1.0, 1.0, 1.0, 0.72) if unavailable else COLOR_WHITE
+		var upgradable := _session.is_building_upgradable(building_id)
+		if upgrade_badge != null:
+			upgrade_badge.visible = upgradable
+		if level > 0 and construction.is_empty():
+			tooltip_text = "%s — Level %d (upgradable)" % [
+				definition.display_name,
+				level,
+			]
+			button.tooltip_text = tooltip_text
 
 
 func _refresh_world_context() -> void:
