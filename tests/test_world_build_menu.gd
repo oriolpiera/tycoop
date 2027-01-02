@@ -211,6 +211,19 @@ func test_construction_cards_show_comfyui_images_and_grey_unavailable() -> void:
 	_cleanup()
 
 
+func test_grayscale_shader_uses_incoming_color() -> void:
+	var shader: Shader = load("res://assets/shaders/grayscale.gdshader")
+	assert_true(shader != null, "grayscale shader loads")
+	if shader == null:
+		return
+	assert_true(shader.code.contains("COLOR.rgb"),
+		"shader reads incoming texture colour from COLOR")
+	assert_true(shader.code.contains("COLOR.a"),
+		"shader keeps incoming alpha unchanged")
+	assert_true(not shader.code.contains("texture("),
+		"shader does not sample/multiply the texture twice")
+
+
 func test_upgrade_arrow_shows_only_on_upgradable_buildings() -> void:
 	var setup := _make_screen()
 	var screen: Control = setup["screen"]
